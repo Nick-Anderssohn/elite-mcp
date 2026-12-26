@@ -11,16 +11,17 @@ import (
 // TestRareGoodsSentenceListsWhatIsRefused holds the sentence of the
 // description that lists the arguments a rare goods search refuses to
 // rareGoodsRefusals, the one list the tool refuses by: the same arguments,
-// no more and no fewer, so the description cannot go on naming an old list.
+// no more and no fewer, so the description cannot go on naming an old list,
+// and to the arguments that narrow such a search, which it does not refuse.
 // It also holds each row of the list to the argument its words name.
 func TestRareGoodsSentenceListsWhatIsRefused(t *testing.T) {
-	const end = " are then refused."
+	const end = " are refused."
 	at := strings.Index(rareGoodsSentences, end)
 	if at < 0 || strings.Count(rareGoodsSentences, end) != 1 {
 		t.Fatalf("the rare goods sentences do not hold %q once: %q", end, rareGoodsSentences)
 	}
 	sentence := rareGoodsSentences[:at]
-	sentence = sentence[strings.LastIndex(sentence, ". ")+len(". "):]
+	sentence = sentence[strings.LastIndex(sentence, "; ")+len("; "):]
 	listed := strings.Split(strings.Replace(sentence, " and ", ", ", 1), ", ")
 
 	var refused []string
@@ -38,9 +39,8 @@ func TestRareGoodsSentenceListsWhatIsRefused(t *testing.T) {
 	// Each row is given by its own argument alone, and by nothing a rare
 	// goods search may hold.
 	giving := map[string]findCommodityMarketsInput{
-		"commodity":     {Commodity: "Tritium"},
 		"intent sell":   {Intent: search.SideSell},
-		"min_quantity":  {MinQuantity: 5},
+		"min_price_cr":  {MinPriceCR: new(5)},
 		"sort_by price": {SortBy: search.SortPrice},
 	}
 	for _, r := range rareGoodsRefusals {
@@ -54,8 +54,15 @@ func TestRareGoodsSentenceListsWhatIsRefused(t *testing.T) {
 			t.Errorf("a call that gives %q alone is refused for %q", r.words, got)
 		}
 	}
-	allowed := findCommodityMarketsInput{RareGoods: true, Intent: search.SideBuy, SortBy: search.SortDistance}
+	// What the sentence says narrows the goods is allowed.
+	allowed := findCommodityMarketsInput{
+		RareGoods: true, Intent: search.SideBuy, SortBy: search.SortDistance,
+		Commodity: "Example Brandy", MinQuantity: 5, MaxPriceCR: new(5),
+	}
 	if got := allowed.refusedWithRareGoods(); len(got) != 0 {
-		t.Errorf("a rare goods search to buy, by distance, is refused for %q", got)
+		t.Errorf("a rare goods search to buy one good, by distance, is refused for %q", got)
+	}
+	if want := "commodity, min_quantity and max_price_cr then narrow the goods; "; !strings.Contains(rareGoodsSentences, want+sentence+end) {
+		t.Errorf("the rare goods sentences do not hold %q before what is refused: %q", want, rareGoodsSentences)
 	}
 }

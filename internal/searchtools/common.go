@@ -240,6 +240,34 @@ func narrows[T comparable](asked, all []T) bool {
 	return len(distinct) > 0 && len(distinct) < len(all)
 }
 
+// widenList is what a hint suggests for asked, the values given of the list
+// argument arg, whose closed list is all: to allow more of them while there are
+// more, and else only to leave the argument out, which widens the search still,
+// since a value the source gives none for meets no list. Nothing for none.
+func widenList[T comparable](arg string, asked, all []T) []string {
+	switch {
+	case len(asked) == 0:
+		return nil
+	case narrows(asked, all):
+		return []string{fmt.Sprintf("allow more %s values or leave %s out", arg, arg)}
+	}
+	return []string{"leave " + arg + " out"}
+}
+
+// widenLimit is what a hint suggests for limit, the value given of the
+// argument arg: to move it, how being "raise" or "lower", or to leave it out,
+// and only the latter when it stands at end, the farthest its schema allows.
+// Nothing for nil, a limit not given.
+func widenLimit[T int64 | float64](how, arg string, limit *T, end T) []string {
+	switch {
+	case limit == nil:
+		return nil
+	case *limit == end:
+		return []string{"leave " + arg + " out"}
+	}
+	return []string{fmt.Sprintf("%s %s or leave it out", how, arg)}
+}
+
 // round2 rounds v to two decimals, as an answer shows a distance.
 func round2(v float64) float64 {
 	return math.Round(v*100) / 100

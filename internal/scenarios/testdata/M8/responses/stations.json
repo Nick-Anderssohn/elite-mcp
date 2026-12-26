@@ -1,0 +1,491 @@
+{
+  "count": 83,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 128016640,
+      "id": "128016640",
+      "name": "Galileo",
+      "type": "Ocellus Starport",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 507.948499,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 6,
+      "medium_pads": 13,
+      "small_pads": 9,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "primary_economy": "Refinery",
+      "government": "Democracy",
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Mother Gaia",
+      "updated_at": "2026-12-26T10:58:39Z",
+      "market_updated_at": "2026-12-26T08:17:40Z",
+      "shipyard_updated_at": "2026-12-26T08:17:40Z",
+      "outfitting_updated_at": "2026-12-26T08:17:40Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 2807881,
+          "sell_price": 3434,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 241337,
+          "sell_price": 1675,
+          "supply": 0
+        },
+        {
+          "buy_price": 50208,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 49177,
+          "supply": 355413
+        }
+      ]
+    },
+    {
+      "market_id": 128016384,
+      "id": "128016384",
+      "name": "Daedalus",
+      "type": "Orbis Starport",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 229.596577,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 6,
+      "medium_pads": 13,
+      "small_pads": 10,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "primary_economy": "Refinery",
+      "government": "Democracy",
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Mother Gaia",
+      "updated_at": "2026-12-26T10:33:33Z",
+      "market_updated_at": "2026-12-26T07:29:45Z",
+      "shipyard_updated_at": "2026-12-26T07:29:45Z",
+      "outfitting_updated_at": "2026-12-26T08:14:42Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 2855292,
+          "sell_price": 3434,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 220310,
+          "sell_price": 1675,
+          "supply": 0
+        },
+        {
+          "buy_price": 50208,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 49177,
+          "supply": 317120
+        }
+      ]
+    },
+    {
+      "market_id": 3228792576,
+      "id": "3228792576",
+      "name": "Herrington City",
+      "type": "Orbis Starport",
+      "system_name": "Duamta",
+      "system_id64": 4339804408171,
+      "distance": 9.88310585038934,
+      "distance_to_arrival": 418.168185,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 7,
+      "medium_pads": 14,
+      "small_pads": 8,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Refinery",
+      "government": "Corporate",
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Duamta Gold Creative Corp.",
+      "updated_at": "2026-12-26T01:15:48Z",
+      "market_updated_at": "2026-12-26T01:15:48Z",
+      "shipyard_updated_at": "2026-12-26T00:14:19Z",
+      "outfitting_updated_at": "2026-12-26T01:15:48Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 2649535,
+          "sell_price": 3433,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 153400,
+          "sell_price": 1663,
+          "supply": 0
+        },
+        {
+          "buy_price": 50208,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 49177,
+          "supply": 327866
+        }
+      ]
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 50,
+        "min": 0
+      },
+      "market": [
+        {
+          "buy_price": {
+            "comparison": "<=>",
+            "value": [
+              1,
+              51000
+            ]
+          },
+          "name": "Tritium",
+          "supply": {
+            "comparison": "<=>",
+            "value": [
+              10000,
+              999999999
+            ]
+          }
+        }
+      ],
+      "market_updated_at": {
+        "comparison": "<=>",
+        "value": [
+          "2026-12-23T11:34:35Z",
+          "2026-12-27T11:34:34Z"
+        ]
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "6B3E0CF8-0120-11F2-AF7E-F47C125B0423",
+  "size": 10
+}

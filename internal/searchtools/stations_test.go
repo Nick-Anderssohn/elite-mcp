@@ -597,6 +597,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 			"material_trader":        anyStrings(search.AllMaterialTraders()),
 			"technology_broker":      anyStrings(search.AllTechBrokers()),
 			"government":             anyStrings(search.AllGovernments()),
+			"allegiance":             anyStrings(search.AllStationAllegiances()),
 			"station_types":          anyStrings(search.AllStationTypes()),
 			"carrier_docking_access": anyStrings(search.AllCarrierDockingAccesses()),
 		}
@@ -646,12 +647,12 @@ func TestSchemaComesFromDomain(t *testing.T) {
 		// part. Every StationQuery field such a query uses has a property,
 		// but Sort, which has only one value it accepts; nothing else does.
 		// Market and MaxAgeDays belong to market queries.
-		for _, name := range []string{"station_name", "controlling_faction", "prohibited_commodity", "updated_after"} {
+		for _, name := range []string{"station_name", "controlling_faction", "body_name", "prohibited_commodity", "updated_after"} {
 			if n := props[name]; n.Type != "string" || n.Enum != nil || n.Default != nil {
 				t.Errorf("%s = %+v, want a free string with no default", name, n)
 			}
 		}
-		wantProps := append([]string{"reference_system", "max_distance_ly", "reference_system_only", "station_name",
+		wantProps := append([]string{"reference_system", "max_distance_ly", "reference_system_only",
 			"large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers",
 			"include_settlements", "limit", "page"}, stationFilterNames()...)
 		if len(props) != len(wantProps) {
@@ -864,7 +865,7 @@ func TestStationNameTextSaysEverySpelling(t *testing.T) {
 	if !ok {
 		t.Fatal("find_stations has no station_name")
 	}
-	for _, want := range []string{"ignoring case", "more than one spelling", "every spelling is searched", "closest names"} {
+	for _, want := range []string{"ignoring case", "more than one spelling", "every spelling is searched", "closest names", stationNameKinds} {
 		if !strings.Contains(d, want) {
 			t.Errorf("the description of station_name lacks %q: %q", want, d)
 		}

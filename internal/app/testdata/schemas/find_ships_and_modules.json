@@ -1,9 +1,31 @@
 {
   "name": "find_ships_and_modules",
-  "description": "Finds Elite Dangerous stations near a reference system whose shipyard sells given ships or whose outfitting sells given modules, nearest first. Give at least one ship in ships or one module in modules, and at most 3 ships and 3 modules; with several, each row is one station that sells every one of them. Names are matched against Spansh's lists, ignoring case, spaces and punctuation, so \"Python Mk II\" finds Spansh's \"Python MkII\"; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. Python and Python MkII are different ships. Spansh lists each model of frame shift drive under a name of its own: \"Frame Shift Drive\" is the plain one, \"Frame Shift Drive (SCO)\" is the one with supercruise overcharge, and \"Mk II Supercharge Optimised Frame Shift Drive (SCO)\" is a third model. A search for one model never finds another, so search once for each model the user may mean. Name a module by Spansh's name in full: an abbreviation such as FSD is refused with the names to choose from. A module's class, from 0 to 8, and its rating, from A to I, are both optional; when given, one offer must match the name, the class and the rating together. A row lists the station's offer for each ship asked for, and at most 4 module offers that answer the search, best first, with at least one for each module asked for; modules_omitted counts the offers left out. Prices are in credits; a price Spansh does not give is left out. Armour is sold once per ship and a weapon once per mount, so such an offer gives its ship or mount; the search does not narrow armour by ship, so check an armour offer's ship before quoting its price. Shipyard and outfitting data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. The station filters, such as services, government and material_trader, must hold together with the rest; no row here shows those three, and find_stations with station_name does. Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. A fleet carrier's row says who may dock in carrier_docking_access; unknown there does not mean open. The argument of that name narrows the fleet carriers alone. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Deciat\", \"modules\": [{\"name\": \"Frame Shift Drive\", \"class\": 5, \"rating\": \"A\"}]}",
+  "description": "Finds Elite Dangerous stations near a reference system whose shipyard sells given ships or whose outfitting sells given modules, nearest first. Give at least one ship in ships or one module in modules, and at most 3 ships and 3 modules; with several, each row is one station that sells every one of them. Names are matched against Spansh's lists, ignoring case, spaces and punctuation, so \"Python Mk II\" finds Spansh's \"Python MkII\"; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. Python and Python MkII are different ships. Spansh lists each model of frame shift drive under a name of its own: \"Frame Shift Drive\" is the plain one, \"Frame Shift Drive (SCO)\" is the one with supercruise overcharge, and \"Mk II Supercharge Optimised Frame Shift Drive (SCO)\" is a third model. A search for one model never finds another, so search once for each model the user may mean. Name a module by Spansh's name in full: an abbreviation such as FSD is refused with the names to choose from. A module's class, from 0 to 8, and its rating, from A to I, are optional, as is a price limit; when given, one offer must match the name, the class, the rating and the price together. A row lists the station's offer for each ship asked for, and at most 4 module offers that answer the search, best first, with at least one for each module asked for; modules_omitted counts the offers left out. Prices are in credits; a price Spansh does not give is left out, and an offer without one meets no price limit. Armour is sold once per ship and a weapon once per mount, so such an offer gives its ship or mount; the search does not narrow armour by ship, so check an armour offer's ship before quoting its price. Shipyard and outfitting data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. The station filters, such as services, government and material_trader, must hold together with the rest; no row here shows those three, and find_stations with station_name does. Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. A fleet carrier's row says who may dock in carrier_docking_access; unknown there does not mean open. The argument of that name narrows the fleet carriers alone. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Deciat\", \"modules\": [{\"name\": \"Frame Shift Drive\", \"class\": 5, \"rating\": \"A\"}]}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
+      "allegiance": {
+        "description": "Allegiances of what controls the station, any of these. independent finds the stations Spansh gives no allegiance: nearly every station of an independent faction, but construction sites, engineers' bases, prison ships and fleet carriers have none either and can be among the rows. independent is given alone; for it and another allegiance, search twice. A row it finds shows no allegiance.",
+        "items": {
+          "enum": [
+            "alliance",
+            "empire",
+            "federation",
+            "independent",
+            "pilots_federation",
+            "thargoid"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "body_name": {
+        "description": "The body the station stands on, by its full name, for example Mercury. Matched against Spansh's body names ignoring case; an unknown name gets the closest names back. Spansh names no body for a station in space, so this finds stations on a surface alone.",
+        "type": "string"
+      },
       "carrier_docking_access": {
         "description": "Docking accesses, in the words of a row's carrier_docking_access; a fleet carrier must have one of them. It narrows the fleet carriers alone, every other station stays, and it needs include_fleet_carriers true. A carrier of unknown access is kept only when unknown is given. The server leaves the other carriers out itself, after Spansh has answered, so a page can hold fewer rows than limit, or none, and still have a next_page; stations_scanned and stations_dropped say how many stations the page looked at and left out.",
         "items": {
@@ -112,6 +134,15 @@
         "exclusiveMinimum": 0,
         "type": "number"
       },
+      "max_ship_price_cr": {
+        "description": "The most to pay for a ship, in credits: one limit, which the station's offer for each ship in ships must meet. An offer for which Spansh gives no price does not meet it. Refused without ships. No limit when absent.",
+        "maximum": 999999999,
+        "minimum": 1,
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
       "modules": {
         "description": "Modules the station's outfitting must sell; it must sell every one.",
         "items": {
@@ -121,6 +152,15 @@
               "description": "The module's class. Any class when absent.",
               "maximum": 8,
               "minimum": 0,
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "max_price_cr": {
+              "description": "The most to pay for the module, in credits. The offer that meets it must have the name, the class and the rating asked for too. An offer for which Spansh gives no price does not meet it. No limit when absent.",
+              "maximum": 999999999,
+              "minimum": 1,
               "type": [
                 "null",
                 "integer"
@@ -216,6 +256,10 @@
           "null",
           "array"
         ]
+      },
+      "station_name": {
+        "description": "The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back. A fleet carrier or an on-foot settlement is found by its name only in a search that includes them.",
+        "type": "string"
       },
       "station_types": {
         "description": "Types of station; the station must be of one of them. Each is Spansh's name for the type, as a row's type gives it, in lower case with _ for a space, for example planetary_port for Planetary Port. Fleet carriers and on-foot settlements are no types here: include_fleet_carriers adds carriers to the types given, and include_settlements, in the tools that have it, adds settlements.",

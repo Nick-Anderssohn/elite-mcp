@@ -20,6 +20,8 @@ func TestErrorsCarryData(t *testing.T) {
 	}{
 		{"invalid query", &search.InvalidQueryError{Field: "Limit", Problem: search.ProblemAboveMax, Value: "26"},
 			[]string{"Limit", "26", "above_max"}, nil},
+		{"invalid query of two fields", &search.InvalidQueryError{Field: "MaxPrice", Problem: search.ProblemWrongSide, Value: "26", Other: "MinPrice"},
+			[]string{"MaxPrice", "26", "wrong_side MinPrice"}, nil},
 		{"unknown system", &search.UnknownSystemError{Name: "Deci", Candidates: []string{"Decis", "Dewi"}},
 			[]string{"Deci", "Decis, Dewi"}, nil},
 		{"unknown system in a field", &search.UnknownSystemError{Field: "To", Name: "Deci", Candidates: []string{"Decis"}},

@@ -72,6 +72,11 @@ func (f sharedFilter) with(value any) map[string]any {
 
 var sharedFilters = []sharedFilter{
 	{
+		name: "station_name", value: "example port", field: "StationName",
+		set:  func(q *search.StationQuery) { q.StationName = "example port" },
+		hint: "leave station_name out", idle: "  ", text: stationNameText,
+	},
+	{
 		name: "services", value: []string{"universal_cartographics", "black_market"}, field: "Services",
 		set: func(q *search.StationQuery) {
 			q.Services = []search.StationService{search.ServiceUniversalCartographics, search.ServiceBlackMarket}
@@ -105,6 +110,21 @@ var sharedFilters = []sharedFilter{
 		},
 		enum: anyStrings(search.AllGovernments()), notInList: "anarchy",
 		hint: "allow more governments or leave government out", idle: strs(search.AllGovernments()), text: governmentText,
+	},
+	{
+		name: "allegiance", value: []string{"federation", "thargoid"}, field: "Allegiances",
+		set: func(q *search.StationQuery) {
+			q.Allegiances = []search.Allegiance{search.AllegianceFederation, search.AllegianceThargoid}
+		},
+		enum: anyStrings(search.AllStationAllegiances()), notInList: "none",
+		// No list of allegiances narrows nothing: the whole list is refused,
+		// since independent is given alone.
+		hint: "allow more allegiance values or leave allegiance out", idle: []string{}, text: stationAllegianceText,
+	},
+	{
+		name: "body_name", value: "example 1 a", field: "BodyName",
+		set:  func(q *search.StationQuery) { q.BodyName = "example 1 a" },
+		hint: "leave body_name out", idle: "  ", text: stationBodyText,
 	},
 	{
 		name: "station_types", value: []string{"planetary_port"}, field: "StationTypes",
@@ -148,6 +168,23 @@ func stationFilterNames() []string {
 	}
 	return names
 }
+
+// The schema texts of station_name, allegiance and body_name, word for word.
+const (
+	stationNameText = "The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; " +
+		"when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back. " +
+		stationNameKinds
+	// stationNameKinds is what the text says of the stations a search leaves
+	// out. station_market's own text of station_name does not hold it.
+	stationNameKinds      = "A fleet carrier or an on-foot settlement is found by its name only in a search that includes them."
+	stationAllegianceText = "Allegiances of what controls the station, any of these. " +
+		"independent finds the stations Spansh gives no allegiance: nearly every station of an independent faction, " +
+		"but construction sites, engineers' bases, prison ships and fleet carriers have none either and can be among the rows. " +
+		"independent is given alone; for it and another allegiance, search twice. A row it finds shows no allegiance."
+	stationBodyText = "The body the station stands on, by its full name, for example Mercury. " +
+		"Matched against Spansh's body names ignoring case; an unknown name gets the closest names back. " +
+		"Spansh names no body for a station in space, so this finds stations on a surface alone."
+)
 
 // servicesText is the schema text of services, word for word: what the
 // station must offer, and then what find_stations' description says of the
@@ -286,7 +323,7 @@ func TestOrderOfRefusals(t *testing.T) {
 		want       string // what the refusal starts with
 	}{
 		{"no_market_question_first", findCommodityMarkets, map[string]any{"updated_after": late}, "The call names no commodity and does not set rare_goods"},
-		{"rare_goods_refusals_first", findCommodityMarkets, map[string]any{"rare_goods": true, "min_quantity": 5, "updated_after": late},
+		{"rare_goods_refusals_first", findCommodityMarkets, map[string]any{"rare_goods": true, "intent": "sell", "updated_after": late},
 			"With rare_goods true the search is for the stations that rare goods come from"},
 		{"then_updated_after_of_a_market", findCommodityMarkets, map[string]any{"commodity": "Tritium", "updated_after": late}, updatedAfterLater(late)},
 		{"then_the_domain_of_a_market", findCommodityMarkets, map[string]any{"commodity": "Tritium", "updated_after": "2026-12-09"}, "The argument intent has the value"},
@@ -360,7 +397,7 @@ func TestSharedStationFilterTexts(t *testing.T) {
 			t.Fatalf("the text of services does not start with what the station must offer, or ends with a space: %q", text)
 		}
 		d := listedToolNamed(t, cs, findStations).Description
-		if want := "or a station by its name. " + update + " criminal is the government"; strings.Count(d, want) != 1 {
+		if want := "a station by its name, or the stations on a given body's surface. " + update + " criminal is the government"; strings.Count(d, want) != 1 {
 			t.Errorf("find_stations' description does not hold, once, %q: %q", want, d)
 		}
 		// It speaks of the station's record, since a row may show no

@@ -182,6 +182,15 @@
 // recorded system answer of a set embeds to a made-up name that starts with
 // `Example`.
 //
+// # The sets of the filters on what a row shows
+//
+// The sets of `S11`, `M8`, `M9`, `P5`, `B8`, `Y15` and `Y16` are recorded from
+// Spansh and trimmed, each with its manifest's note of what was cut and what
+// was renamed: a station or a faction whose name may be a player's is given a
+// made-up one, and no fleet carrier is kept. Their checks assert that every
+// row shows a value inside the limit asked for, in the one offer, faction or
+// station the question is about, and not in several of them together.
+//
 // # The sets with fleet carriers
 //
 // The sets of `S10` and `M7`, the searches narrowed by who may dock at a fleet

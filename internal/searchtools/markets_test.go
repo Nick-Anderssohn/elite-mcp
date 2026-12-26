@@ -340,7 +340,7 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 	props := schema.Properties
 
 	// Nothing is required: reference_system left out starts from the
-	// player's system, a rare goods search names no commodity and needs no
+	// player's system, a rare goods search need name no commodity and no
 	// intent, and the tool's own rules refuse a call that asks for neither.
 	if len(schema.Required) != 0 {
 		t.Errorf("required = %v, want none", schema.Required)
@@ -417,7 +417,7 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 	}
 	ageText, _ := propertyDescription(t, listedToolNamed(t, cs, findCommodityMarkets), "max_age_days")
 	for _, want := range []string{
-		fmt.Sprintf("Left out, it is %d for a named commodity and %d with rare_goods.", n.MaxAgeDays, r.MaxAgeDays),
+		fmt.Sprintf("Left out, it is %d, and %d with rare_goods.", n.MaxAgeDays, r.MaxAgeDays),
 	} {
 		if !strings.Contains(ageText, want) || !strings.Contains(d, strings.Replace(want, "it is", "max_age_days is", 1)) {
 			t.Errorf("the description or the text of max_age_days, %q, does not say %q, the ages Normalize applies", ageText, want)
@@ -427,6 +427,10 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 		if props[name].Type != want {
 			t.Errorf("%s type = %v, want %v", name, props[name].Type, want)
 		}
+	}
+
+	for _, name := range []string{"max_price_cr", "min_price_cr"} {
+		checkPriceLimit(t, name, props[name])
 	}
 
 	// The shared properties are built by the same code as find_stations'
@@ -440,9 +444,9 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 		}
 	}
 
-	// A market search uses every StationQuery field but the station name,
-	// which find_stations asks about, and the ships and modules.
-	wantProps := append(shared, "commodity", "intent", "min_quantity", "max_age_days", "sort_by", "rare_goods")
+	// A market search uses every StationQuery field but the ships and
+	// modules.
+	wantProps := append(shared, "commodity", "intent", "min_quantity", "max_price_cr", "min_price_cr", "max_age_days", "sort_by", "rare_goods")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -450,6 +454,18 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 		if _, ok := props[name]; !ok {
 			t.Errorf("input has no property %q", name)
 		}
+	}
+}
+
+// checkPriceLimit checks that p, the schema of the price limit named name, is
+// a whole number within package search's bounds, with no default.
+func checkPriceLimit(t *testing.T, name string, p schemaView) {
+	t.Helper()
+	if !reflect.DeepEqual(p.Type, []any{"null", "integer"}) || p.Default != nil {
+		t.Errorf("%s type, default = %v, %v; want a whole number or null, none", name, p.Type, p.Default)
+	}
+	if p.Minimum == nil || *p.Minimum != search.MinPriceCR || p.Maximum == nil || *p.Maximum != search.MaxPriceCR {
+		t.Errorf("%s bounds = %v..%v, want %d..%d", name, p.Minimum, p.Maximum, search.MinPriceCR, search.MaxPriceCR)
 	}
 }
 
@@ -588,9 +604,9 @@ func rareGoodsPage() search.StationPage {
 	}
 }
 
-// normalised returns q as search.StationQuery.Normalize leaves it, failing
-// the test when it is refused.
-func normalised(t *testing.T, q search.StationQuery) search.StationQuery {
+// normalised returns q, a query of any search, as its Normalize leaves it,
+// failing the test when it is refused.
+func normalised[Q interface{ Normalize() (Q, error) }](t *testing.T, q Q) Q {
 	t.Helper()
 	n, err := q.Normalize()
 	if err != nil {
@@ -708,13 +724,12 @@ func TestFindCommodityMarketsRareGoods(t *testing.T) {
 			`The argument intent has the value "", which is empty, and a value is required. Give it a value and call again.`},
 		{"a_commodity_with_no_intent_and_a_blank_system", map[string]any{"commodity": "Tritium", "reference_system": "  "},
 			`The argument intent has the value "", which is empty, and a value is required. Give it a value and call again.`},
-		{"refuses_a_commodity", map[string]any{"rare_goods": true, "commodity": "Tritium"}, refusal("commodity")},
 		{"refuses_intent_sell", map[string]any{"rare_goods": true, "intent": "sell"}, refusal("intent sell")},
-		{"refuses_min_quantity", map[string]any{"rare_goods": true, "min_quantity": 5}, refusal("min_quantity")},
+		{"refuses_min_price_cr", map[string]any{"rare_goods": true, "min_price_cr": 5}, refusal("min_price_cr")},
 		{"refuses_sort_by_price", map[string]any{"rare_goods": true, "sort_by": "price"}, refusal("sort_by price")},
 		{"names_every_argument_refused", map[string]any{
-			"rare_goods": true, "sort_by": "price", "min_quantity": 5, "intent": "sell", "commodity": "Tritium",
-		}, refusal("commodity, intent sell, min_quantity, sort_by price")},
+			"rare_goods": true, "sort_by": "price", "min_price_cr": 5, "intent": "sell", "commodity": "Example Brandy", "min_quantity": 5, "max_price_cr": 5,
+		}, refusal("intent sell, min_price_cr, sort_by price")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			fake, player := answering(playerHome), atHome()
@@ -755,9 +770,81 @@ func TestFindCommodityMarketsRareGoods(t *testing.T) {
 				t.Errorf("hint %q does not mention %q", hint, w)
 			}
 		}
-		for _, w := range []string{"min_quantity", "services", "large_pad_only", "location", "max_arrival_ls"} {
+		for _, w := range []string{"commodity", "min_quantity", "max_price_cr", "services", "large_pad_only", "location", "max_arrival_ls"} {
 			if strings.Contains(hint, w) {
 				t.Errorf("hint %q mentions %q, which the search did not use", hint, w)
+			}
+		}
+	})
+
+	t.Run("a_named_good_is_marked", func(t *testing.T) {
+		// The page of a search for one rare good, as search.Service leaves
+		// it: the good's exact name, and rows with that good alone.
+		named := func() search.StationPage {
+			p := rareGoodsPage()
+			p.RareGood = &search.RareGoodFilter{Commodity: "Example Tea"}
+			p.Stations, p.Total = p.Stations[1:], 1
+			return p
+		}
+		cs, _ := connect(t, &fakeSearcher{page: named()}, fixedNow)
+		_, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, rareGoodsArgs(map[string]any{"commodity": "example tea"})))
+		if got["commodity"] != "Example Tea" || got["rare_goods"] != true || got["intent"] != "buy" {
+			t.Errorf("commodity, rare_goods, intent = %v, %v, %v; want the source's name, true, buy", got["commodity"], got["rare_goods"], got["intent"])
+		}
+		rows, _ := got["stations"].([]any)
+		if len(rows) != 1 {
+			t.Fatalf("answer has %d rows, want 1", len(rows))
+		}
+		row, _ := rows[0].(map[string]any)
+		if row["rare_good"] != true || row["home_station"] != true {
+			t.Errorf("rare_good, home_station = %v, %v; want both true", row["rare_good"], row["home_station"])
+		}
+		if want := []any{map[string]any{"commodity": "Example Tea", "price_cr": 1200.0, "supply": 0.0}}; !reflect.DeepEqual(row["home_rare_goods"], want) {
+			t.Errorf("home_rare_goods = %v, want %v", row["home_rare_goods"], want)
+		}
+		for _, key := range []string{"price_cr", "quantity"} {
+			if v, ok := row[key]; ok {
+				t.Errorf("a row of a rare goods search has %s = %v", key, v)
+			}
+		}
+
+		// A search narrowed by the supply or the price alone, or by a blank
+		// name, names no good, so it marks none.
+		for _, extra := range []map[string]any{{"min_quantity": 5}, {"max_price_cr": 5000}, {"commodity": "  "}} {
+			p := rareGoodsPage()
+			p.RareGood = &search.RareGoodFilter{MinQuantity: 5}
+			cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
+			_, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, rareGoodsArgs(extra)))
+			if v, ok := got["commodity"]; ok {
+				t.Errorf("with %v commodity = %v, want it absent", extra, v)
+			}
+			for i, r := range got["stations"].([]any) {
+				for _, key := range []string{"rare_good", "home_station"} {
+					if v, ok := r.(map[string]any)[key]; ok {
+						t.Errorf("with %v row %d has %s = %v, want it absent", extra, i, key, v)
+					}
+				}
+			}
+		}
+
+		// An answer with no row still gives the good's exact name.
+		p := named()
+		p.Stations, p.Total = nil, 0
+		cs, _ = connect(t, &fakeSearcher{page: p}, fixedNow)
+		_, got = mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, rareGoodsArgs(map[string]any{"commodity": "example tea"})))
+		if got["commodity"] != "Example Tea" {
+			t.Errorf("an empty answer's commodity = %v, want Example Tea", got["commodity"])
+		}
+
+		// A page that does not name the good cannot come from
+		// search.Service.
+		for name, good := range map[string]*search.RareGoodFilter{"none": nil, "no_name": {MinQuantity: 5}} {
+			p := named()
+			p.RareGood = good
+			cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
+			res := callTool(t, cs, findCommodityMarkets, rareGoodsArgs(map[string]any{"commodity": "example tea"}))
+			if !res.IsError || mcptest.OnlyText(t, res) != toolkit.GenericFailure {
+				t.Errorf("%s: result = %s (error %t), want the generic failure", name, mcptest.OnlyText(t, res), res.IsError)
 			}
 		}
 	})
@@ -864,10 +951,10 @@ func TestRareGoodsTexts(t *testing.T) {
 	d := tool.Description
 	const sentences = "A row of a named commodity has rare_good true when Spansh marks the commodity as a rare good, " +
 		"and home_station true when Spansh marks the station as the one that rare good comes from. " +
-		"With rare_goods true and no commodity, the search is instead for the stations that rare goods come from, nearest first: " +
-		"each row lists in home_rare_goods the rare goods that come from the station, each with the price and the supply Spansh last had for it, either of which can be 0. " +
-		"commodity, min_quantity, intent sell and sort_by price are then refused. " +
-		"Left out, max_age_days is 3 for a named commodity and 30 with rare_goods. " +
+		"With rare_goods true, the search is instead for the stations that rare goods come from, nearest first: " +
+		"each row lists in home_rare_goods the rare goods that come from the station and meet the search, each with the price and the supply Spansh last had for it, either of which can be 0. " +
+		"commodity, min_quantity and max_price_cr then narrow the goods; intent sell, min_price_cr and sort_by price are refused. " +
+		"Left out, max_age_days is 3, and 30 with rare_goods. " +
 		"Spansh holds no allocation limit: for a rare good it has the supply, demand and prices it has for any commodity and nothing more, " +
 		"and what the supply of a rare good means is not known. " +
 		"Frontier has said that each commander has a personal allocation of a rare good; nothing this server reads gives it. " +
@@ -887,13 +974,13 @@ func TestRareGoodsTexts(t *testing.T) {
 	})
 
 	t.Run("default_ages_are_searchs", func(t *testing.T) {
-		want := fmt.Sprintf("Left out, max_age_days is %d for a named commodity and %d with rare_goods.",
+		want := fmt.Sprintf("Left out, max_age_days is %d, and %d with rare_goods.",
 			search.DefaultMarketMaxAgeDays, search.DefaultRareGoodsMaxAgeDays)
 		if !strings.Contains(sentences, want) || !strings.Contains(d, want) {
 			t.Errorf("the description does not give the default ages of package search: want %q", want)
 		}
 		text, _ := propertyDescription(t, tool, "max_age_days")
-		if want := fmt.Sprintf("Left out, it is %d for a named commodity and %d with rare_goods.",
+		if want := fmt.Sprintf("Left out, it is %d, and %d with rare_goods.",
 			search.DefaultMarketMaxAgeDays, search.DefaultRareGoodsMaxAgeDays); !strings.HasSuffix(text, want) {
 			t.Errorf("max_age_days text %q does not end with %q", text, want)
 		}
@@ -902,12 +989,12 @@ func TestRareGoodsTexts(t *testing.T) {
 	t.Run("argument_texts", func(t *testing.T) {
 		texts := propertyTexts(t, tool)
 		for prop, want := range map[string]string{
-			"commodity":    "The commodity's name, for example Tritium. It is matched against Spansh's names, ignoring case, spaces and punctuation. Left out when rare_goods is true.",
-			"intent":       "buy: the player wants to buy the commodity, so find stations that sell it. sell: the player wants to sell it, so find stations that buy it. Required with a commodity; with rare_goods it is left out or buy.",
-			"min_quantity": "Least stock when buying, or least demand when selling, in units. The default depends on intent, as the tool description says. Refused with rare_goods.",
-			"max_age_days": "How old the market data may be, in days. Older data is never shown. Left out, it is 3 for a named commodity and 30 with rare_goods.",
+			"commodity":    "The commodity's name, for example Tritium. It is matched against Spansh's names, ignoring case, spaces and punctuation. With rare_goods it may be left out; given, it names the one rare good to find the station of.",
+			"intent":       "buy: the player wants to buy the commodity, so find stations that sell it. sell: the player wants to sell it, so find stations that buy it. Required unless rare_goods is true; it is then left out or buy.",
+			"min_quantity": "Least stock when buying, or least demand when selling, in units. The default depends on intent, as the tool description says. With rare_goods it is the least supply Spansh last had for the rare good, with no default.",
+			"max_age_days": "How old the market data may be, in days. Older data is never shown. Left out, it is 3, and 30 with rare_goods.",
 			"sort_by":      "price: cheapest first when buying, best-paying first when selling. distance: nearest first. Left out, it is price for a named commodity; with rare_goods rows are nearest first, and price is refused.",
-			"rare_goods":   "True: instead of one commodity, find the stations that rare goods come from, nearest first, each row with the rare goods that come from it. Spansh marks which goods are rare and where each comes from; the server holds no list of them.",
+			"rare_goods":   "True: find the stations that rare goods come from, nearest first, each row with the rare goods that come from it and meet commodity, min_quantity and max_price_cr, when given. Spansh marks which goods are rare and where each comes from; the server holds no list of them.",
 		} {
 			if texts[prop] != want {
 				t.Errorf("the text of %s is %q\nwant %q", prop, texts[prop], want)
@@ -918,19 +1005,19 @@ func TestRareGoodsTexts(t *testing.T) {
 	t.Run("answer_texts", func(t *testing.T) {
 		texts := schemaTexts(t, tool.OutputSchema)
 		for prop, want := range map[string]string{
-			"commodity":                          "Spansh's exact name for the commodity the search matched. Absent for a rare goods search.",
+			"commodity":                          "Spansh's exact name for the commodity the search matched. Absent for a rare goods search that names none.",
 			"intent":                             "buy or sell, as asked; buy for a rare goods search.",
 			"rare_goods":                         "True when the search was for the stations that rare goods come from. Absent otherwise.",
 			"stations.price_cr":                  "Credits per unit: what the player pays when buying, or is paid when selling. Absent for a rare goods search, where each good of home_rare_goods has its own.",
 			"stations.quantity":                  "Units the station has to sell when buying, or will buy when selling. Absent for a rare goods search.",
 			"stations.rare_good":                 "True when Spansh marks the commodity as a rare good. Absent otherwise.",
 			"stations.home_station":              "True when Spansh marks this station as the one the rare good comes from. Absent otherwise.",
-			"stations.home_rare_goods":           fmt.Sprintf("The rare goods that come from this station, as Spansh marks them, in Spansh's order: at most %d. Present only for a rare goods search.", search.MaxRareGoods),
+			"stations.home_rare_goods":           fmt.Sprintf("The rare goods that come from this station, as Spansh marks them, and meet the search, in Spansh's order: at most %d. Present only for a rare goods search.", search.MaxRareGoods),
 			"stations.home_rare_goods.commodity": "Spansh's name for the rare good.",
 			"stations.home_rare_goods.price_cr":  "Credits per unit the player pays, as Spansh last had it. It can be 0.",
 			"stations.home_rare_goods.supply": "The supply Spansh last had for the good at this station, which can be 0. Spansh holds no allocation limit, " +
 				"and whether this figure is the station's stock, the most one commander may buy or something else is not known.",
-			"stations.home_rare_goods_omitted": "How many more rare goods come from this station than home_rare_goods lists. Present only then.",
+			"stations.home_rare_goods_omitted": "How many more rare goods that come from this station meet the search than home_rare_goods lists. Present only then.",
 		} {
 			if texts[prop] != want {
 				t.Errorf("the text of %s is %q\nwant %q", prop, texts[prop], want)

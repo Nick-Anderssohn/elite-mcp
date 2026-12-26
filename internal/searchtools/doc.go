@@ -44,13 +44,14 @@
 // # The shared station filters
 //
 // `find_stations`, `find_commodity_markets` and `find_ships_and_modules` take
-// nine station filters from one definition, in `station_filters.go`:
-// `services`, `material_trader`, `technology_broker`, `controlling_faction`,
-// `government`, `station_types`, `prohibited_commodity`, `updated_after` and
-// `carrier_docking_access`.
+// twelve station filters from one definition, in `station_filters.go`. Eleven
+// reach Spansh: `station_name`, `services`, `material_trader`,
+// `technology_broker`, `controlling_faction`, `government`, `allegiance`,
+// `body_name`, `station_types`, `prohibited_commodity` and `updated_after`. One
+// does not, since the service applies it itself: `carrier_docking_access`.
 // Each works the same beside a commodity, `rare_goods`, ships or modules, as
 // the domain has it, and a filter added there appears in the three tools. For
-// each filter the definition carries seven things:
+// each filter the definition carries six things:
 //
 //   - the argument, with its schema text (`stationFilterArgs`);
 //   - its closed list, from `search` (`stationFilterProps`);
@@ -61,19 +62,18 @@
 //     names every trader, broker, government or type, narrow nothing. There is
 //     none for `carrier_docking_access`, which is no cause of an answer for
 //     which Spansh gave no station;
-//   - in its schema text, what a value means where a model must know it;
-//   - for `updated_after`, how it is read and its two refusals
-//     (`updatedAfter`).
+//   - in its schema text, what a value means where a model must know it.
 //
-// `station_name` is `find_stations`' own, and `include_settlements` belongs to
-// the two tools whose data settlements have. `TestSharedStationFilters` holds
+// How `updated_after` is read is one rule with the other searches' (The time a
+// record was updated). `include_settlements` belongs to the two tools whose
+// data settlements have. `TestSharedStationFilters` holds
 // each filter in each tool, from one table, and
 // `TestSharedArgumentsAreTheTables` that the table names every one.
 //
 // Every shared text is one text, and true in the three tools
 // (`TestSharedStationFilterTexts`): the rows of `find_commodity_markets` and
-// `find_ships_and_modules` show no services, government, trader, broker or
-// controlling faction, and `find_ships_and_modules` has no
+// `find_ships_and_modules` show no services, government, trader, broker,
+// controlling faction, allegiance or body, and `find_ships_and_modules` has no
 // `include_settlements`. Their rows do show `carrier_docking_access`, as every
 // station tool's do. So those two descriptions say, in
 // `stationFiltersSentence`, directly before the sentence on fleet carriers,
@@ -103,18 +103,39 @@
 // says how the name is matched and so is among the texts
 // `TestSearchTextsSayHowANameIsRead` holds.
 //
-// `updated_after`, a free string, is a time of the station's whole record, not
-// of its market, shipyard or outfitting data, whose age is `max_age_days`'. A
-// value blank once trimmed is none; any other, once trimmed, is an RFC 3339
+// `station_name` and `body_name` are free strings passed on as typed, which
+// the service resolves by the source's name lookups, so their texts say how in
+// words of their own. The text of `station_name` ends by saying that a fleet
+// carrier or a settlement is found by its name only in a search that includes
+// them; that of `body_name` says that Spansh names no body for a station in
+// space.
+//
+// `allegiance`, an enum of `search.AllStationAllegiances`, asks for what
+// controls the station. `independent` finds the stations Spansh gives no
+// allegiance, which are not those of independent factions alone, so its text
+// names the kinds of station that have none either. It is given alone: beside
+// another allegiance the domain refuses it (`search.ProblemOnlyAlone`), and the
+// refusal says to search twice. The hint of an empty answer suggests more
+// values only when one can be added (`widenStationAllegiance`).
+//
+// # The time a record was updated
+//
+// `updated_after` is one rule in six searches, in `updated_after.go`:
+// `find_stations`, `find_commodity_markets`,
+// `find_ships_and_modules`, `find_bodies`, `find_stars` and `find_systems`. Each
+// tool's text names its own record; that of the three station searches is the
+// time of the station's whole record, not of its market, shipyard or outfitting
+// data, whose age is `max_age_days`'. It is a free string, read by
+// `readUpdatedAfter`. A value blank once trimmed is none; any other, once trimmed, is an RFC 3339
 // time with its zone, or a date `YYYY-MM-DD`, read as 00:00:00 UTC of that day,
 // refused otherwise (`updatedAfterNotATime`); and one later than the tool's
 // clock is refused (`updatedAfterLater`), so no window the service cuts from it
 // is inverted. A call is refused by the tool's own question first (for
 // `find_commodity_markets`, neither a commodity nor `rare_goods`, or an
 // argument `rare_goods` refuses; for `find_ships_and_modules`, neither a ship
-// nor a module), then by these rules, and then by the domain's through
+// nor a module; the four others have none), then by these rules, and then by the domain's through
 // `checkedStart`, and none of them reads a journal file or sends anything.
-// `TestFindStationsUpdatedAfter`, `TestOrderOfRefusals` and the cases of
+// `TestUpdatedAfterInEveryTool`, `TestOrderOfRefusals` and the cases of
 // `TestRefusedArgumentsReadNoJournal` hold them.
 //
 // # Who may dock at a fleet carrier
@@ -232,10 +253,11 @@
 // log line can hold a stand-in, since the domain names the value of such a
 // name only to say that it is missing.
 //
-// The schema of `find_stars` holds every rule the domain has, so no call the
-// schema lets through is refused there; that of `find_stations` holds every one
-// but that `carrier_docking_access` needs `include_fleet_carriers`, which the
-// domain refuses here as in the two other station searches; `system_factions`
+// The schema of `find_stars` holds every rule the domain has but that a name of
+// a class is not blank; that of `find_stations` holds every one
+// but that `carrier_docking_access` needs `include_fleet_carriers` and that
+// `independent` is given alone in `allegiance`, which the domain refuses here as
+// in the two other station searches; `system_factions`
 // has no query and resolves its system itself. `TestCheckedStart` holds the
 // rule, and `TestRefusedArgumentsReadNoJournal`,
 // `TestRefusedRoleReadsNoJournal` and the refusals of `find_commodity_markets`
@@ -251,7 +273,8 @@
 // refusal gives the names to choose from, and a caller unsure of a name gives
 // the likeliest one, words that promise no whole list; a schema text is a
 // struct tag, so a test holds every schema text that says so to the same
-// words, and `station_name` says only "ignoring case".
+// words, and `station_name`, `body_name` and `star_name` say only "ignoring
+// case".
 //
 // `toolError` turns a `*search.UnknownNamesError` into one text for the whole
 // call: each unknown name as typed, with its list's word and its closest
@@ -263,8 +286,10 @@
 // shares a word; that no search was made; and what to do. Lists are added in
 // order while the text stays within `toolkit.ResultBudgetChars`; a list that
 // would pass it is left out whole, with its count, and the closest names stay.
-// An unknown station name, an unknown system and an unknown minor faction keep
-// their own texts (`unknownFactionText`).
+// An unknown station name, an unknown body name, an unknown system and an
+// unknown minor faction have their own texts: that of a body (`unknownBodyText`)
+// is worded as a station's, and says too that Spansh holds only bodies that
+// players have scanned.
 //
 // # Minor factions
 //
@@ -272,11 +297,53 @@
 // system, named or the player's, with each faction's influence, three lists of
 // states, government, allegiance and whether it controls the system, none left
 // out and no list cut. `find_systems` takes `factions_present`,
-// `controlling_faction` and `factions_absent`, shows `systems_scanned` and
+// `controlling_faction` and `factions_absent`, and the filters of the next
+// section, shows `systems_scanned` and
 // `systems_dropped` only with `factions_absent`, and pages through Spansh's
 // rows, not the rows shown; the three station searches take
 // `controlling_faction`, and every row of `find_stations` gives
 // `controlling_faction`.
+//
+// # One faction in find_systems
+//
+// `faction_states`, `faction_government`, an enum of
+// `search.AllFactionGovernments`, `faction_allegiance`, an enum of
+// `search.AllFactionAllegiances`, and `min_faction_influence_percent` and
+// `max_faction_influence_percent` describe one and the same minor faction, by
+// `search.SystemQuery`'s `MatchesFaction`: one of those `factions_present`
+// names, else the one `controlling_faction` names, else any of the system. The
+// five texts hold one sentence of it, word for word, and those of
+// `factions_present` and `controlling_faction` say what it asks of the factions
+// they name (`TestRowFilterTexts`, `TestFactionNameTexts`). A row's `factions`
+// and `factions_omitted` are what `search` keeps by the same rule: the named
+// factions alone when the call names one, else those that meet the filters.
+//
+// # Limits in find_systems
+//
+// The two limits on influence and the three pairs on the control figures,
+// `min_` and `max_` of `power_control_percent`, `power_reinforcement` and
+// `power_undermining`, are pointers, so a given 0 is a limit, and their bounds
+// are `search`'s. A least above the most of its pair is refused by the domain
+// (`search.ProblemLeastAboveMost`) in words that name both arguments. The texts
+// of the control figures say that a system no Power controls has none, and
+// nothing of what a figure means.
+//
+// A row never shows a figure on the other side of a limit the call gave:
+// `percentBeside` gives an influence and a control progress more decimals than
+// one where one would, of a faction that meets the limit and of a named one
+// that does not, and `arrivalWithin` rounds the matching station's distance
+// down (`TestSystemFiguresKeepTheirSideOfALimit`).
+//
+// # One station in find_systems
+//
+// `station_service`, `station_name`, resolved as the station searches' is,
+// `max_station_arrival_ls` and `station_large_pad_only` describe one and the
+// same station of the system, by `search.SystemQuery`'s `MatchesStation`, and
+// their texts share the words that say so and which stations do not count. A
+// row shows `matching_station` (`name`, `arrival_ls`, `largest_pad`), the
+// nearest to the arrival star of those that meet all that is given, and
+// `matching_stations`, how many there are, only for a search with one of the
+// four.
 //
 // # Government and primary economy in find_systems
 //
@@ -292,21 +359,19 @@
 // by no value of that argument. `TestFindSystemsGovernmentAndEconomy` holds the
 // two.
 //
-// The description has little room under its 4,000 bytes, so what the faction
+// The description has nearly no room left under its 4,000 bytes, so what the faction
 // state None finds is said in the text of `faction_states` alone
 // (`TestFindSystemsAcceptsNone`).
 //
 // # Powerplay in find_systems
 //
-// `find_systems` also takes `powers`, `station_service`, `pledge_role`, an
-// enum of `search.AllPledgeRoles`, and `role_power`, and its empty-answer hint
+// `find_systems` also takes `powers`, `pledge_role`, an enum of
+// `search.AllPledgeRoles`, and `role_power`, and its empty-answer hint
 // names each the search used. A row shows every Power `search` keeps, with
 // `powers_omitted`; `conflict_progress`, each entry `power` and `percent`,
 // Spansh's figure times 100 to one decimal, with `conflict_progress_omitted`,
-// absent when Spansh gives none; `pledge_role`, said to be worked out by the
-// server, absent when the row has none or the answer no `role_power`; and,
-// only for a search with `station_service`, `matching_station` (`name`,
-// `arrival_ls`, `largest_pad`) and `matching_stations`.
+// absent when Spansh gives none; and `pledge_role`, said to be worked out by the
+// server, absent when the row has none or the answer no `role_power`.
 //
 // The answer shows `role_power` when the call gave a role or a Power, and
 // `role_power_is_pledged_power` and `pledge_as_of`, the time of the journal's
@@ -369,6 +434,14 @@
 //
 // # Bodies
 //
+// `find_bodies` takes `body_name` and `find_stars` `star_name`, each passed on as
+// typed and resolved by the service through one lookup, so their texts share the
+// words of the stations' `body_name` on how it is matched. The lookup does not
+// tell a star from a planet: `star_name` with a planet's name finds nothing, and
+// the hint of the empty answer sends the caller to `find_bodies`. `body_type` is
+// one word of `search.AllBodyTypes`; `star` beside a filter that leaves stars
+// out is not refused and finds nothing, and the hint says to leave it out.
+//
 // `find_bodies` takes `system_power_state`, an enum of
 // `search.AllPowerStates`, and `system_controlling_power`, and a body row
 // shows both, each absent when Spansh gives none; its text says that a body's
@@ -387,6 +460,14 @@
 // with none cannot come from `search.Service`, and `bodiesOutput` refuses it
 // as an error. An empty answer of a search by genus suggests allowing more
 // genera or leaving them out.
+//
+// # A star's class
+//
+// `find_stars` takes `spectral_class` and `luminosity_class`, lists of at most
+// `search.MaxStarClasses` names that the service resolves against Spansh's
+// lists, any of which will do. Their texts say what surprises in Spansh's
+// classes: that `M` finds only the stars with no digit, and that `V` does not
+// take in `Va`, `Vab`, `Vb` and `Vz`.
 //
 // # Faction times and names
 //
@@ -418,17 +499,47 @@
 // name in full and that an abbreviation such as `FSD` is refused with the
 // names to choose from; no text of a search tool reads `FSD` as a name.
 //
+// `max_ship_price_cr` is one limit for every ship in `ships`, and is refused
+// without ships (`search.ProblemNeedsOther`); a module's `max_price_cr` stands
+// in its item, and one offer must meet it with the name, the class and the
+// rating. An offer for which Spansh gives no price meets neither, and the texts
+// say so.
+//
+// # The price in a market
+//
+// `find_commodity_markets` takes two price limits, on the figure a row shows as
+// `price_cr`: `max_price_cr`, the most to pay for a unit when buying, and
+// `min_price_cr`, the least to be paid for one when selling. The one of the
+// other intent is refused by the domain, in words that name the right one
+// (`search.ProblemWrongSide`), rather than guessed at. Every price limit of the
+// two tools is a pointer with the bounds of `search.MinPriceCR` and
+// `search.MaxPriceCR` in its schema (`priceProp`), so a given 0 is refused and
+// never read as no limit, and none has a default. `TestRowFilters` holds what
+// each such argument asks, refuses and suggests, and `TestRowFilterTexts` the
+// texts.
+//
 // # Rare goods
 //
-// `find_commodity_markets` takes `rare_goods`: with it and no commodity, the
-// search is for the stations Spansh marks rare goods as coming from
+// `find_commodity_markets` takes `rare_goods`: with it, the search
+// is for the stations Spansh marks rare goods as coming from
 // (`search.StationQuery.HomeRareGoods`), nearest first, and a row gives
 // `home_rare_goods`, each good's `commodity`, `price_cr`, the price the player
 // pays, and `supply`, every figure shown when it is 0, with
 // `home_rare_goods_omitted`, and no `price_cr` or `quantity` of its own; the
-// answer then has `rare_goods` true, `intent` `buy` and no `commodity`, and a
+// answer then has `rare_goods` true and `intent` `buy`, and a
 // page of its own is mapped by `rareGoodsOutput`, which refuses a row with no
-// rare good. A row of a named commodity gains `rare_good` and `home_station`
+// rare good.
+//
+// `commodity`, `min_quantity`, here the least supply, with no default, and
+// `max_price_cr` narrow that search to a good that meets all that is given
+// (`search.RareGoodFilter`), and `home_rare_goods` and its count then speak of
+// such goods alone. Only a search that names the good has `commodity` in its
+// answer, the source's name from the page, and `rare_good` and `home_station`
+// true on every row (`TestFindCommodityMarketsRareGoods/a_named_good_is_marked`).
+// Spansh does not say which commodities are rare, so a search for one that
+// finds nothing suggests that the commodity may be no rare good.
+//
+// A row of a named commodity gains `rare_good` and `home_station`
 // from Spansh's two marks of its offer, each absent otherwise, and keeps a
 // price or a quantity of 0.
 //
@@ -439,7 +550,7 @@
 // `Normalize` applies them. The tool's own rules of the call, checked before
 // any journal file is read or anything sent, refuse a call with neither a
 // commodity nor `rare_goods` (`noMarketQuestion`), and a rare goods call that
-// gives a commodity, `intent` `sell`, a `min_quantity` or `sort_by` `price`,
+// gives `intent` `sell`, `min_price_cr` or `sort_by` `price`,
 // naming each it gave in one text, in that order; a commodity with no intent
 // is the domain's to refuse, and the handler runs the domain's check of the
 // arguments, through `checkedStart`, before it reads a journal file, so that
@@ -450,7 +561,7 @@
 //
 // Its description holds `rareGoodsSentences`, between the sentence on how the
 // commodity is matched and the one on the age of market data: the two marks,
-// the rare goods search and what it refuses, the two default ages, built from
+// the rare goods search, what narrows it and what it refuses, the two default ages, built from
 // `search.DefaultMarketMaxAgeDays` and `search.DefaultRareGoodsMaxAgeDays`,
 // that Spansh holds no allocation limit and what the supply of a rare good
 // means is not known, that Frontier has said each commander has a personal
@@ -474,7 +585,9 @@
 // not `referenceSystemOnlySentence`, since it has no `reference_system_only`.
 //
 // Its arguments are `station_name`, required by the schema and passed on as
-// typed, whose text is `find_stations`' word for word; `reference_system`,
+// typed, whose text is `find_stations`' word for word but for its last
+// sentence, on the kinds of station a search leaves out, which the description
+// of `station_market` says of both kinds; `reference_system`,
 // with a text of its own that says the station nearest it is shown;
 // `include_fleet_carriers`, with the text of `stationArgs`, and
 // `settlementArg`; and `pageArgs`, whose `limit` has the maximum and default

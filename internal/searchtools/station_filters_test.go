@@ -13,7 +13,7 @@ import (
 // This file holds the tests of what find_stations takes, shows and says of a
 // station's government, type, prohibited goods and record time.
 
-// The refusals of find_stations' own rules of updated_after, for a value v.
+// The refusals of the searches' own rules of updated_after, for a value v.
 func updatedAfterNotATime(v string) string {
 	return `The argument updated_after has the value "` + v + `", which is not a time this tool reads. ` +
 		"Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, and call again."
@@ -246,7 +246,7 @@ func TestFindStationsNewTexts(t *testing.T) {
 		d := tool.Description
 		first := "Finds Elite Dangerous stations near a reference system that offer given services, " +
 			"a material trader or technology broker of a given kind, a large landing pad, a given location, type or government, " +
-			"or that prohibit a commodity, nearest first, or a station by its name. "
+			"or that prohibit a commodity, nearest first, a station by its name, or the stations on a given body's surface. "
 		if !strings.HasPrefix(d, first) {
 			t.Errorf("the description does not start %q: %q", first, d)
 		}

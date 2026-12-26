@@ -77,12 +77,14 @@
 // `TestRowFieldsHaveFilters` holds the owner's standing rule for the six
 // searches `find_stations`, `find_commodity_markets`,
 // `find_ships_and_modules`, `find_bodies`, `find_stars` and `find_systems`:
-// each field at an end of a row's schema, whatever its depth, has exactly one
-// entry, either the argument that filters on it, in the test's own table, or
-// a reason why none does, in docs/features.md under "Row fields no argument
-// filters on". The reasons stand in that document and nowhere else, and each
-// starts with one of three openings: Spansh cannot, not built yet, or the
-// server's own. A change that adds a field to a row adds its entry, and one
-// that adds an argument for a field moves the field from the document to the
-// table.
+// each field of a row has an argument that filters on it, if Spansh can filter
+// on it. Each field at an end of a row's schema, whatever its depth, has
+// exactly one entry, either the argument, in the test's own table, or a reason
+// why there is none, in docs/features.md under "Row fields no argument filters
+// on". The reasons stand in that document and nowhere else, and each starts
+// with one of two openings: Spansh cannot, for a filter a live search showed
+// Spansh ignores, or the server's own, for a count of what the row leaves out.
+// That a filter is not built, or that nothing asked for it, is no reason, and
+// the test refuses it. So a change that adds a field to a row adds its
+// argument with it, unless one of the two reasons holds.
 package app

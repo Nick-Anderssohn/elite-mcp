@@ -31,10 +31,10 @@ var filteredTools = map[string]string{
 	"find_systems":           "systems",
 }
 
-// The three openings a reason can have: Spansh ignores the filter, the filter
-// could be built and is not, or the field is the server's own and Spansh has
-// nothing to filter on.
-var reasonOpenings = []string{"Spansh cannot: ", "Not built yet: ", "The server's own: "}
+// The two openings a reason can have: Spansh ignores the filter, or the field
+// is the server's own and Spansh has nothing to filter on. That a filter could
+// be built and is not is no reason: the owner ended that one on 2026-12-25.
+var reasonOpenings = []string{"Spansh cannot: ", "The server's own: "}
 
 // fieldArgument is a row field that an argument of its tool filters on. A
 // field below another is named by its path below the row, with dots, as
@@ -60,6 +60,7 @@ func rowFieldArguments() []fieldArgument {
 	}
 	for _, tool := range []string{"find_stations", "find_commodity_markets", "find_ships_and_modules"} {
 		add(tool, [][2]string{
+			{"name", "station_name"},
 			{"system", "reference_system_only"},
 			{"type", "station_types"},
 			{"kind", "include_fleet_carriers"},
@@ -72,33 +73,44 @@ func rowFieldArguments() []fieldArgument {
 		}...)
 	}
 	add("find_stations", [][2]string{
-		{"name", "station_name"},
 		{"updated_at", "updated_after"},
 		{"age_hours", "updated_after"},
 		{"services", "services"},
 		{"material_trader", "material_trader"},
 		{"technology_broker", "technology_broker"},
 		{"government", "government"},
+		{"allegiance", "allegiance"},
+		{"body", "body_name"},
 		{"controlling_faction", "controlling_faction"},
 	}...)
 	add("find_commodity_markets", [][2]string{
+		{"price_cr", "max_price_cr"},
 		{"quantity", "min_quantity"},
 		{"rare_good", "rare_goods"},
 		{"home_station", "rare_goods"},
+		{"home_rare_goods.commodity", "commodity"},
+		{"home_rare_goods.price_cr", "max_price_cr"},
+		{"home_rare_goods.supply", "min_quantity"},
 		{"market_updated_at", "max_age_days"},
 		{"market_age_hours", "max_age_days"},
 	}...)
 	add("find_ships_and_modules", [][2]string{
 		{"ships.name", "ships"},
+		{"ships.price_cr", "max_ship_price_cr"},
 		{"modules.name", "modules"},
 		{"modules.class", "modules"},
 		{"modules.rating", "modules"},
+		{"modules.price_cr", "modules"},
 		{"shipyard_updated_at", "max_age_days"},
 		{"shipyard_age_days", "max_age_days"},
 		{"outfitting_updated_at", "max_age_days"},
 		{"outfitting_age_days", "max_age_days"},
 	}...)
 	add("find_bodies", [][2]string{
+		{"name", "body_name"},
+		{"type", "body_type"},
+		{"updated_at", "updated_after"},
+		{"age_days", "updated_after"},
 		{"system", "reference_system_only"},
 		{"subtype", "subtypes"},
 		{"distance_ly", "max_distance_ly"},
@@ -119,6 +131,11 @@ func rowFieldArguments() []fieldArgument {
 		{"system_controlling_power", "system_controlling_power"},
 	}...)
 	add("find_stars", [][2]string{
+		{"name", "star_name"},
+		{"spectral_class", "spectral_class"},
+		{"luminosity_class", "luminosity_class"},
+		{"updated_at", "updated_after"},
+		{"age_days", "updated_after"},
 		{"system", "reference_system_only"},
 		{"kind", "kinds"},
 		{"subtype", "kinds"},
@@ -134,8 +151,14 @@ func rowFieldArguments() []fieldArgument {
 		{"factions.name", "factions_present"},
 		{"factions.state", "faction_states"},
 		{"factions.controls_system", "controlling_faction"},
+		{"factions.influence_percent", "min_faction_influence_percent"},
+		{"factions.government", "faction_government"},
+		{"factions.allegiance", "faction_allegiance"},
 		{"conflict_progress.power", "powers"},
 		{"matching_stations", "station_service"},
+		{"matching_station.name", "station_name"},
+		{"matching_station.arrival_ls", "max_station_arrival_ls"},
+		{"matching_station.largest_pad", "station_large_pad_only"},
 		{"allegiance", "allegiance"},
 		{"security", "security"},
 		{"government", "government"},
@@ -145,6 +168,11 @@ func rowFieldArguments() []fieldArgument {
 		{"powers", "powers"},
 		{"power_state", "power_state"},
 		{"pledge_role", "pledge_role"},
+		{"power_control_percent", "min_power_control_percent"},
+		{"power_reinforcement", "min_power_reinforcement"},
+		{"power_undermining", "min_power_undermining"},
+		{"updated_at", "updated_after"},
+		{"age_hours", "updated_after"},
 	}...)
 	return out
 }
@@ -207,7 +235,7 @@ func TestRowFieldsHaveFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	rightArguments := []fieldArgument{{madeUp, "size", "max_size"}, {madeUp, "parts.names", "parts"}}
-	rightReasons := []fieldReason{{madeUp, "parts.label.note", "Not built yet: nobody asked."}}
+	rightReasons := []fieldReason{{madeUp, "parts.label.note", "Spansh cannot: it ignores it."}}
 	withNote := func(why string) []fieldReason {
 		return []fieldReason{{madeUp, "parts.label.note", why}}
 	}
@@ -232,11 +260,11 @@ func TestRowFieldsHaveFilters(t *testing.T) {
 		{"a_field_with_two_entries_fails", []wrong{
 			{"an_argument_and_a_reason", rightArguments, append(withNote("Spansh cannot: it ignores it."), fieldReason{madeUp, "size", "Spansh cannot: it ignores it."}), "size has 2 entries"},
 			{"two_arguments", append([]fieldArgument{{madeUp, "size", "parts"}}, rightArguments...), rightReasons, "size has 2 entries"},
-			{"two_reasons", rightArguments, append(withNote("Spansh cannot: it ignores it."), rightReasons...), "parts.label.note has 2 entries"},
+			{"two_reasons", rightArguments, append(withNote("The server's own: a count."), rightReasons...), "parts.label.note has 2 entries"},
 		}},
 		{"an_entry_with_no_field_fails", []wrong{
 			{"an_argument", append([]fieldArgument{{madeUp, "weight", "max_size"}}, rightArguments...), rightReasons, "weight has an entry, and no row has it"},
-			{"a_reason", rightArguments, append([]fieldReason{{madeUp, "weight", "Not built yet: nobody asked."}}, rightReasons...), "weight has an entry, and no row has it"},
+			{"a_reason", rightArguments, append([]fieldReason{{madeUp, "weight", "The server's own: a count."}}, rightReasons...), "weight has an entry, and no row has it"},
 			{"a_list_of_objects", append([]fieldArgument{{madeUp, "parts", "parts"}}, rightArguments...), rightReasons, "parts has an entry, and no row has it"},
 		}},
 		{"an_argument_the_tool_lacks_fails", []wrong{
@@ -245,8 +273,13 @@ func TestRowFieldsHaveFilters(t *testing.T) {
 		{"a_reason_with_no_opening_fails", []wrong{
 			{"none", rightArguments, withNote("Nobody asked."), "parts.label.note has a reason with none of the openings"},
 			{"empty", rightArguments, withNote(""), "parts.label.note has a reason with none of the openings"},
-			{"the_opening_alone", rightArguments, withNote("Not built yet:"), "parts.label.note has a reason with none of the openings"},
-			{"the_opening_later", rightArguments, withNote("It is Not built yet: nobody asked."), "parts.label.note has a reason with none of the openings"},
+			{"the_opening_alone", rightArguments, withNote("Spansh cannot:"), "parts.label.note has a reason with none of the openings"},
+			{"the_opening_later", rightArguments, withNote("Here Spansh cannot: it ignores it."), "parts.label.note has a reason with none of the openings"},
+		}},
+		{"not_built_is_no_reason", []wrong{
+			{"nobody_asked", rightArguments, withNote("Not built yet: nobody asked."), "parts.label.note has a reason with none of the openings"},
+			{"it_costs_text", rightArguments, withNote("Not built: it costs text."), "parts.label.note has a reason with none of the openings"},
+			{"spansh_can", rightArguments, withNote("Not built yet: Spansh can filter on it."), "parts.label.note has a reason with none of the openings"},
 		}},
 	} {
 		t.Run(group.name, func(t *testing.T) {

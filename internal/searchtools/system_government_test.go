@@ -38,7 +38,7 @@ const (
 // TestFindSystemsGovernmentAndEconomy checks find_systems' filters on a
 // system's government and primary economy: the query a call makes, the closed
 // lists, the texts, the hints of an empty answer, that a row keeps Spansh's
-// own words, and what the description says of them within its room.
+// own words, and what the description says of them.
 func TestFindSystemsGovernmentAndEconomy(t *testing.T) {
 	t.Run("query", func(t *testing.T) {
 		fake := &fakeSearcher{systemPage: emptySystemPage()}
@@ -202,11 +202,6 @@ func TestFindSystemsGovernmentAndEconomy(t *testing.T) {
 			if n := strings.Count(d, want); n != 1 {
 				t.Errorf("the description holds %q %d times, want once: %q", want, n, d)
 			}
-		}
-		// The two filters took no room: the sentence on None made it, and
-		// stands in the text of faction_states.
-		if before := 3946; len(d) > before {
-			t.Errorf("the description is %d bytes, want at most the %d it had without the two filters", len(d), before)
 		}
 	})
 }

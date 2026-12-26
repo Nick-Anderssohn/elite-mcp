@@ -18,7 +18,7 @@ const (
 	ProblemNegative  Problem = "negative"   // a number is below 0
 	ProblemNotFinite Problem = "not_finite" // a number is NaN or infinite
 	ProblemAboveMax  Problem = "above_max"  // a number is above its limit
-	ProblemBelowMin  Problem = "below_min"  // a number is above 0 but below its least value
+	ProblemBelowMin  Problem = "below_min"  // a number is below its least value, and not below 0, unless its field takes negative numbers
 	ProblemNotInSet  Problem = "not_in_set" // a value is outside its closed set, or not one this query may use
 	// ProblemAboveJointMax: a list, together with another field that shares
 	// its limit, names more values than the limit allows. It is reported for
@@ -45,6 +45,25 @@ const (
 	// StationQuery.CarrierDockingAccesses without IncludeFleetCarriers; Value
 	// is the first access given.
 	ProblemNeedsFleetCarriers Problem = "needs_fleet_carriers"
+	// ProblemWrongSide: a price limit belongs to the other side of the trade.
+	// It is reported for MarketFilter.MaxPrice when selling and for MinPrice
+	// when buying; Other is the limit of the side asked for.
+	ProblemWrongSide Problem = "wrong_side"
+	// ProblemLeastAboveMost: the least of a pair of limits is above its most,
+	// so nothing can meet both. It is reported for the pairs of SystemQuery:
+	// a faction's influence and the three Powerplay control figures. Field is
+	// the least, Value its value, and Other the most.
+	ProblemLeastAboveMost Problem = "least_above_most"
+	// ProblemNeedsOther: a field narrows what another asks for, and the query
+	// does not ask for it. It is reported for StationQuery.MaxShipPrice
+	// without Ships and for StationQuery.RareGood without HomeRareGoods; Other
+	// is the field that is missing.
+	ProblemNeedsOther Problem = "needs_other"
+	// ProblemOnlyAlone: a value of a list can only be given alone, and the
+	// list holds others. It is reported for AllegianceIndependent in
+	// StationQuery.Allegiances, which a source cannot ask for beside another;
+	// Value is that value.
+	ProblemOnlyAlone Problem = "only_alone"
 )
 
 // InvalidQueryError reports that the query itself is wrong.
@@ -52,10 +71,18 @@ type InvalidQueryError struct {
 	Field   string  // the query field, by its Go name, for example "Limit"
 	Problem Problem // what is wrong with it
 	Value   string  // the offending value, as text
+	// Other is the second field the problem is about, by its Go name, for a
+	// problem that names one (ProblemWrongSide, ProblemLeastAboveMost and
+	// ProblemNeedsOther), and empty for any other.
+	Other string
 }
 
 func (e *InvalidQueryError) Error() string {
-	return fmt.Sprintf("invalid query: %s %q: %s", e.Field, e.Value, e.Problem)
+	other := ""
+	if e.Other != "" {
+		other = " " + e.Other
+	}
+	return fmt.Sprintf("invalid query: %s %q: %s%s", e.Field, e.Value, e.Problem, other)
 }
 
 // UnknownSystemError reports that no system has exactly the name given.
@@ -77,24 +104,24 @@ func (e *UnknownSystemError) Error() string {
 }
 
 // UnknownNameError reports that a name the caller gave is not in the source's
-// list for its open vocabulary, so no search was made. For VocabStation,
-// which has no list, it reports that the source's station-name lookup did
-// not offer the name. For VocabFaction, which has none either, it reports
-// that the source's faction name lookup offered no name that matches it and
-// that no system lists a faction named exactly so; the search that asked may
-// have been made, and the search the call asked for was not. Service returns
-// an unknown name of a list inside an *UnknownNamesError, and an unknown
-// station or faction name alone.
+// list for its open vocabulary, so no search was made. For VocabStation and
+// VocabBody, which have no list, it reports that the source's lookup of such
+// names did not offer the name. For VocabFaction, which has none either, it
+// reports that the source's faction name lookup offered no name that matches
+// it and that no system lists a faction named exactly so; the search that
+// asked may have been made, and the search the call asked for was not. Service
+// returns an unknown name of a list inside an *UnknownNamesError, and an
+// unknown station, body or faction name alone.
 type UnknownNameError struct {
-	Vocabulary OpenVocabulary // the list the name was looked for in, or VocabStation or VocabFaction
+	Vocabulary OpenVocabulary // the list the name was looked for in, or VocabStation, VocabBody or VocabFaction
 	Name       string         // the name given, as typed
 	// Suggestions are the closest names, best first, each once, in the order
 	// resolveName gives (see Service.refusal). When Listed holds the list
 	// there are at most MaxSuggestions. When a list longer than
 	// MaxNamesListed is held back, Listed is nil and Suggestions holds
 	// exactly the names that fit once a final "s" is dropped or share a word
-	// with Name, at most MaxWordMatches. For VocabStation they are the
-	// lookup's own names, in its order, at most MaxSuggestions. For
+	// with Name, at most MaxWordMatches. For VocabStation and VocabBody they
+	// are the lookup's own names, in its order, at most MaxSuggestions. For
 	// VocabFaction they are the lookup's names closest to Name by letters,
 	// then those that share a word with it, each once, at most
 	// MaxSuggestions.
@@ -103,10 +130,10 @@ type UnknownNameError struct {
 	// a list of at most MaxNamesListed names always, and for a longer one
 	// when no name, or more than MaxWordMatches, fit by an "s" or share a
 	// word with Name. It is nil when the list is held back, and for
-	// VocabStation and VocabFaction. It is the error's own copy.
+	// VocabStation, VocabBody and VocabFaction. It is the error's own copy.
 	Listed []string
 	// ListSize is how many names the list holds, each once; 0 for
-	// VocabStation and VocabFaction.
+	// VocabStation, VocabBody and VocabFaction.
 	ListSize int
 }
 

@@ -538,7 +538,14 @@ func TestStationMarketTexts(t *testing.T) {
 	})
 
 	t.Run("station_name_as_find_stations", func(t *testing.T) {
-		want, _ := propertyDescription(t, listedToolNamed(t, cs, findStations), "station_name")
+		// Word for word, but for the sentence find_stations' text ends with,
+		// on the kinds of station a search leaves out: station_market says
+		// that in its description.
+		text, _ := propertyDescription(t, listedToolNamed(t, cs, findStations), "station_name")
+		want, ok := strings.CutSuffix(text, " "+stationNameKinds)
+		if !ok {
+			t.Fatalf("find_stations' text of station_name does not end with %q: %q", stationNameKinds, text)
+		}
 		if in["station_name"] == "" || in["station_name"] != want {
 			t.Errorf("the text of station_name is %q, want find_stations' %q", in["station_name"], want)
 		}

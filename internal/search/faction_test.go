@@ -626,16 +626,17 @@ func TestKeptFactionsByName(t *testing.T) {
 	}
 
 	t.Run("named_are_always_kept", func(t *testing.T) {
-		// Two named factions of least influence, in no asked state, beat
-		// three in Boom with more.
+		// Two named factions of least influence, one of them in no asked
+		// state, are kept, and three in Boom with more are neither kept nor
+		// counted.
 		got := kept(t, search.SystemQuery{FactionsPresent: []string{"Small One", "Small Two"}, FactionStates: []string{"Boom"}}, row("Big",
 			faction("Big", "Boom", 0.5),
 			faction("Small One", "None", 0.01),
 			faction("Middle", "Boom", 0.3),
-			faction("Small Two", "None", 0.02),
+			faction("Small Two", "Boom", 0.02),
 			faction("Other", "Boom", 0.17),
 		))
-		want(t, got, []string{"Small One", "Small Two"}, 3)
+		want(t, got, []string{"Small One", "Small Two"}, 0)
 		// A named faction is kept whole, with its government and allegiance.
 		if f := got.Factions[0]; f.Government != "Democracy" || f.Allegiance != search.AllegianceFederation {
 			t.Errorf("kept faction = %+v, want its government and allegiance", f)
@@ -649,49 +650,53 @@ func TestKeptFactionsByName(t *testing.T) {
 		// Named both ways, it is kept once.
 		want(t, kept(t, search.SystemQuery{FactionsPresent: []string{"Owner"}, ControllingFaction: "Owner"}, r), []string{"Owner"}, 0)
 	})
-	t.Run("state_matches_fill_what_is_left", func(t *testing.T) {
-		// One named faction leaves room for one in an asked state: the one
-		// whose main state was asked for, then the most influence.
-		got := kept(t, search.SystemQuery{FactionsPresent: []string{"Named"}, FactionStates: []string{"Boom"}}, row("Named",
+	t.Run("state_matches_do_not_fill_what_is_left", func(t *testing.T) {
+		// One named faction leaves room for one more: none in the asked state
+		// takes it.
+		got := kept(t, search.SystemQuery{FactionsPresent: []string{"Named"}, FactionStates: []string{"Boom"}}, row("Main",
 			faction("Active Only", "None", 0.5, "Boom"),
-			faction("Named", "None", 0.1),
+			faction("Named", "None", 0.1, "Boom"),
 			faction("Main", "Boom", 0.05),
 		))
-		want(t, got, []string{"Named", "Main"}, 1)
-		// A named faction in an asked state takes one place, not two.
-		got = kept(t, search.SystemQuery{FactionsPresent: []string{"Named"}, FactionStates: []string{"Boom"}}, row("Named",
+		want(t, got, []string{"Named"}, 0)
+		// Nor beside a controlling faction named alone.
+		got = kept(t, search.SystemQuery{ControllingFaction: "Named", FactionStates: []string{"Boom"}}, row("Named",
 			faction("Named", "Boom", 0.1),
 			faction("Main", "Boom", 0.05),
 			faction("None At All", "None", 0.8),
 		))
-		want(t, got, []string{"Named", "Main"}, 0)
+		want(t, got, []string{"Named"}, 0)
 	})
-	t.Run("omitted_counts_state_matches_alone", func(t *testing.T) {
-		// Two named factions fill the row: the three in Boom are counted,
-		// the one in no asked state is not.
-		got := kept(t, search.SystemQuery{FactionsPresent: []string{"One"}, ControllingFaction: "Two", FactionStates: []string{"Boom"}}, row("Two",
-			faction("One", "None", 0.1),
+	t.Run("omitted_counts_matches_of_a_call_that_names_none", func(t *testing.T) {
+		r := row("Two",
+			faction("One", "Boom", 0.1),
 			faction("Two", "None", 0.1),
 			faction("Boom A", "Boom", 0.2),
 			faction("Boom B", "None", 0.2, "Boom"),
 			faction("Boom C", "Boom", 0.2),
 			faction("Quiet", "None", 0.2),
-		))
-		want(t, got, []string{"One", "Two"}, 3)
+		)
+		// Two named factions fill the row: nothing is counted.
+		got := kept(t, search.SystemQuery{FactionsPresent: []string{"One"}, ControllingFaction: "Two", FactionStates: []string{"Boom"}}, r)
+		want(t, got, []string{"One", "Two"}, 0)
+		// With none named, the four in Boom are the ones: two kept, by the
+		// main state and then the influence, and the other two counted.
+		got = kept(t, search.SystemQuery{FactionStates: []string{"Boom"}}, r)
+		want(t, got, []string{"Boom A", "Boom C"}, 2)
 		// With no state asked for, nothing is counted.
 		got = kept(t, search.SystemQuery{FactionsPresent: []string{"One"}}, row("Two",
 			faction("One", "None", 0.1), faction("Two", "Boom", 0.9), faction("Three", "Boom", 0.9)))
 		want(t, got, []string{"One"}, 0)
 	})
 	t.Run("source_order_kept", func(t *testing.T) {
-		// The controlling faction is listed last and kept first; the row
-		// keeps the source's order.
-		got := kept(t, search.SystemQuery{ControllingFaction: "Last", FactionStates: []string{"Boom"}}, row("Last",
-			faction("First", "Boom", 0.2),
+		// The faction that meets the condition is listed last; the row keeps
+		// the source's order.
+		got := kept(t, search.SystemQuery{FactionsPresent: []string{"Last", "First"}, FactionStates: []string{"Boom"}}, row("Last",
+			faction("First", "None", 0.2),
 			faction("Second", "Boom", 0.3),
-			faction("Last", "None", 0.1),
+			faction("Last", "Boom", 0.1),
 		))
-		want(t, got, []string{"Second", "Last"}, 1)
+		want(t, got, []string{"First", "Last"}, 0)
 		// Every kept faction keeps at most MaxActiveStates active states.
 		got = kept(t, search.SystemQuery{FactionsPresent: []string{"Busy"}}, row("Busy",
 			faction("Busy", "Boom", 0.9, "Boom", "Election", "Expansion")))
@@ -746,6 +751,11 @@ func TestWhatAQueryAsksOfFactions(t *testing.T) {
 		{"controlling_padded", search.SystemQuery{ControllingFaction: "  Mother Gaia "}, true, false},
 		{"blank_controlling", search.SystemQuery{ControllingFaction: " \t"}, false, false},
 		{"absent", search.SystemQuery{FactionsAbsent: []string{"Sol Workers' Party"}}, false, false},
+		{"government", search.SystemQuery{FactionGovernments: []search.Government{search.GovernmentDemocracy}}, true, true},
+		{"allegiance", search.SystemQuery{FactionAllegiances: []search.Allegiance{search.AllegianceFederation}}, true, true},
+		{"least_influence", search.SystemQuery{MinFactionInfluencePercent: ptr(0.0)}, true, true},
+		{"most_influence", search.SystemQuery{MaxFactionInfluencePercent: ptr(50.0)}, true, true},
+		{"controlling_with_a_condition", search.SystemQuery{ControllingFaction: "Mother Gaia", MinFactionInfluencePercent: ptr(5.0)}, true, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			c.q.ReferenceSystem = "Sol"
@@ -767,6 +777,8 @@ func TestWhatAQueryAsksOfFactions(t *testing.T) {
 			// A row the service gives keeps factions only when the query
 			// asks about them.
 			p := factionPage(factionRow(1, 0, "Mother Gaia", "Mother Gaia"))
+			p.Systems[0].Factions[0].GovernmentValue = search.GovernmentDemocracy
+			p.Systems[0].Factions[0].Allegiance = search.AllegianceFederation
 			got, err := search.NewService(factionSource(p, lookups), fixedNow).Systems(context.Background(), c.q)
 			if err != nil {
 				t.Fatal(err)

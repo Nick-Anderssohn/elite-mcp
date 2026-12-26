@@ -1,6 +1,7 @@
 package spansh
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -192,20 +193,15 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		}
 	})
 	t.Run("TradeSide", func(t *testing.T) {
-		if len(quantityFields) != len(search.AllTradeSides()) {
-			t.Errorf("the table maps %d sides; the domain has %d", len(quantityFields), len(search.AllTradeSides()))
+		// A side limits the quantity and the price the domain reads for it
+		// (search.MarketOffer.For): what the player buys is the station's
+		// supply at its buy price.
+		want := map[search.TradeSide]tradeFields{
+			search.SideBuy:  {quantity: "supply", price: "buy_price"},
+			search.SideSell: {quantity: "demand", price: "sell_price"},
 		}
-		seen := map[quantityField]search.TradeSide{}
-		for _, side := range search.AllTradeSides() {
-			field, ok := quantityFields[side]
-			if !ok {
-				t.Errorf("%v has no quantity field", side)
-				continue
-			}
-			if other, dup := seen[field]; dup {
-				t.Errorf("%v and %v both limit %q", other, side, field)
-			}
-			seen[field] = side
+		if !maps.Equal(marketFields, want) || len(want) != len(search.AllTradeSides()) {
+			t.Errorf("the table is %v, want %v for the domain's sides %v", marketFields, want, search.AllTradeSides())
 		}
 	})
 	t.Run("OpenVocabulary", func(t *testing.T) {
@@ -228,6 +224,8 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 			// Prohibited goods come from the name key of the stations
 			// search's prohibited_commodities list.
 			search.VocabProhibitedCommodity: fieldProhibitedCommodities,
+			search.VocabSpectralClass:       fieldSpectralClass,
+			search.VocabLuminosityClass:     fieldLuminosityClass,
 		}
 		for v, field := range want {
 			if got := vocabFields[v]; got != field {
@@ -247,6 +245,32 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		if field, ok := vocabFields[search.VocabFaction]; ok {
 			t.Errorf("%s names come from %+v; there is no list of every faction", search.VocabFaction, field)
 		}
+		// Nor have body names: they are resolved through FindBodies.
+		if field, ok := vocabFields[search.VocabBody]; ok {
+			t.Errorf("%s names come from %+v; there is no list of every body", search.VocabBody, field)
+		}
+	})
+	t.Run("StationAllegiance", func(t *testing.T) {
+		// Independent asks for a station Spansh gives no allegiance, so it has
+		// no word, though the list holds one: Spansh's Independent. Every other
+		// value has its name, and the list's one word more is Frontline
+		// Solutions.
+		list := recordedList(t, fieldStationAllegiance)
+		words := slices.DeleteFunc(search.AllStationAllegiances(), func(a search.Allegiance) bool {
+			return a == search.AllegianceIndependent
+		})
+		namesMapped(t, words, stationAllegianceNames, list)
+		if name, ok := stationAllegianceNames[search.AllegianceIndependent]; ok {
+			t.Errorf("independent maps to %q; it asks for no allegiance", name)
+		}
+		named := reverse(stationAllegianceNames)
+		left := slices.DeleteFunc(slices.Clone(list), func(v string) bool { _, ok := named[v]; return ok })
+		if !slices.Equal(left, []string{"Frontline Solutions", "Independent"}) {
+			t.Errorf("the list's words no search sends are %q", left)
+		}
+	})
+	t.Run("BodyType", func(t *testing.T) {
+		namesMapped(t, search.AllBodyTypes(), bodyTypeNames, recordedList(t, fieldBodyType))
 	})
 	t.Run("Allegiance", func(t *testing.T) {
 		namesMapped(t, search.AllAllegiances(), allegianceNames, recordedList(t, fieldAllegiance))
@@ -264,6 +288,30 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 			if !slices.Contains(securityNames[s], name) {
 				t.Errorf("decoding %q gives %v, which maps back to %q", name, s, securityNames[s])
 			}
+		}
+	})
+	t.Run("FactionGovernment", func(t *testing.T) {
+		list := recordedList(t, fieldFactionGovernment)
+		namesMapped(t, search.AllFactionGovernments(), factionGovernmentNames, list)
+		if len(list) != len(factionGovernmentNames) {
+			t.Errorf("the list holds %d values and the mapping %d; want every one mapped", len(list), len(factionGovernmentNames))
+		}
+		for name, g := range factionGovernmentsByName {
+			if factionGovernmentNames[g] != name || governmentNames[g] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q, and for a station to %q", name, g, factionGovernmentNames[g], governmentNames[g])
+			}
+		}
+	})
+	t.Run("FactionAllegiance", func(t *testing.T) {
+		list := recordedList(t, fieldFactionAllegiance)
+		namesMapped(t, search.AllFactionAllegiances(), factionAllegianceNames, list)
+		if len(list) != len(factionAllegianceNames) {
+			t.Errorf("the list holds %d values and the mapping %d; want every one mapped", len(list), len(factionAllegianceNames))
+		}
+		// Independent is a word like any other for a faction, unlike for a
+		// station, whose search sends null for it.
+		if got := factionAllegianceNames[search.AllegianceIndependent]; got != "Independent" {
+			t.Errorf("independent is sent as %q, want Independent", got)
 		}
 	})
 	t.Run("SystemGovernment", func(t *testing.T) {

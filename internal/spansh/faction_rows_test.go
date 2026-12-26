@@ -17,7 +17,8 @@ import (
 
 // TestDecodeFactionEntries checks that every key of a system row's faction
 // entry is read: the name, the main state, the three lists of states, the
-// influence, the government and the allegiance.
+// influence, the government, as Spansh writes it and as the domain's value, and
+// the allegiance.
 func TestDecodeFactionEntries(t *testing.T) {
 	factionsOf := func(t *testing.T, data string) []search.FactionPresence {
 		t.Helper()
@@ -35,7 +36,7 @@ func TestDecodeFactionEntries(t *testing.T) {
 		want := []search.FactionPresence{{
 			Name: "Made Up Union", State: "Boom",
 			ActiveStates: []string{"Boom", "Election"}, PendingStates: []string{"Expansion"}, RecoveringStates: []string{"Public Holiday", "War"},
-			Influence: 0.25, Government: "Cooperative", Allegiance: search.AllegianceFederation,
+			Influence: 0.25, Government: "Cooperative", GovernmentValue: search.GovernmentCooperative, Allegiance: search.AllegianceFederation,
 		}}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("factions = %+v, want %+v", got, want)

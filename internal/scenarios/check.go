@@ -488,6 +488,12 @@ func numberAtLeast(field string, limit float64) entryTest {
 	return entryTest(atLeast(field, limit))
 }
 
+// numberAtMost is an entryTest that requires the entry's numeric field to
+// be no more than limit.
+func numberAtMost(field string, limit float64) entryTest {
+	return entryTest(atMost(field, limit))
+}
+
 // number returns the row's field as a number, as JSON decodes one.
 func number(row map[string]any, field string) (float64, error) {
 	raw, ok := row[field]
@@ -637,6 +643,21 @@ func objectFieldsAre(field string, want map[string]any) rowRule {
 			return fmt.Errorf("%s is %T, want an object", field, row[field])
 		}
 		if err := fieldsAre(want)(obj); err != nil {
+			return fmt.Errorf("%s: %w", field, err)
+		}
+		return nil
+	}
+}
+
+// objectPasses requires the row's field to be an object that passes every one
+// of tests, as a system's matching station must have a large pad.
+func objectPasses(field string, tests ...entryTest) rowRule {
+	return func(row map[string]any) error {
+		obj, ok := row[field].(map[string]any)
+		if !ok {
+			return fmt.Errorf("%s is %T, want an object", field, row[field])
+		}
+		if err := passes(obj, tests); err != nil {
 			return fmt.Errorf("%s: %w", field, err)
 		}
 		return nil
@@ -1073,11 +1094,11 @@ func rolePowerNamed(power string) func(map[string]any) error {
 	)
 }
 
-// matchingStationGiven requires a row of a search with station_service to
-// name the station that offers the service, nearest the arrival star: an
-// object with a name, a distance from the arrival star of at least 0 and a
-// largest pad of the four values the server writes, and a count of matching
-// stations of at least 1.
+// matchingStationGiven requires a row of a search that asks something of a
+// station, as station_service does, to name the station that meets it, the one
+// nearest the arrival star of those that do: an object with a name, a distance
+// from the arrival star of at least 0 and a largest pad of the four values the
+// server writes, and a count of matching stations of at least 1.
 func matchingStationGiven(row map[string]any) error {
 	raw, ok := row["matching_station"]
 	if !ok {

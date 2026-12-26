@@ -206,8 +206,9 @@ func TestStationServiceRows(t *testing.T) {
 
 // TestRecordedSystemRowsNameNoPlayersStation walks every recorded answer of
 // the systems search and holds the name of each station a row embeds to a
-// made-up one that starts with "Example", but for Hutton Orbital, the game's
-// own station that boom.json keeps: a system near Sol that no Power controls
+// made-up one that starts with "Example", but for the game's own two, Hutton
+// Orbital, which boom.json keeps, and Abraham Lincoln, which named_station.json
+// is a search for: a system near Sol that no Power controls
 // is often a player's colony, whose stations carry names a player chose.
 func TestRecordedSystemRowsNameNoPlayersStation(t *testing.T) {
 	seen := 0
@@ -223,7 +224,7 @@ func TestRecordedSystemRowsNameNoPlayersStation(t *testing.T) {
 		t.Errorf("%d embedded stations seen, want at least the 4 recorded", seen)
 	}
 	t.Run("the_check_can_fail", func(t *testing.T) {
-		for _, name := range []string{"Elias Terminal", "Example", "example Terminal", "X-Example Base"} {
+		for _, name := range []string{"Elias Terminal", "Example", "example Terminal", "X-Example Base", "Abraham Lincoln Port"} {
 			if stationNameProblem(name) == "" {
 				t.Errorf("%q passes", name)
 			}
@@ -256,12 +257,12 @@ func embeddedStationNames(t *testing.T, name string, data []byte) []string {
 
 // stationNameProblem says why name, a station a recorded system row embeds,
 // may be a name a player chose, or "" when it is a made-up name that starts
-// with "Example " or the game's own Hutton Orbital.
+// with "Example " or one of the game's own stations the answers keep.
 func stationNameProblem(name string) string {
-	if name == "Hutton Orbital" || strings.HasPrefix(name, "Example ") {
+	if name == "Hutton Orbital" || name == "Abraham Lincoln" || strings.HasPrefix(name, "Example ") {
 		return ""
 	}
-	return fmt.Sprintf("the embedded station %q is neither made up, starting with Example, nor Hutton Orbital", name)
+	return fmt.Sprintf("the embedded station %q is neither made up, starting with Example, nor Hutton Orbital or Abraham Lincoln", name)
 }
 
 // TestIgnoredSystemPowerplayFilterIsCaught serves, for each Powerplay filter,

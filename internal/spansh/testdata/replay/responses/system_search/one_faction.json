@@ -1,0 +1,285 @@
+{
+  "count": 584,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "4374164146539",
+      "id64": 4374164146539,
+      "name": "Yin Sector CL-Y d127",
+      "x": 1.0625,
+      "y": 3.875,
+      "z": -9.0,
+      "distance": 9.85619253312353,
+      "allegiance": "Federation",
+      "government": "Corporate",
+      "security": "Low",
+      "primary_economy": "Military",
+      "secondary_economy": "None",
+      "population": 438857,
+      "body_count": 2,
+      "controlling_minor_faction": "Example Defense Fleet",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.554878,
+          "name": "Example Defense Fleet",
+          "recovering_states": [
+            "Boom",
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.192073,
+          "name": "Green Party of WISE 1506+7027",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.253049,
+          "name": "Example Logistics",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.241712,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 0,
+      "updated_at": "2026-12-26T00:38:00Z"
+    },
+    {
+      "id": "5368172399440",
+      "id64": 5368172399440,
+      "name": "WISE 0350-5658",
+      "x": 8.28125,
+      "y": -8.8125,
+      "z": -0.15625,
+      "distance": 12.0939518717002,
+      "allegiance": "Federation",
+      "government": "Corporate",
+      "security": "High",
+      "primary_economy": "Industrial",
+      "secondary_economy": "High Tech",
+      "population": 61724317,
+      "body_count": 8,
+      "controlling_minor_faction": "Example Defense Fleet",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.47012,
+          "name": "Example Defense Fleet",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "War"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.26494,
+          "name": "Future of EZ Aquarii",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "War"
+        },
+        {
+          "active_states": [
+            "War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.26494,
+          "name": "Example Heavy Industries Ltd",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "War"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.210661,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 68,
+      "updated_at": "2026-12-26T10:28:21Z"
+    },
+    {
+      "id": "27059233564073",
+      "id64": 27059233564073,
+      "name": "Wolf 424",
+      "x": 4.21875,
+      "y": 13.28125,
+      "z": 1.4375,
+      "distance": 14.0091348546225,
+      "allegiance": "Federation",
+      "government": "Democracy",
+      "security": "High",
+      "primary_economy": "Industrial",
+      "secondary_economy": "Extraction",
+      "population": 24449914,
+      "body_count": 9,
+      "controlling_minor_faction": "Wolf 424 Future",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.073293,
+          "name": "Traditional Wolf 424 Autocracy",
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.073293,
+          "name": "Example Corporation",
+          "state": "Civil War"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.481928,
+          "name": "Wolf 424 Future",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.065261,
+          "name": "Wolf 424 Law Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.110442,
+          "name": "Wolf 424 Ltd",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.01004,
+          "name": "Wolf 424 Purple Organisation",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.185743,
+          "name": "Workers of Flousop Progressive Party",
+          "state": "Boom"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Fortified",
+      "power_state_control_progress": 0.19592,
+      "power_state_reinforcement": 148,
+      "power_state_undermining": 0,
+      "updated_at": "2026-12-26T02:23:53Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 60,
+        "min": 0
+      },
+      "minor_faction_presences": [
+        {
+          "government": {
+            "value": [
+              "Corporate",
+              "Democracy"
+            ]
+          },
+          "influence": {
+            "comparison": "<=>",
+            "value": [
+              0.4,
+              1
+            ]
+          },
+          "state": {
+            "value": [
+              "None"
+            ]
+          }
+        }
+      ]
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "66D09730-011B-11F2-9FD9-9C6DB87372C2",
+  "size": 3
+}

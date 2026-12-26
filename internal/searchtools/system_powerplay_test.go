@@ -155,8 +155,9 @@ func TestFindSystemsPowerplayOutput(t *testing.T) {
 		tool := listedToolNamed(t, cs, findSystems)
 		texts := schemaTexts(t, tool.OutputSchema)
 		for _, path := range []string{"systems.matching_station", "systems.matching_stations"} {
-			for _, want := range []string{"station_service", "fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted",
-				"Absent when the search did not give station_service"} {
+			for _, want := range []string{"every one given of the input's station_service, station_name, max_station_arrival_ls and station_large_pad_only",
+				"fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted",
+				"Absent when the search gave none of the four"} {
 				if !strings.Contains(texts[path], want) {
 					t.Errorf("the text of %s does not say %q: %q", path, want, texts[path])
 				}

@@ -615,9 +615,11 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 		t.Errorf("modules items required = %v, want [name]", mods.Items.Required)
 	}
 	item := mods.Items.Properties
-	if len(item) != 3 {
-		t.Errorf("a module has %d properties, want name, class and rating: %v", len(item), item)
+	if len(item) != 4 {
+		t.Errorf("a module has %d properties, want name, class, rating and max_price_cr: %v", len(item), item)
 	}
+	checkPriceLimit(t, "modules.max_price_cr", item["max_price_cr"])
+	checkPriceLimit(t, "max_ship_price_cr", props["max_ship_price_cr"])
 	if !reflect.DeepEqual(item["rating"].Enum, anyStrings(search.AllModuleRatings())) {
 		t.Errorf("modules.rating enum = %v, want %v", item["rating"].Enum, search.AllModuleRatings())
 	}
@@ -662,7 +664,7 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
 		}
 	}
-	wantProps := append(shared, "ships", "modules", "max_age_days")
+	wantProps := append(shared, "ships", "max_ship_price_cr", "modules", "max_age_days")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -698,8 +700,8 @@ func testShipsDescriptionRules(t *testing.T) {
 	for _, want := range []string{
 		"at least one ship", "every one of them", // the rule the schema cannot state, and what several mean
 		`"python mk ii" finds spansh's "python mkii"`, "python and python mkii are different ships", // loose names
-		"supercruise overcharge",                                                           // a separate module name
-		"class", "rating", "optional", "match the name, the class and the rating together", // class and rating
+		"supercruise overcharge",                                                                      // a separate module name
+		"class", "rating", "optional", "match the name, the class, the rating and the price together", // class, rating and price
 		fmt.Sprintf("at most %d ships and %d modules", search.MaxShips, search.MaxModules), // the input caps
 		fmt.Sprintf("at most %d module offers", search.MaxModuleOffers), "modules_omitted", // the trim
 		"older than max_age_days is never shown",                             // the freshness rule

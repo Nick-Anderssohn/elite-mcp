@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
@@ -26,6 +27,7 @@ var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near
 	"Stars are bodies too, and are in the results unless a filter leaves them out: giving landable, true or false, a gravity limit, any material or any surface signal leaves stars out. " +
 	"Asking for any volcanism, No volcanism included, leaves stars out as well, and so does asking for atmospheres, unless No atmosphere is among them, because that is every star's atmosphere. " +
 	"A moon is a Planet. " +
+	"body_name finds one body by its name. " +
 	"To find stars by kind, or a system's main star, use find_stars; ring and hotspot searches here include stars, such as brown dwarfs with rings. " +
 	fmt.Sprintf("Give at most %d materials and at most %d ring hotspot minerals; ", search.MaxMaterials, search.MaxHotspots) +
 	"with several materials, signals or minerals, each row is a body that has every one of them. " +
@@ -55,6 +57,10 @@ const systemPowerplaySentence = "system_power_state keeps the search to bodies i
 // findBodiesInput is the tool's arguments.
 type findBodiesInput struct {
 	originArgs
+	// BodyName is resolved by the service, which looks the name up.
+	BodyName string `json:"body_name,omitempty" jsonschema:"The full name of one body, a planet, a moon or a star, for example Shinrarta Dezhra A 1. Matched against Spansh's body names ignoring case; an unknown name gets the closest names back."`
+	// BodyType is one word, since both together are no filter.
+	BodyType     search.BodyType   `json:"body_type,omitempty" jsonschema:"The type of body. A moon is a planet here, as Spansh has it."`
 	Landable     *bool             `json:"landable,omitempty" jsonschema:"true for bodies that can be landed on, false for planets and moons that cannot. Either when absent. Stars are left out whenever this is given."`
 	Subtypes     []string          `json:"subtypes,omitempty" jsonschema:"Kinds of body; the body must be one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example Earth-like world or High metal content world."`
 	Materials    []materialArg     `json:"materials,omitempty" jsonschema:"Raw materials the body's surface must hold; it must hold every one. Only landable bodies have material shares."`
@@ -70,6 +76,9 @@ type findBodiesInput struct {
 	// The Powerplay of the body's system.
 	SystemPowerState       []search.PowerState `json:"system_power_state,omitempty" jsonschema:"Powerplay states of the body's system; the system must be in one of them. Not a faction's state."`
 	SystemControllingPower []string            `json:"system_controlling_power,omitempty" jsonschema:"Powers; one of them must be the Power Spansh names as controlling the body's system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer. Spansh has been seen to name a controlling Power for some systems in the unoccupied Powerplay state too; give system_power_state without unoccupied to leave those out. A body's row carries no list of the Powers present in its system, so find_systems with powers is the search for the systems where a Power is present without control."`
+	// UpdatedAfter is read by the searches' one rule (readUpdatedAfter),
+	// before the domain checks anything.
+	UpdatedAfter string `json:"updated_after,omitempty" jsonschema:"Only bodies whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. A row gives that time as updated_at. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused."`
 	pageArgs
 }
 
@@ -173,7 +182,9 @@ type hotspotCountOut struct {
 // wording. A filter's fields are named as the Props keys name them, by the
 // list and the item property; the Go field Hotspots is the property
 // ring_hotspots.
-var bodyQueryFields = with(originArgFields, pageArgFields, map[string]string{
+var bodyQueryFields = with(originArgFields, pageArgFields, updatedAfterFields, map[string]string{
+	"BodyName":             "body_name",
+	"BodyType":             "body_type",
 	"Landable":             "landable",
 	"Subtypes":             "subtypes",
 	"Materials":            "materials",
@@ -220,6 +231,7 @@ func findBodiesDef() toolkit.Def {
 		Description: findBodiesDescription,
 		OpenWorld:   true,
 		Props: with(originArgProps(), pageArgProps(), map[string]toolkit.Prop{
+			"body_type":               {Enum: strs(search.AllBodyTypes())},
 			"materials":               {MaxItems: &maxMaterials},
 			"materials.min_percent":   {Min: &floorPercent, Max: &maxPercent, Default: search.MaterialFilter{}.MinPercent},
 			"signals.kind":            {Enum: strs(search.AllBodySignals())},
@@ -237,14 +249,19 @@ func findBodiesDef() toolkit.Def {
 
 func addFindBodies(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findBodiesDef(), func(ctx context.Context, in findBodiesInput) (findBodiesOutput, error) {
+		// The rules of updated_after come first, and then the domain's.
+		after, err := readUpdatedAfter(in.UpdatedAfter, now())
+		if err != nil {
+			return findBodiesOutput{}, err
+		}
 		unread := in
 		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
-		ref, from, err := checkedStart(ctx, st, bodyQuery(unread), bodyQueryFields, in.ReferenceSystem, referenceArg)
+		ref, from, err := checkedStart(ctx, st, bodyQuery(unread, after), bodyQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findBodiesOutput{}, err
 		}
 		in.ReferenceSystem = ref
-		p, err := svc.Bodies(ctx, bodyQuery(in))
+		p, err := svc.Bodies(ctx, bodyQuery(in, after))
 		if err != nil {
 			return findBodiesOutput{}, from.toolError(err, bodyQueryFields)
 		}
@@ -260,11 +277,14 @@ func addFindBodies(s *mcp.Server, svc Searcher, now func() time.Time, st starts)
 
 // bodyQuery maps the arguments to the domain query, field by field. Names
 // are passed on as the caller wrote them; the service resolves them.
-func bodyQuery(in findBodiesInput) search.BodyQuery {
+// updatedAfter is the time updated_after was read as, the zero time for none.
+func bodyQuery(in findBodiesInput, updatedAfter time.Time) search.BodyQuery {
 	q := search.BodyQuery{
 		ReferenceSystem:     in.ReferenceSystem,
 		MaxDistanceLY:       in.MaxDistanceLY,
 		ReferenceSystemOnly: in.ReferenceSystemOnly,
+		BodyName:            in.BodyName,
+		BodyType:            in.BodyType,
 		Subtypes:            slices.Clone(in.Subtypes),
 		RingTypes:           slices.Clone(in.RingTypes),
 		Genera:              slices.Clone(in.Genera),
@@ -272,6 +292,7 @@ func bodyQuery(in findBodiesInput) search.BodyQuery {
 		MaxArrivalLS:        in.MaxArrivalLS,
 		Volcanism:           slices.Clone(in.Volcanism),
 		Atmospheres:         slices.Clone(in.Atmospheres),
+		UpdatedAfter:        updatedAfter,
 		Limit:               in.Limit,
 		Page:                in.Page,
 
@@ -415,6 +436,13 @@ func gravityOut(g, maxGravity float64) *float64 {
 // nothing.
 func widenBodies(in findBodiesInput) []string {
 	widen := in.originArgs.widen()
+	if strings.TrimSpace(in.BodyName) != "" {
+		widen = append(widen, "leave body_name out")
+	}
+	if in.BodyType != "" {
+		// Beside a filter that leaves stars out, star finds nothing.
+		widen = append(widen, "leave body_type out")
+	}
 	if in.MaxArrivalLS > 0 {
 		widen = append(widen, "raise max_arrival_ls or leave it out")
 	}
@@ -459,5 +487,5 @@ func widenBodies(in findBodiesInput) []string {
 		// for, leaving landable out widens nothing.
 		widen = append(widen, "leave landable out")
 	}
-	return widen
+	return append(widen, widenUpdatedAfter(in.UpdatedAfter)...)
 }

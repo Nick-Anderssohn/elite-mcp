@@ -150,9 +150,10 @@ func AllCarrierDockingAccesses() []CarrierDockingAccess {
 // a space, but GovernmentCriminal, the government the game has shown as
 // Criminal since its update 4.5.0.0, which Spansh and the game's symbol still
 // call Anarchy. No value is "anarchy": that word is a system's security level
-// of no police (SecurityAnarchy). A faction's government stays the source's
-// own text (FactionPresence.Government), and a system row holds both that text
-// and the value (SystemInfo.Government, SystemInfo.GovernmentValue).
+// of no police (SecurityAnarchy). A minor faction's government and a system's
+// are each held both as the source's own text, for display, and as the value
+// (FactionPresence.Government and GovernmentValue, SystemInfo.Government and
+// GovernmentValue).
 type Government string
 
 // The governments, in the order AllGovernments returns them.
@@ -196,6 +197,17 @@ func AllSystemGovernments() []Government {
 		GovernmentCriminal, GovernmentDemocracy, GovernmentDictatorship, GovernmentFeudal,
 		GovernmentNone, GovernmentPatronage, GovernmentPrison, GovernmentPrisonColony,
 		GovernmentTheocracy,
+	}
+}
+
+// AllFactionGovernments returns every Government a minor faction can have, in a
+// fixed order: AllSystemGovernments less none and prison, which the source
+// lists for no faction. Each call returns a new slice.
+func AllFactionGovernments() []Government {
+	return []Government{
+		GovernmentCommunism, GovernmentConfederacy, GovernmentCooperative, GovernmentCorporate,
+		GovernmentCriminal, GovernmentDemocracy, GovernmentDictatorship, GovernmentFeudal,
+		GovernmentPatronage, GovernmentPrisonColony, GovernmentTheocracy,
 	}
 }
 
@@ -443,6 +455,44 @@ func AllAllegiances() []Allegiance {
 	}
 }
 
+// AllStationAllegiances returns, in a fixed order, the allegiances a station
+// search may ask for (StationQuery.Allegiances): the values of AllAllegiances
+// but guardian, which the source's list for stations lacks.
+// AllegianceIndependent means there a station the source gives no allegiance
+// (Station.HasNoAllegiance), and is given alone. Each call returns a new
+// slice.
+func AllStationAllegiances() []Allegiance {
+	return []Allegiance{
+		AllegianceAlliance, AllegianceEmpire, AllegianceFederation, AllegianceIndependent,
+		AllegiancePilotsFederation, AllegianceThargoid,
+	}
+}
+
+// AllFactionAllegiances returns every Allegiance a minor faction can have, in a
+// fixed order: AllAllegiances less thargoid and guardian, which the source
+// lists for no faction. AllegianceIndependent is an ordinary word here, which
+// the source gives a faction as it gives it any other. Each call returns a new
+// slice.
+func AllFactionAllegiances() []Allegiance {
+	return []Allegiance{
+		AllegianceAlliance, AllegianceEmpire, AllegianceFederation, AllegianceIndependent,
+		AllegiancePilotsFederation,
+	}
+}
+
+// BodyType is the type of a body. A moon is a planet, as the source has it.
+type BodyType string
+
+// The body types, in the order AllBodyTypes returns them.
+const (
+	BodyTypePlanet BodyType = "planet"
+	BodyTypeStar   BodyType = "star"
+)
+
+// AllBodyTypes returns every BodyType in a fixed order. Each call returns a
+// new slice.
+func AllBodyTypes() []BodyType { return []BodyType{BodyTypePlanet, BodyTypeStar} }
+
 // Security is a star system's security level.
 type Security string
 
@@ -570,9 +620,9 @@ func ScoopableStarKinds() []StarKind {
 // OpenVocabulary is a list of names that only the source knows, such as
 // commodity names. Unlike a closed set it is not written in this package:
 // Service fetches it from the source and matches the caller's text against
-// it, so a search never runs with a name the source does not list. Station
-// and minor faction names are the two exceptions: see VocabStation and
-// VocabFaction.
+// it, so a search never runs with a name the source does not list. Station,
+// body and minor faction names are the three exceptions: see VocabStation,
+// VocabBody and VocabFaction.
 type OpenVocabulary string
 
 // The open vocabularies. Each value says what kind of name the list holds,
@@ -599,14 +649,23 @@ const (
 	// Narcotics: the source's list of the goods it lists stations as
 	// prohibiting (StationQuery.ProhibitedCommodity).
 	VocabProhibitedCommodity OpenVocabulary = "prohibited commodity"
+	// VocabSpectralClass is a star's spectral class with its digit, such as
+	// M5, and VocabLuminosityClass its luminosity class, such as Va. A letter
+	// alone, such as M, names only the few stars the source has no digit for.
+	VocabSpectralClass   OpenVocabulary = "spectral class"
+	VocabLuminosityClass OpenVocabulary = "luminosity class"
 
-	// VocabStation is a station's name. It is the one open vocabulary with no
-	// whole list behind it: that list would hold every station, so
-	// Source.Names does not answer for it. Service resolves a station name
-	// through Source.FindStationNames instead, and an *UnknownNameError for
-	// a station name carries it so that the error can say what kind of name
-	// was not found.
+	// VocabStation is a station's name. It has no whole list behind it: that
+	// list would hold every station, so Source.Names does not answer for it.
+	// Service resolves a station name through Source.FindStationNames
+	// instead, and an *UnknownNameError for a station name carries it so that
+	// the error can say what kind of name was not found.
 	VocabStation OpenVocabulary = "station"
+	// VocabBody is the name of a planet, a moon or a star, such as Mercury.
+	// Like a station's name it has no whole list behind it, and Source.Names
+	// does not answer for it: Service resolves it through Source.FindBodies
+	// (see Service.resolveBody), and an *UnknownNameError for one carries it.
+	VocabBody OpenVocabulary = "body"
 	// VocabFaction is a minor faction's name, such as Mother Gaia. Like a
 	// station's name it has no whole list behind it, and Source.Names does
 	// not answer for it: Service resolves a faction's name through

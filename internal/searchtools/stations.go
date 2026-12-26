@@ -2,7 +2,6 @@ package searchtools
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
@@ -19,7 +18,7 @@ const findStationsName = "find_stations"
 // in.
 const findStationsDescription = "Finds Elite Dangerous stations near a reference system that offer given services, " +
 	"a material trader or technology broker of a given kind, a large landing pad, a given location, type or government, " +
-	"or that prohibit a commodity, nearest first, or a station by its name. " +
+	"or that prohibit a commodity, nearest first, a station by its name, or the stations on a given body's surface. " +
 	servicesAfterTheUpdate +
 	blackMarketsAfterTheUpdate +
 	criminalGovernmentSentence +
@@ -63,17 +62,12 @@ const criminalGovernmentSentence = "criminal is the government the game has show
 	"which " + sourceName + " and the game's symbol still call Anarchy. "
 
 // findStationsInput is the tool's arguments: the shared station arguments,
-// the settlements switch, the shared station filters and, its own, the
-// station's name.
+// the settlements switch and the shared station filters. It has none of its
+// own.
 type findStationsInput struct {
 	stationArgs
 	settlementArg
 	stationFilterArgs
-	// StationName's description promises "ignoring case" and no more: the
-	// lookup matches whole words, so a name written without its spaces is
-	// not found. Every spelling the lookup returns that matches the name is
-	// searched (search.Service holds the rule).
-	StationName string `json:"station_name,omitempty" jsonschema:"The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back."`
 }
 
 // findStationsOutput is the tool's answer.
@@ -106,9 +100,7 @@ type stationRow struct {
 
 // stationQueryFields maps each StationQuery field find_stations sets, by its
 // Go name, to the property that sets it, for error wording.
-var stationQueryFields = with(stationArgFields, stationFilterFields, map[string]string{
-	"StationName": "station_name",
-})
+var stationQueryFields = with(stationArgFields, stationFilterFields)
 
 // stationWarnings is what find_stations' warnings say that is its own: a row
 // has a property for each covered filter, and leaves it out for a value the
@@ -132,7 +124,7 @@ func addFindStations(s *mcp.Server, svc Searcher, now func() time.Time, st start
 		// domain's rules of the arguments, checked with a stand-in for a
 		// system the call did not name: a call either refuses reads no
 		// journal file and sends nothing.
-		after, err := in.updatedAfter(now())
+		after, err := readUpdatedAfter(in.UpdatedAfter, now())
 		if err != nil {
 			return findStationsOutput{}, err
 		}
@@ -163,7 +155,6 @@ func stationQuery(in findStationsInput, updatedAfter time.Time) search.StationQu
 	q := in.stationArgs.query()
 	in.settlementArg.apply(&q)
 	in.stationFilterArgs.apply(&q, updatedAfter)
-	q.StationName = in.StationName
 	return q
 }
 
@@ -214,13 +205,7 @@ func surfaceBody(st search.Station) string {
 }
 
 // widenStations lists what to change to widen a find_stations search that
-// found nothing. A blank station name means any station, as Normalize reads
-// it, so only a name with text in it is something to leave out.
+// found nothing.
 func widenStations(in findStationsInput) []string {
-	var own []string
-	if strings.TrimSpace(in.StationName) != "" {
-		own = append(own, "leave station_name out")
-	}
-	own = append(own, in.stationFilterArgs.widen()...)
-	return append(in.stationArgs.widen(own...), in.settlementArg.widen()...)
+	return append(in.stationArgs.widen(in.stationFilterArgs.widen()...), in.settlementArg.widen()...)
 }

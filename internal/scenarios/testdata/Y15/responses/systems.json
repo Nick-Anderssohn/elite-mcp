@@ -1,0 +1,275 @@
+{
+  "count": 68,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "5364951436096",
+      "id64": 5364951436096,
+      "name": "WISE 0313+7807",
+      "x": -20.46875,
+      "y": 8.3125,
+      "z": -17.25,
+      "distance": 28.0290899390704,
+      "allegiance": "Federation",
+      "government": "Democracy",
+      "security": "High",
+      "primary_economy": "High Tech",
+      "secondary_economy": "Military",
+      "population": 42383739,
+      "body_count": 14,
+      "controlling_minor_faction": "Blood Brothers from Alrai",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.75976,
+          "name": "Blood Brothers from Alrai",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.043043,
+          "name": "Example Society",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.088088,
+          "name": "DX 799 Energy Network",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.109109,
+          "name": "Social DX 799 Coalition",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.266498,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 525,
+      "updated_at": "2026-12-24T15:53:33Z"
+    },
+    {
+      "id": "11665802405289",
+      "id64": 11665802405289,
+      "name": "Acihaut",
+      "x": -18.5,
+      "y": 25.28125,
+      "z": -4.0,
+      "distance": 31.5815072718593,
+      "allegiance": "Independent",
+      "government": "Corporate",
+      "security": "Medium",
+      "primary_economy": "Colony",
+      "secondary_economy": "Extraction",
+      "population": 86680,
+      "body_count": 10,
+      "controlling_minor_faction": "Example Pilots Initiative",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.032487,
+          "name": "Acihaut Interstellar",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.095431,
+          "name": "Acihaut Naval Front",
+          "state": "Boom"
+        },
+        {
+          "active_states": [
+            "Bust"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.010152,
+          "name": "Acihaut Silver Clan",
+          "state": "Bust"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.024365,
+          "name": "Independent Acihaut Green Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Feudal",
+          "influence": 0.083249,
+          "name": "Lords of Acihaut",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.754315,
+          "name": "Example Pilots Initiative",
+          "recovering_states": [
+            "Drought",
+            "Expansion"
+          ],
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Edmund Mahon",
+        "Yuri Grom",
+        "Nakato Kaine",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.314644,
+      "power_state_reinforcement": 5,
+      "power_state_undermining": 2079,
+      "updated_at": "2026-12-26T09:34:56Z"
+    },
+    {
+      "id": "16063848785313",
+      "id64": 16063848785313,
+      "name": "LFT 215",
+      "x": -13.25,
+      "y": -17.09375,
+      "z": -23.4375,
+      "distance": 31.89161637974,
+      "allegiance": "Independent",
+      "government": "Corporate",
+      "security": "Low",
+      "primary_economy": "Service",
+      "secondary_economy": "None",
+      "population": 158927,
+      "body_count": 3,
+      "controlling_minor_faction": "Sirius Corporation",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.093496,
+          "name": "Confederacy of Byel Taca",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.037602,
+          "name": "Lalande 6320 Blue Allied Org",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.04065,
+          "name": "Example Research Order",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.828252,
+          "name": "Sirius Corporation",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        }
+      ],
+      "power": [
+        "Aisling Duval",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Jerome Archer"
+      ],
+      "power_state": "Unoccupied",
+      "power_conflict_progress": [
+        {
+          "power": "Aisling Duval",
+          "progress": 0.21665
+        },
+        {
+          "power": "Li Yong-Rui",
+          "progress": 0.021275
+        },
+        {
+          "power": "Yuri Grom",
+          "progress": 0.0004
+        },
+        {
+          "power": "Jerome Archer",
+          "progress": 0.042317
+        }
+      ],
+      "updated_at": "2026-12-25T15:46:34Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 60,
+        "min": 0
+      },
+      "minor_faction_presences": [
+        {
+          "influence": {
+            "comparison": "<=>",
+            "value": [
+              0.7,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "7EBD05B8-0120-11F2-BFA1-9EBF7F49493A",
+  "size": 10
+}

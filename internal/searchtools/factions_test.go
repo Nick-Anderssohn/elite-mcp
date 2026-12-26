@@ -29,8 +29,10 @@ const factionNameRead = "matched against Spansh's faction names ignoring case, o
 // words each text starts with before the shared run.
 var factionArgs = []struct{ tool, prop, start string }{
 	{findSystems, "factions_present", fmt.Sprintf("Minor factions that must all be present in the system, each by its name, for example Mother Gaia. "+
-		"With controlling_faction they may name at most %d different factions together. Each name is ", search.MaxFactions)},
-	{findSystems, "controlling_faction", "The minor faction that must control the system, by its name. The name is "},
+		"With controlling_faction they may name at most %d different factions together. "+
+		"At least one of them must meet faction_states, faction_government, faction_allegiance and the influence limits that are given. Each name is ", search.MaxFactions)},
+	{findSystems, "controlling_faction", "The minor faction that must control the system, by its name. " +
+		"Without factions_present, it must meet them itself: faction_states, faction_government, faction_allegiance and the influence limits that are given. The name is "},
 	{findSystems, "factions_absent", "Minor factions none of which may be present in the system, each by its name. " +
 		"Spansh has no filter for this, so the server leaves such systems out itself, from each page of Spansh's answer: " +
 		"a page can then hold fewer rows than limit, or none, while next_page says the search goes on, " +
@@ -506,11 +508,12 @@ func TestUnknownFactionWording(t *testing.T) {
 // find_systems and find_stations, word for word.
 var (
 	findSystemsFactionSentences = []string{
-		"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance, security level, government or primary economy, ",
+		"systems where a minor faction is in a given state such as Boom or Civil War or has a given influence, systems a named minor faction is in, is absent from or controls, systems of a given allegiance, security level, government or primary economy, ",
 		"Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. ",
-		fmt.Sprintf("A row lists at most %d factions: those named in factions_present, the one controlling_faction names, then those in an asked state, "+
-			"each with at most %d of its active states, the asked ones kept; factions_omitted counts the factions in an asked state left out. ",
+		fmt.Sprintf("A row lists at most %d factions: those named in factions_present, the one controlling_faction names, or, with none named, those that meet the faction filters, "+
+			"each with at most %d of its active states, the asked ones kept; factions_omitted counts the rest of those. ",
 			search.MaxFactions, search.MaxActiveStates),
+		"A faction state is matched against each faction's main state, and one faction, one asked for by name if any, must meet every faction filter but the names. ",
 		"; system_factions lists all the factions of one system. ",
 	}
 	findStationsFactionSentences = "controlling_faction finds the stations a named minor faction controls, and the faction's name is sent to Spansh. " +
@@ -532,17 +535,19 @@ func testFindSystemsFactionTexts(t *testing.T, cs *mcp.ClientSession) {
 	}
 	texts := schemaTexts(t, tool.OutputSchema)
 	for prop, want := range map[string]string{
-		"systems.factions": "The system's factions the search asked about: each one named in factions_present, " +
-			"the controlling faction when controlling_faction was given, and factions in a state asked for; the named ones are always shown. " +
-			"When more factions are in a state asked for than fit, those whose main state was asked for are kept before those in it only as an active state, " +
+		"systems.factions": "The system's factions the search asked about: each one named in factions_present and the one controlling_faction names. " +
+			"When the call names neither, those that meet the faction filters; when it names one, no other faction is listed, though others may meet them, " +
+			"and system_factions lists them all. " +
+			"When more meet them than fit, those whose main state was asked for are kept before those in it only as an active state, " +
 			"then those of more influence. Absent when the search asked about no faction.",
 		"systems.factions.government":      "Spansh's name for the faction's government. Absent when Spansh gives none.",
 		"systems.factions.allegiance":      "The faction's allegiance, as the allegiance argument of find_systems names it. Absent when Spansh gives none, or one this server does not know.",
 		"systems.factions.controls_system": "True when this faction is the system's controlling faction. Absent when it is not.",
-		"systems.factions_omitted":         "How many more of the system's factions are in a state asked for, left out to keep the answer short. Absent when none was left out.",
-		"total":                            "How many systems matched the filters Spansh applied. With factions_absent it is counted before the server left any system out.",
-		"systems_scanned":                  "Present only with factions_absent: how many systems of Spansh's answer this page looked at.",
-		"systems_dropped":                  "Present only with factions_absent: how many of the systems this page looked at hold a faction named there and were left out.",
+		"systems.factions_omitted": "How many more of the system's factions meet the faction filters, left out to keep the answer short. Absent when none was left out, " +
+			"and when the call names a faction as present or in control: the others are then not counted.",
+		"total":           "How many systems matched the filters Spansh applied. With factions_absent it is counted before the server left any system out.",
+		"systems_scanned": "Present only with factions_absent: how many systems of Spansh's answer this page looked at.",
+		"systems_dropped": "Present only with factions_absent: how many of the systems this page looked at hold a faction named there and were left out.",
 	} {
 		if texts[prop] != want {
 			t.Errorf("the text of %s is %q, want %q", prop, texts[prop], want)

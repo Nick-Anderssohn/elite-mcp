@@ -1,0 +1,206 @@
+{
+  "count": 1,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "10477373803",
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "distance": 0.0,
+      "allegiance": "Federation",
+      "government": "Democracy",
+      "security": "High",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Service",
+      "population": 18320926115,
+      "body_count": 40,
+      "controlling_minor_faction": "Mother Gaia",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.00998,
+          "name": "Aegis Core",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.172655,
+          "name": "Federal Congress",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.271457,
+          "name": "Mother Gaia",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.165669,
+          "name": "Sol Constitution Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.167665,
+          "name": "Sol Nationalists",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.212575,
+          "name": "Sol Workers' Party",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.380182,
+      "power_state_reinforcement": 42752,
+      "power_state_undermining": 57370,
+      "updated_at": "2026-12-26T10:44:42Z",
+      "stations": [
+        {
+          "market_id": 128016896,
+          "name": "Abraham Lincoln",
+          "type": "Orbis Starport",
+          "distance_to_arrival": 506.5365,
+          "has_large_pad": true,
+          "large_pads": 5,
+          "medium_pads": 9,
+          "small_pads": 8,
+          "services": [
+            "Dock",
+            "Autodock",
+            "Market",
+            "Contacts",
+            "Universal Cartographics",
+            "Missions",
+            "Outfitting",
+            "Crew Lounge",
+            "Restock",
+            "Refuel",
+            "Repair",
+            "Shipyard",
+            "Tuning",
+            "Workshop",
+            "Missions Generated",
+            "Flight Controller",
+            "Station Operations",
+            "Powerplay",
+            "Search and Rescue",
+            "Station Menu",
+            "Shop",
+            "Livery",
+            "Social Space",
+            "Bartender",
+            "Vista Genomics",
+            "Pioneer Supplies",
+            "Apex Interstellar",
+            "Frontline Solutions"
+          ]
+        }
+      ]
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 20,
+        "min": 0
+      },
+      "stations": [
+        {
+          "distance_to_arrival": {
+            "comparison": "<=>",
+            "value": [
+              0,
+              1000
+            ]
+          },
+          "large_pads": {
+            "comparison": "<=>",
+            "value": [
+              1,
+              1000000
+            ]
+          },
+          "name": {
+            "value": [
+              "Abraham Lincoln"
+            ]
+          },
+          "services": {
+            "value": [
+              "Shipyard"
+            ]
+          },
+          "type": {
+            "value": [
+              "Outpost",
+              "Planetary Outpost",
+              "Planetary Construction Depot",
+              "Space Construction Depot",
+              "Coriolis Starport",
+              "Orbis Starport",
+              "Dodec Starport",
+              "Asteroid base",
+              "Planetary Port",
+              "Ocellus Starport",
+              "Mega ship",
+              "Dockable Planet Station",
+              "Surface Settlement"
+            ]
+          }
+        }
+      ]
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "6FAFA8A0-011B-11F2-9885-A1DAA1519F54",
+  "size": 3
+}

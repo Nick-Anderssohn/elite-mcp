@@ -1,0 +1,54 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 20
+    },
+    "minor_faction_presences": [
+      {
+        "name": {
+          "value": [
+            "Mother Gaia",
+            "Sol Workers' Party"
+          ]
+        },
+        "state": {
+          "value": [
+            "None"
+          ]
+        },
+        "influence": {
+          "comparison": "<=>",
+          "value": [
+            0.1,
+            1
+          ]
+        }
+      },
+      {
+        "name": {
+          "value": [
+            "Mother Gaia"
+          ]
+        }
+      },
+      {
+        "name": {
+          "value": [
+            "Sol Workers' Party"
+          ]
+        }
+      }
+    ]
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

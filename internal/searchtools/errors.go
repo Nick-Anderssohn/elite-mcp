@@ -38,6 +38,12 @@ var problemText = map[search.Problem]struct{ what, try string }{
 		"cannot be given together with the pledge_role asked for",
 		"Leave one of the two out and call again.",
 	},
+	// Only the three station searches report it, for carrier_docking_access,
+	// whose first value is then the value.
+	search.ProblemNeedsFleetCarriers: {
+		"narrows the fleet carriers alone, and this search leaves every fleet carrier out",
+		"Set include_fleet_carriers to true, or leave carrier_docking_access out, and call again.",
+	},
 }
 
 // toolError turns an error from the search domain into the error the model

@@ -196,10 +196,11 @@ func TestToSystemIsStillRequired(t *testing.T) {
 // TestRefusedArgumentsReadNoJournal checks that a call the domain refuses on
 // its own arguments is refused in the domain's words before the player's
 // system is asked for, with and without a starting system, for each search
-// that has a rule its schema cannot hold: a name of only spaces.
-// find_commodity_markets and find_systems have their own tests of it, and
-// the schemas of find_stations and find_stars hold every rule the domain
-// has, so no call can be refused there after the schema.
+// that has a rule its schema cannot hold: a name of only spaces, or a docking
+// access in a search that leaves every fleet carrier out.
+// find_commodity_markets and find_systems have their own tests of their other
+// rules, and the schema of find_stars holds every rule the domain has, so no
+// call can be refused there after the schema.
 func TestRefusedArgumentsReadNoJournal(t *testing.T) {
 	empty := func(arg string) string {
 		return "The argument " + arg + ` has the value "  ", which is empty, and a value is required. Give it a value and call again.`
@@ -226,6 +227,13 @@ func TestRefusedArgumentsReadNoJournal(t *testing.T) {
 			map[string]any{"ships": []string{"Anaconda"}, "updated_after": "3311-03-15"}, updatedAfterLater("3311-03-15")},
 		{"a_ship_updated_after_that_is_no_time", findShipsAndModules,
 			map[string]any{"ships": []string{"Anaconda"}, "updated_after": "soon"}, updatedAfterNotATime("soon")},
+		{"carrier_access_without_carriers_in_find_stations", findStations,
+			map[string]any{"carrier_docking_access": []string{"all"}}, carrierAccessRefusal("all")},
+		{"carrier_access_without_carriers_in_find_commodity_markets", findCommodityMarkets,
+			map[string]any{"commodity": "Tritium", "intent": "buy", "carrier_docking_access": []string{"unknown", "all"}}, carrierAccessRefusal("unknown")},
+		{"carrier_access_without_carriers_in_find_ships_and_modules", findShipsAndModules,
+			map[string]any{"ships": []string{"Anaconda"}, "include_fleet_carriers": false, "carrier_docking_access": []string{"squadron_friends"}},
+			carrierAccessRefusal("squadron_friends")},
 	} {
 		for label, named := range map[string]string{"naming_no_system": "", "naming_a_system": "Sol"} {
 			t.Run(c.name+"/"+label, func(t *testing.T) {

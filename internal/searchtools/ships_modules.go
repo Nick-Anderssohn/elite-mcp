@@ -37,6 +37,7 @@ var findShipsAndModulesDescription = "Finds Elite Dangerous stations near a refe
 	ageUnknownSentence +
 	stationFiltersSentence +
 	"Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. " +
+	carrierAccessSentence +
 	referenceSystemOnlySentence +
 	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
@@ -80,7 +81,7 @@ type moduleArg struct {
 type findShipsAndModulesOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
 	playerLocation
-	Stations []shipsModulesRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched."`
+	Stations []shipsModulesRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched, or when carrier_docking_access left out every station of the page."`
 	unmappedWarnings
 	pageInfo
 }

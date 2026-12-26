@@ -226,7 +226,9 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 	carrier := search.Station{
 		MarketID: 3700000000, Name: "Test Carrier XKX-00Q", Type: "Drake-Class Carrier", Class: search.ClassFleetCarrier,
 		SystemName: "Alpha Centauri", DistanceLY: 4.37761, ArrivalLS: 12.49, LargestPad: search.PadLarge,
-		UpdatedAt:         fixedNow,
+		CarrierDockingAccess: search.DockingFriends,
+		// Another time than the shipyard's and the outfitting's.
+		UpdatedAt:         fixedNow.Add(-30 * time.Minute),
 		Ships:             []search.ShipOffer{{Name: "Python MkII", Price: intPtr(0)}, {Name: "Anaconda", Price: intPtr(146969450)}},
 		ShipyardUpdatedAt: fixedNow.Add(4 * time.Minute), // a source clock ahead of ours, within the skew: 0 days old
 		Modules: []search.ModuleOffer{
@@ -242,6 +244,7 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 	carrierBase := map[string]any{
 		"name": "Test Carrier XKX-00Q", "system": "Alpha Centauri", "type": "Drake-Class Carrier", "kind": "fleet_carrier",
 		"distance_ly": 4.38, "arrival_ls": 12.0, "largest_pad": "large", "planetary": false,
+		"carrier_docking_access": "friends", "carrier_record_updated_at": "3311-03-14T11:30:00Z",
 	}
 	shipPart := map[string]any{
 		"ships":               []any{map[string]any{"name": "Python MkII", "price_cr": 66000000.0}, map[string]any{"name": "Anaconda"}},
@@ -743,15 +746,17 @@ func testShipsLargestAnswerFitsBudget(t *testing.T) {
 // answer find_ships_and_modules can give, the true maximum the domain's bounds
 // allow: the most rows, ships and modules both asked for, the most ships
 // with an offer each, the most module offers a row keeps, every price,
-// time and count at its widest, names longer than any in the game, and the
-// three covered filters in the call with a note of each at its bound.
+// time and count at its widest, names longer than any in the game, a fleet
+// carrier of the widest docking access on every row, the three covered filters
+// in the call with a note of each at its bound, and carrier_docking_access in
+// the call with the page's counts.
 func largestShipsAnswer(t *testing.T) (string, map[string]any) {
 	t.Helper()
 	long := strings.Repeat("W", 60)
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
-		Unmapped: stationNotesAtTheBound(),
+		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(),
 	}
 	var ships []string
 	var shipOffers []search.ShipOffer
@@ -777,7 +782,8 @@ func largestShipsAnswer(t *testing.T) (string, map[string]any) {
 		p.Stations = append(p.Stations, search.Station{
 			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
-			Services: search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
+			CarrierDockingAccess: widestDockingAccess(),
+			Services:             search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			Ships: shipOffers, ShipyardUpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			Modules: moduleOffers, ModulesOmitted: 999999, OutfittingUpdatedAt: fixedNow.Add(-99999 * time.Hour),
 		})
@@ -786,6 +792,7 @@ func largestShipsAnswer(t *testing.T) (string, map[string]any) {
 	text, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, withCoveredFilters(map[string]any{
 		"reference_system": long, "ships": ships, "modules": modulesAsked,
 		"limit": search.MaxLimit, "include_fleet_carriers": true,
+		"carrier_docking_access": []string{string(widestDockingAccess())},
 	})))
 	rows, _ := got["stations"].([]any)
 	if len(rows) != search.MaxLimit {

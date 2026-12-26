@@ -55,6 +55,7 @@ var findCommodityMarketsDescription = "Finds Elite Dangerous station markets nea
 	stationFiltersSentence +
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true; " +
 	"carrier prices and stock change quickly, and carriers move. " +
+	carrierAccessSentence +
 	referenceSystemOnlySentence +
 	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
@@ -91,7 +92,7 @@ type findCommodityMarketsOutput struct {
 	Commodity string           `json:"commodity,omitempty" jsonschema:"Spansh's exact name for the commodity the search matched. Absent for a rare goods search."`
 	Intent    search.TradeSide `json:"intent" jsonschema:"buy or sell, as asked; buy for a rare goods search."`
 	RareGoods bool             `json:"rare_goods,omitempty" jsonschema:"True when the search was for the stations that rare goods come from. Absent otherwise."`
-	Stations  []marketRow      `json:"stations" jsonschema:"The stations found, in the order asked for. Empty when nothing matched."`
+	Stations  []marketRow      `json:"stations" jsonschema:"The stations found, in the order asked for. Empty when nothing matched, or when carrier_docking_access left out every station of the page."`
 	unmappedWarnings
 	pageInfo
 }

@@ -28,6 +28,7 @@ const findStationsDescription = "Finds Elite Dangerous stations near a reference
 	"Each row gives the station's government and allegiance, each when " + sourceName + " gives one this server knows, " +
 	"and, on a planet's surface, the body " + sourceName + " names. " +
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. " +
+	carrierAccessSentence +
 	"station_name finds a station by its name, for example to see its services; " +
 	"a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. " +
 	controllingFactionSentences +
@@ -79,7 +80,7 @@ type findStationsInput struct {
 type findStationsOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
 	playerLocation
-	Stations []stationRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched."`
+	Stations []stationRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched, or when carrier_docking_access left out every station of the page."`
 	unmappedWarnings
 	pageInfo
 }

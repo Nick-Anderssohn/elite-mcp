@@ -1,9 +1,27 @@
 {
   "name": "find_commodity_markets",
-  "description": "Finds Elite Dangerous station markets near a reference system where the player can buy or sell a commodity, best price first unless sort_by is distance: cheapest when buying, best-paying when selling. With intent buy, a row is a station that sells the commodity: price_cr is what the player pays per unit, and quantity is the station's stock. With intent sell, a row is a station that buys it: price_cr is what the player is paid per unit, and quantity is the station's demand. Left out, min_quantity is 1 when buying and 2 when selling: Spansh reports a station that does not buy the commodity as a demand of 1, so a sell row with quantity 1 means the station states no demand. The commodity is matched against Spansh's list of names, ignoring case, spaces and punctuation; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. A row of a named commodity has rare_good true when Spansh marks the commodity as a rare good, and home_station true when Spansh marks the station as the one that rare good comes from. With rare_goods true and no commodity, the search is instead for the stations that rare goods come from, nearest first: each row lists in home_rare_goods the rare goods that come from the station, each with the price and the supply Spansh last had for it, either of which can be 0. commodity, min_quantity, intent sell and sort_by price are then refused. Left out, max_age_days is 3 for a named commodity and 30 with rare_goods. Spansh holds no allocation limit: for a rare good it has the supply, demand and prices it has for any commodity and nothing more, and what the supply of a rare good means is not known. Frontier has said that each commander has a personal allocation of a rare good; nothing this server reads gives it. To sell a rare good, name it with intent sell. On 2026-12-11 such a search, with fleet carriers and settlements left out, found no station for any of the four rare goods tried, because no station of the other types listed a demand of 2 or more for them; that is what Spansh held that day, not a rule of the game. Market data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives market_updated_at and market_age_hours, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. The station filters, such as services, government and material_trader, must hold together with the rest; no row here shows those three, and find_stations with station_name does. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true; carrier prices and stock change quickly, and carriers move. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"commodity\": \"Tritium\", \"intent\": \"buy\", \"min_quantity\": 1000, \"max_distance_ly\": 50}",
+  "description": "Finds Elite Dangerous station markets near a reference system where the player can buy or sell a commodity, best price first unless sort_by is distance: cheapest when buying, best-paying when selling. With intent buy, a row is a station that sells the commodity: price_cr is what the player pays per unit, and quantity is the station's stock. With intent sell, a row is a station that buys it: price_cr is what the player is paid per unit, and quantity is the station's demand. Left out, min_quantity is 1 when buying and 2 when selling: Spansh reports a station that does not buy the commodity as a demand of 1, so a sell row with quantity 1 means the station states no demand. The commodity is matched against Spansh's list of names, ignoring case, spaces and punctuation; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. A row of a named commodity has rare_good true when Spansh marks the commodity as a rare good, and home_station true when Spansh marks the station as the one that rare good comes from. With rare_goods true and no commodity, the search is instead for the stations that rare goods come from, nearest first: each row lists in home_rare_goods the rare goods that come from the station, each with the price and the supply Spansh last had for it, either of which can be 0. commodity, min_quantity, intent sell and sort_by price are then refused. Left out, max_age_days is 3 for a named commodity and 30 with rare_goods. Spansh holds no allocation limit: for a rare good it has the supply, demand and prices it has for any commodity and nothing more, and what the supply of a rare good means is not known. Frontier has said that each commander has a personal allocation of a rare good; nothing this server reads gives it. To sell a rare good, name it with intent sell. On 2026-12-11 such a search, with fleet carriers and settlements left out, found no station for any of the four rare goods tried, because no station of the other types listed a demand of 2 or more for them; that is what Spansh held that day, not a rule of the game. Market data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives market_updated_at and market_age_hours, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. The station filters, such as services, government and material_trader, must hold together with the rest; no row here shows those three, and find_stations with station_name does. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true; carrier prices and stock change quickly, and carriers move. A fleet carrier's row says who may dock in carrier_docking_access; unknown there does not mean open. The argument of that name narrows the fleet carriers alone. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"commodity\": \"Tritium\", \"intent\": \"buy\", \"min_quantity\": 1000, \"max_distance_ly\": 50}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
+      "carrier_docking_access": {
+        "description": "Docking accesses, in the words of a row's carrier_docking_access; a fleet carrier must have one of them. It narrows the fleet carriers alone, every other station stays, and it needs include_fleet_carriers true. A carrier of unknown access is kept only when unknown is given. The server leaves the other carriers out itself, after Spansh has answered, so a page can hold fewer rows than limit, or none, and still have a next_page; stations_scanned and stations_dropped say how many stations the page looked at and left out.",
+        "items": {
+          "enum": [
+            "all",
+            "friends",
+            "squadron",
+            "squadron_friends",
+            "none",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
       "commodity": {
         "description": "The commodity's name, for example Tritium. It is matched against Spansh's names, ignoring case, spaces and punctuation. Left out when rare_goods is true.",
         "type": "string"
@@ -277,13 +295,21 @@
         "type": "string"
       },
       "stations": {
-        "description": "The stations found, in the order asked for. Empty when nothing matched.",
+        "description": "The stations found, in the order asked for. Empty when nothing matched, or when carrier_docking_access left out every station of the page.",
         "items": {
           "additionalProperties": false,
           "properties": {
             "arrival_ls": {
               "description": "Distance from the arrival star, in light seconds.",
               "type": "integer"
+            },
+            "carrier_docking_access": {
+              "description": "Given only for a fleet carrier: who may dock, as Spansh's record of the carrier gives it. all, friends, squadron, squadron_friends and none are Spansh's own values All, Friends, Squadron, Squadron Friends and None. unknown means that Spansh gives no value, or one this server does not know: it does not mean open. Only the player knows whether a carrier open to friends or to a squadron lets them in, and its owner can change the access.",
+              "type": "string"
+            },
+            "carrier_record_updated_at": {
+              "description": "Given only for a fleet carrier: when Spansh last updated its record of the carrier, which carrier_docking_access is read from, in UTC (RFC 3339). It is not the date of a market, shipyard or outfitting, and Spansh does not say when the access itself was reported.",
+              "type": "string"
             },
             "distance_ly": {
               "description": "Distance from the reference system, in light years.",
@@ -397,8 +423,22 @@
           "array"
         ]
       },
+      "stations_dropped": {
+        "description": "Present only with carrier_docking_access: how many of the stations this page looked at are fleet carriers whose docking access was not asked for, and were left out.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "stations_scanned": {
+        "description": "Present only with carrier_docking_access: how many stations of Spansh's answer this page looked at.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
       "total": {
-        "description": "How many stations matched.",
+        "description": "How many stations matched the filters Spansh applied. With carrier_docking_access it is counted before the server left any carrier out.",
         "type": "integer"
       },
       "total_is_capped": {

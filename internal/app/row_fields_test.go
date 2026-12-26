@@ -67,6 +67,8 @@ func rowFieldArguments() []fieldArgument {
 			{"arrival_ls", "max_arrival_ls"},
 			{"largest_pad", "large_pad_only"},
 			{"planetary", "location"},
+			{"carrier_docking_access", "carrier_docking_access"},
+			{"carrier_record_updated_at", "updated_after"},
 		}...)
 	}
 	add("find_stations", [][2]string{

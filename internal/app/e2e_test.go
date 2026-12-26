@@ -665,6 +665,12 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"systems_no_reference_system", systemsTool, map[string]any{"faction_states": []string{"Boom"}}},
 		{"systems_unknown_allegiance", systemsTool, systems(map[string]any{"allegiance": []string{"Empire"}})},
 		{"systems_unknown_security", systemsTool, systems(map[string]any{"security": []string{"lawless"}})},
+		// Spansh's Anarchy is criminal here, engineer is a government of
+		// stations alone, and Spansh's own name of an economy is no word of
+		// the tool.
+		{"systems_government_anarchy", systemsTool, systems(map[string]any{"government": []string{"anarchy"}})},
+		{"systems_government_engineer", systemsTool, systems(map[string]any{"government": []string{"engineer"}})},
+		{"systems_unknown_primary_economy", systemsTool, systems(map[string]any{"primary_economy": []string{"High Tech"}})},
 		{"systems_unknown_power_state", systemsTool, systems(map[string]any{"power_state": []string{"controlled"}})},
 		{"systems_faction_states_not_strings", systemsTool, systems(map[string]any{"faction_states": []any{1}})},
 		{"systems_controlling_power_not_a_list", systemsTool, systems(map[string]any{"controlling_power": "Jerome Archer"})},

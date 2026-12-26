@@ -52,7 +52,8 @@ const instructions = "Elite Dangerous search and player-state server: it finds s
 	"The player's state: where they are, their ship, credits and legal state; " +
 	"the ship's loadout, engineering, jump range and power; the plotted route; " +
 	"materials, cargo and the last commodity market opened; " +
-	"the engineers, what an engineering plan takes, material trader trades and synthesis; missions; pilot ranks and reputation; " +
+	"the engineers, what an engineering plan takes, material trader trades and synthesis; missions; " +
+	"pilot ranks and reputation, with the superpowers and with any minor faction met; the game's lifetime career statistics; " +
 	"an estimate of unclaimed bounties and combat bonds, and the fines and bounties on the player; " +
 	"market purchases and sales with their profit and smuggling prices; ships and modules in storage; " +
 	"the Powerplay pledge, rank and merits; the politics and signals of the system the player is in; " +

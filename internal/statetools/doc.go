@@ -154,7 +154,12 @@
 // id, with the engineers table and the table of who works on what, finds a
 // typed engineer and kind of module in those tables before it asks, keeps an
 // engineer named, at a stage or working on a kind of module, and adds the
-// warnings of what it shows itself, through `commander.EngineerWarnings`.
+// warnings of what it shows itself, through `commander.EngineerWarnings`. A full
+// row says in `how_to_raise_rank` what raises the player's rank: the table's
+// text, for an engineer on foot, for whom the table has none, a sentence that it
+// is not known, and nothing for an engineer the table does not hold.
+// `raisesRankSentence`, in the description, and the schema text say that it is
+// the community's reading; no text gives an amount.
 //
 // # Ship loadout
 //

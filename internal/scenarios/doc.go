@@ -140,6 +140,20 @@
 // recorded system answer of a set embeds to a made-up name that starts with
 // `Example`.
 //
+// # The sets with fleet carriers
+//
+// The sets of `S10` and `M7`, the searches narrowed by who may dock at a fleet
+// carrier, are made by hand and not recorded, as their manifests say: a real
+// carrier is a player's own, and an answer that holds one is never recorded.
+// Every station in them is made up. The name of every fleet carrier starts
+// with `Example Carrier`, its `market_id` and `id` are below 1,000, and it has
+// no `carrier_name`; `TestRecordedCarriersAreMadeUp` holds the three rules for
+// every carrier in a station answer of any set. The two golden requests hold
+// nothing of `carrier_docking_access`, which the server applies itself. Their
+// checks assert that a carrier's row has an access the call asked for and the
+// time of its record, that a row of any other kind has neither, and that the
+// stations looked at are those shown and those left out together.
+//
 // # Who runs the scenarios
 //
 // The in-process tests in `app`, the child-process tests and the live tests in

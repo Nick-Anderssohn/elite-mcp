@@ -46,11 +46,28 @@ type sharedFilter struct {
 	enum  []any                      // nil for a free string
 	// notInList is a value the closed list lacks, which the schema refuses.
 	notInList string
-	hint      string
-	// idle is a value that narrows nothing, for which no hint is given; nil
-	// for a filter with none.
+	// hint is what the hint of an empty answer suggests for the filter; "" for
+	// one that no hint ever names, since it cannot empty an answer Spansh gave
+	// no row for.
+	hint string
+	// idle is a value that narrows nothing, for which no hint is given.
 	idle any
 	text string
+	// needs are the other arguments a call with the filter must give, nil for
+	// none, and setNeeds what they set in the query.
+	needs    map[string]any
+	setNeeds func(*search.StationQuery)
+	// inRows says that a row of every one of the three tools has a property of
+	// the filter's name.
+	inRows bool
+}
+
+// with returns the arguments of a call that gives the filter value, with what
+// it needs.
+func (f sharedFilter) with(value any) map[string]any {
+	args := map[string]any{f.name: value}
+	maps.Copy(args, f.needs)
+	return args
 }
 
 var sharedFilters = []sharedFilter{
@@ -107,6 +124,20 @@ var sharedFilters = []sharedFilter{
 		},
 		hint: "give an earlier updated_after or leave it out", idle: "  ", text: updatedAfterText,
 	},
+	{
+		// The one filter the server applies itself: Spansh is never sent it,
+		// so it is not the cause of an answer for which Spansh gave no row,
+		// and no hint of an empty answer names it.
+		name: "carrier_docking_access", value: []string{"all", "unknown"}, field: "CarrierDockingAccesses",
+		set: func(q *search.StationQuery) {
+			q.CarrierDockingAccesses = []search.CarrierDockingAccess{search.DockingAll, search.DockingUnknown}
+		},
+		enum: anyStrings(search.AllCarrierDockingAccesses()), notInList: "Squadron Friends",
+		hint: "", idle: strs(search.AllCarrierDockingAccesses()), text: carrierAccessArgumentText,
+		needs:    map[string]any{"include_fleet_carriers": true},
+		setNeeds: func(q *search.StationQuery) { q.IncludeFleetCarriers = true },
+		inRows:   true,
+	},
 }
 
 // stationFilterNames are the shared filters' arguments.
@@ -138,13 +169,13 @@ func TestSharedStationFilters(t *testing.T) {
 	for _, f := range sharedFilters {
 		for _, s := range stationSearches {
 			t.Run(f.name+"/"+s.tool, func(t *testing.T) {
-				given := s.args(map[string]any{f.name: f.value})
+				given := s.args(f.with(f.value))
 
 				// The query is the one of the call without the filter, with
 				// the filter's own fields set and nothing else.
 				plain, filtered := &fakeSearcher{page: s.page()}, &fakeSearcher{page: s.page()}
 				cs, _ := connect(t, plain, fixedNow)
-				mcptest.Answer(t, callTool(t, cs, s.tool, s.args(nil)))
+				mcptest.Answer(t, callTool(t, cs, s.tool, s.args(f.needs)))
 				cs, _ = connect(t, filtered, fixedNow)
 				mcptest.Answer(t, callTool(t, cs, s.tool, given))
 				want := plain.lastQuery(t)
@@ -165,7 +196,7 @@ func TestSharedStationFilters(t *testing.T) {
 					}
 					none := &fakeSearcher{page: s.page()}
 					cs, _ := connect(t, none, fixedNow)
-					if !refusedCall(t, cs, s.tool, s.args(map[string]any{f.name: []string{f.notInList}})) {
+					if !refusedCall(t, cs, s.tool, s.args(f.with([]string{f.notInList}))) {
 						t.Errorf("%s accepts %q", f.name, f.notInList)
 					}
 					if asked := none.startsOf(); len(asked) != 0 {
@@ -192,13 +223,21 @@ func TestSharedStationFilters(t *testing.T) {
 					h, _ := got["hint"].(string)
 					return h
 				}
+				if f.hint == "" {
+					for _, value := range []any{f.value, f.idle} {
+						if h := hint(s.args(f.with(value))); h == "" || strings.Contains(h, f.name) {
+							t.Errorf("hint %q with %s of %v, want a hint that does not name it", h, f.name, value)
+						}
+					}
+					return
+				}
 				if h := hint(given); strings.Count(h, f.hint) != 1 {
 					t.Errorf("hint %q does not say %q once", h, f.hint)
 				}
 				if h := hint(s.args(nil)); strings.Contains(h, f.hint) {
 					t.Errorf("hint %q says %q, and the call gave no %s", h, f.hint, f.name)
 				}
-				if h := hint(s.args(map[string]any{f.name: f.idle})); strings.Contains(h, f.hint) {
+				if h := hint(s.args(f.with(f.idle))); strings.Contains(h, f.hint) {
 					t.Errorf("hint %q says %q, and %s of %v narrows nothing", h, f.hint, f.name, f.idle)
 				}
 			})
@@ -221,8 +260,11 @@ func TestSharedStationFiltersWithRareGoods(t *testing.T) {
 	args := map[string]any{}
 	want := search.StationQuery{ReferenceSystem: "Sol", HomeRareGoods: true}
 	for _, f := range sharedFilters {
-		args[f.name] = f.value
+		maps.Copy(args, f.with(f.value))
 		f.set(&want)
+		if f.setNeeds != nil {
+			f.setNeeds(&want)
+		}
 	}
 	fake := &fakeSearcher{page: rareGoodsPage()}
 	cs, _ := connect(t, fake, fixedNow)
@@ -371,11 +413,13 @@ func TestSharedStationFilterTexts(t *testing.T) {
 			if want := filtersSentence + "Fleet carriers "; strings.Count(d, want) != 1 {
 				t.Errorf("%s's description does not hold, once and directly before the sentence on fleet carriers, %q: %q", tool, filtersSentence, d)
 			}
-			// No row has a property of a shared filter's name.
+			// No row has a property of a shared filter's name, but for the
+			// filter whose property every station tool's row has, which the
+			// sentence does not name.
 			row := rowProperties(t, listed, "stations")
 			for _, f := range sharedFilters {
-				if _, ok := row[f.name]; ok {
-					t.Errorf("a row of %s shows %s, and the description says none does", tool, f.name)
+				if _, ok := row[f.name]; ok != f.inRows {
+					t.Errorf("a row of %s shows %s: %t, want %t", tool, f.name, ok, f.inRows)
 				}
 			}
 		}
@@ -393,26 +437,6 @@ func TestSharedStationFilterTexts(t *testing.T) {
 			t.Error("find_stations' description says that no row shows the filters, and its rows do")
 		}
 	})
-}
-
-// stationDescriptionRoom is the most bytes a description of the three station
-// searches may be, which leaves 200 free under 4,000 for the next shared
-// filter. A later filter may spend the room, and the bound with it.
-const stationDescriptionRoom = 3799
-
-// TestStationDescriptionsKeepRoom checks that the description of each of the
-// three station searches leaves room for the sentences of another filter.
-func TestStationDescriptionsKeepRoom(t *testing.T) {
-	cs, _ := connect(t, &fakeSearcher{}, fixedNow)
-	for _, s := range stationSearches {
-		t.Run(s.tool, func(t *testing.T) {
-			n := len(listedToolNamed(t, cs, s.tool).Description)
-			t.Logf("description: %d bytes", n)
-			if n > stationDescriptionRoom {
-				t.Errorf("the description is %d bytes, want at most %d", n, stationDescriptionRoom)
-			}
-		})
-	}
 }
 
 // TestSharedArgumentsAreTheTables checks that every argument the three tools

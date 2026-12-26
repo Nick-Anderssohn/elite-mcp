@@ -136,6 +136,20 @@ var stationTypeNames = map[search.StationType]string{
 	search.StationTypeSurfaceSettlement:          "Surface Settlement",
 }
 
+// dockingAccessNames is each fleet carrier docking access's name in the
+// carrier_docking_access of a station row, exactly as Spansh writes it, one
+// name a value. search.DockingUnknown has no name: it stands for no value
+// from Spansh, or for one this mapping lacks, and the domain alone decides it
+// (search.Station.DockingAccess). The mapping is read only the other way, for
+// decoding rows: the server never asks Spansh for a docking access.
+var dockingAccessNames = map[search.CarrierDockingAccess]string{
+	search.DockingAll:             "All",
+	search.DockingFriends:         "Friends",
+	search.DockingSquadron:        "Squadron",
+	search.DockingSquadronFriends: "Squadron Friends",
+	search.DockingNone:            "None",
+}
+
 // classTypes is the station type that makes each class other than
 // ClassStation. Every type not named here, including any type a game update
 // adds, is ClassStation. Spansh's list also holds "Surface Settlement", a
@@ -436,6 +450,8 @@ var (
 
 	governmentsByName  = reverse(governmentNames)
 	stationTypesByName = reverse(stationTypeNames)
+
+	dockingAccessesByName = reverse(dockingAccessNames)
 
 	allegiancesByName = reverse(allegianceNames)
 	securitiesByName  = reverseMany(securityNames)

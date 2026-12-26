@@ -512,8 +512,9 @@ func testMarketLargestAnswerFitsBudget(t *testing.T) {
 
 // largestMarketAnswer returns the text and the decoded answer of the largest
 // answer a search for one commodity can give: the most rows, every number at
-// its widest, and the three covered filters in the call with a note of each at
-// its bound.
+// its widest, a fleet carrier of the widest docking access on every row, the
+// three covered filters in the call with a note of each at its bound, and
+// carrier_docking_access in the call with the page's counts.
 func largestMarketAnswer(t *testing.T) (string, map[string]any) {
 	t.Helper()
 	// The longest names in the game are under 40 characters; these are
@@ -523,13 +524,14 @@ func largestMarketAnswer(t *testing.T) (string, map[string]any) {
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
 		Market:   &search.MarketFilter{Commodity: long, Side: search.SideSell, MinQuantity: 999999999},
-		Unmapped: stationNotesAtTheBound(),
+		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(),
 	}
 	for i := range search.MaxLimit {
 		p.Stations = append(p.Stations, search.Station{
 			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
-			Services: search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
+			CarrierDockingAccess: widestDockingAccess(),
+			Services:             search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			MarketUpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			// Both marks, so each row has rare_good and home_station.
 			Market: &search.MarketOffer{Commodity: long, BuyPrice: 999999999, SellPrice: 999999999, Supply: 999999999, Demand: 999999999, Rare: true, HomeStation: true},
@@ -538,6 +540,7 @@ func largestMarketAnswer(t *testing.T) (string, map[string]any) {
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
 	text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, withCoveredFilters(map[string]any{
 		"reference_system": long, "commodity": long, "intent": "sell", "limit": search.MaxLimit, "include_fleet_carriers": true,
+		"carrier_docking_access": []string{string(widestDockingAccess())},
 	})))
 	if rows, _ := got["stations"].([]any); len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
@@ -955,15 +958,17 @@ func testMarketRareGoodsLargestAnswerFitsBudget(t *testing.T) {
 
 // largestRareGoodsAnswer returns the text and the decoded answer of the
 // largest answer a rare goods search can give: a full page, each row with the
-// most rare goods a row lists and a count of the ones left out, and the three
-// covered filters in the call with a note of each at its bound.
+// most rare goods a row lists and a count of the ones left out and a fleet
+// carrier of the widest docking access, the three covered filters in the call
+// with a note of each at its bound, and carrier_docking_access in the call
+// with the page's counts.
 func largestRareGoodsAnswer(t *testing.T) (string, map[string]any) {
 	t.Helper()
 	long := strings.Repeat("W", 60)
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
-		Unmapped: stationNotesAtTheBound(),
+		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(),
 	}
 	goods := make([]search.MarketOffer, search.MaxRareGoods)
 	for i := range goods {
@@ -973,7 +978,8 @@ func largestRareGoodsAnswer(t *testing.T) (string, map[string]any) {
 		p.Stations = append(p.Stations, search.Station{
 			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
-			Services: search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
+			CarrierDockingAccess: widestDockingAccess(),
+			Services:             search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			MarketUpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			RareGoods:       goods, RareGoodsOmitted: 999999,
 		})
@@ -981,6 +987,7 @@ func largestRareGoodsAnswer(t *testing.T) (string, map[string]any) {
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
 	text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, withCoveredFilters(map[string]any{
 		"reference_system": long, "rare_goods": true, "limit": search.MaxLimit, "include_fleet_carriers": true,
+		"carrier_docking_access": []string{string(widestDockingAccess())},
 	})))
 	if rows, _ := got["stations"].([]any); len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)

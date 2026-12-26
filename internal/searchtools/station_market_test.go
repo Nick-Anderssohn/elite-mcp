@@ -404,6 +404,7 @@ const (
 		"the commodities it sells and buys, each with its category, prices, supply and demand, and the goods Spansh lists the station as prohibiting. " +
 		"station_name is matched as find_stations matches it. " +
 		"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. " +
+		"For a fleet carrier, station says who may dock in carrier_docking_access; unknown there does not mean open. " +
 		"When more than one station of the kinds searched carries the name, the answer is the one nearest reference_system, " +
 		"and other_stations_named counts the others: find_stations with station_name lists them, " +
 		"and to read the market of another, name a system near it in reference_system. " +
@@ -433,7 +434,7 @@ const (
 )
 
 // stationMarketAnswerTexts are the schema texts of contract 5.3, keyed as
-// schemaTexts keys them. The station's eight properties keep the texts of
+// schemaTexts keys them. The station's ten properties keep the texts of
 // the station searches' rows, and rare_good and home_station those of
 // find_commodity_markets' row, which TestStationMarketTexts compares
 // separately.
@@ -463,9 +464,11 @@ var stationMarketAnswerTexts = map[string]string{
 	"data_source":                    "Where the data comes from.",
 }
 
-// stationProps are the eight properties of the station an answer gives, as
-// a row of the station searches gives them.
-var stationProps = []string{"name", "system", "type", "kind", "distance_ly", "arrival_ls", "largest_pad", "planetary"}
+// stationProps are the ten properties of the station an answer gives, as a
+// row of the station searches gives them; the last two are a fleet carrier's
+// alone.
+var stationProps = []string{"name", "system", "type", "kind", "distance_ly", "arrival_ls", "largest_pad", "planetary",
+	"carrier_docking_access", "carrier_record_updated_at"}
 
 func TestStationMarketTexts(t *testing.T) {
 	cs, _ := connect(t, &fakeSearcher{market: exampleMarket()}, fixedNow)
@@ -758,6 +761,20 @@ func testStationMarketDescriptionRules(t *testing.T) {
 }
 
 func testStationMarketLargestAnswerFitsBudget(t *testing.T) {
+	text, _ := largestStationMarketAnswer(t)
+	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
+	if len(text) > toolkit.ResultBudgetChars {
+		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
+	}
+}
+
+// largestStationMarketAnswer returns the text and the decoded answer of the
+// largest answer station_market can give: a fleet carrier with the widest
+// docking access and a record date, the most commodities and prohibited goods,
+// every number at its widest, names longer than any in the game, and the
+// player's location.
+func largestStationMarketAnswer(t *testing.T) (string, map[string]any) {
+	t.Helper()
 	// The longest commodity name measured has 34 characters and the longest
 	// category 20; these are longer, so the bound holds with room to spare.
 	long := strings.Repeat("W", 60)
@@ -767,6 +784,7 @@ func testStationMarketLargestAnswerFitsBudget(t *testing.T) {
 		Station: search.Station{
 			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 			DistanceLY: 12345.67, ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
+			CarrierDockingAccess: widestDockingAccess(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			MarketUpdatedAt:              fixedNow.Add(-99999 * time.Hour),
 			ProhibitedCommoditiesOmitted: 99,
 		},
@@ -802,8 +820,5 @@ func testStationMarketLargestAnswerFitsBudget(t *testing.T) {
 	if got["next_page"] == nil || got["reference_is_player_location"] != true {
 		t.Fatalf("the largest answer lacks next_page or the player's location: %v, %v", got["next_page"], got["reference_is_player_location"])
 	}
-	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
-	if len(text) > toolkit.ResultBudgetChars {
-		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
-	}
+	return text, got
 }

@@ -132,19 +132,29 @@ type stationBase struct {
 	ArrivalLS  int64               `json:"arrival_ls" jsonschema:"Distance from the arrival star, in light seconds."`
 	LargestPad search.PadSize      `json:"largest_pad" jsonschema:"small, medium, large or unknown."`
 	Planetary  bool                `json:"planetary" jsonschema:"True when the station is on a planet's surface."`
+	// CarrierDockingAccess and CarrierRecordUpdatedAt are a fleet carrier's
+	// alone: who may dock, by the domain's one rule, and the time of the
+	// record it comes from, absent too when the source gives none.
+	CarrierDockingAccess   search.CarrierDockingAccess `json:"carrier_docking_access,omitempty" jsonschema:"Given only for a fleet carrier: who may dock, as Spansh's record of the carrier gives it. all, friends, squadron, squadron_friends and none are Spansh's own values All, Friends, Squadron, Squadron Friends and None. unknown means that Spansh gives no value, or one this server does not know: it does not mean open. Only the player knows whether a carrier open to friends or to a squadron lets them in, and its owner can change the access."`
+	CarrierRecordUpdatedAt string                      `json:"carrier_record_updated_at,omitempty" jsonschema:"Given only for a fleet carrier: when Spansh last updated its record of the carrier, which carrier_docking_access is read from, in UTC (RFC 3339). It is not the date of a market, shipyard or outfitting, and Spansh does not say when the access itself was reported."`
 }
 
 func stationBaseOf(st search.Station) stationBase {
-	return stationBase{
-		Name:       st.Name,
-		System:     st.SystemName,
-		Type:       st.Type,
-		Kind:       st.Class,
-		DistanceLY: round2(st.DistanceLY),
-		ArrivalLS:  int64(math.Round(st.ArrivalLS)),
-		LargestPad: st.LargestPad,
-		Planetary:  st.Planetary,
+	base := stationBase{
+		Name:                 st.Name,
+		System:               st.SystemName,
+		Type:                 st.Type,
+		Kind:                 st.Class,
+		DistanceLY:           round2(st.DistanceLY),
+		ArrivalLS:            int64(math.Round(st.ArrivalLS)),
+		LargestPad:           st.LargestPad,
+		Planetary:            st.Planetary,
+		CarrierDockingAccess: st.DockingAccess(),
 	}
+	if st.Class == search.ClassFleetCarrier && !st.UpdatedAt.IsZero() {
+		base.CarrierRecordUpdatedAt = timestamp(st.UpdatedAt)
+	}
+	return base
 }
 
 // stationKind is what a station search finds, for the envelope's wording.
@@ -152,14 +162,25 @@ var stationKind = searchKind{one: "station", many: "stations"}
 
 // pageInfo is the part of an answer that describes the page: how many
 // stations matched, where the next page is, what to do about an empty one,
-// and where the data comes from.
+// and where the data comes from; and, for a search with
+// carrier_docking_access alone, how many stations the page looked at and left
+// out. The two counts are pointers, so that a true 0 is shown and a search
+// without the argument shows neither.
 type pageInfo struct {
-	Total int `json:"total" jsonschema:"How many stations matched."`
+	Total           int  `json:"total" jsonschema:"How many stations matched the filters Spansh applied. With carrier_docking_access it is counted before the server left any carrier out."`
+	StationsScanned *int `json:"stations_scanned,omitempty" jsonschema:"Present only with carrier_docking_access: how many stations of Spansh's answer this page looked at."`
+	StationsDropped *int `json:"stations_dropped,omitempty" jsonschema:"Present only with carrier_docking_access: how many of the stations this page looked at are fleet carriers whose docking access was not asked for, and were left out."`
 	pageNav
 }
 
+// carriersLeftOut says what a search with carrier_docking_access leaves out,
+// for the hint of its pages.
+const carriersLeftOut = "fleet carriers whose docking access is not among those carrier_docking_access names"
+
 // pageInfoOf describes p. widen is what the tool suggests to widen the
-// search, used only when p has no rows.
+// search, used only when p has no rows. When p's CarrierScan says that
+// carriers were left out by their docking access, the envelope follows the
+// rows Spansh returned, by the rule of pageFacts.scanNav.
 func pageInfoOf(p search.StationPage, widen []string) pageInfo {
 	f := pageFacts{
 		reference: p.Reference.Name,
@@ -167,5 +188,6 @@ func pageInfoOf(p search.StationPage, widen []string) pageInfo {
 		page: p.Page, limit: p.Limit,
 		rows: len(p.Stations),
 	}
-	return pageInfo{Total: p.Total, pageNav: f.nav(stationKind, widen)}
+	nav, scanned, dropped := f.scanNav(stationKind, widen, p.CarrierScan, carriersLeftOut)
+	return pageInfo{Total: p.Total, StationsScanned: scanned, StationsDropped: dropped, pageNav: nav}
 }

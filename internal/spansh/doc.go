@@ -219,6 +219,28 @@
 // sent, which the manifest's note gives, as the rare goods search is, hold the
 // four filters, and their rows `government`, `allegiance` and `body_name`.
 //
+// # Who may dock at a fleet carrier
+//
+// A station row's `carrier_docking_access` is read on every row of every
+// station search, the whole-market one included, through `dockingAccessNames`,
+// one name of Spansh's a word: `All`, `Friends`, `Squadron`,
+// `Squadron Friends` and `None`, matched exactly. A missing key, a null, an
+// empty string and a name the mapping lacks all hand on nothing, never
+// `search.DockingUnknown`, which `search` alone decides, as it decides that
+// only a fleet carrier has an access; a value that is not text is a
+// `*search.SourceContractError`. The key is never sent: no builder writes a
+// filter for it, since Spansh's would leave out every other station and every
+// carrier with no value, so `search.Service` leaves carriers out itself and
+// hands the adapter a query without them, and the adapter reads no list of the
+// query's. No value list of it is fetched, kept or covered, so it gives no
+// warning of unmapped values; `TestLiveCarrierDockingAccess` instead fetches
+// Spansh's list and fails on a value the mapping lacks, and fails when no
+// carrier of its search has a known access. The hand-written answer
+// `responses/stations/carrier_docking_access.json`, which answers no route,
+// holds a made-up carrier for each case, and `TestRecordedCarriersAreMadeUp`
+// holds every fleet carrier of a recorded station answer to a made-up name and
+// ids, since a carrier is a player's own.
+//
 // # Genera
 //
 // It maps each genus of organic life (`search.Genus`, the game's English name

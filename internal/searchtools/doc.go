@@ -44,9 +44,10 @@
 // # The shared station filters
 //
 // `find_stations`, `find_commodity_markets` and `find_ships_and_modules` take
-// eight station filters from one definition, in `station_filters.go`:
+// nine station filters from one definition, in `station_filters.go`:
 // `services`, `material_trader`, `technology_broker`, `controlling_faction`,
-// `government`, `station_types`, `prohibited_commodity` and `updated_after`.
+// `government`, `station_types`, `prohibited_commodity`, `updated_after` and
+// `carrier_docking_access`.
 // Each works the same beside a commodity, `rare_goods`, ships or modules, as
 // the domain has it, and a filter added there appears in the three tools. For
 // each filter the definition carries seven things:
@@ -57,7 +58,9 @@
 //   - its mapping to `search.StationQuery` (`apply`);
 //   - its hint for an empty answer (`widen`), given only when the call gave a
 //     value that narrows the search: a blank name or time, and a list that
-//     names every trader, broker, government or type, narrow nothing;
+//     names every trader, broker, government or type, narrow nothing. There is
+//     none for `carrier_docking_access`, which is no cause of an answer for
+//     which Spansh gave no station;
 //   - in its schema text, what a value means where a model must know it;
 //   - for `updated_after`, how it is read and its two refusals
 //     (`updatedAfter`).
@@ -71,13 +74,12 @@
 // (`TestSharedStationFilterTexts`): the rows of `find_commodity_markets` and
 // `find_ships_and_modules` show no services, government, trader, broker or
 // controlling faction, and `find_ships_and_modules` has no
-// `include_settlements`. So those two descriptions say, in
+// `include_settlements`. Their rows do show `carrier_docking_access`, as every
+// station tool's do. So those two descriptions say, in
 // `stationFiltersSentence`, directly before the sentence on fleet carriers,
 // that the filters must hold together with the rest, that no row there shows
 // services, government or a material trader, and that `find_stations` with
-// `station_name` does. The three descriptions each stay at or under 3,799
-// bytes, which leaves 200 for the next filter
-// (`TestStationDescriptionsKeepRoom`).
+// `station_name` does.
 //
 // The text of `services` ends with `servicesAfterTheUpdate` and
 // `blackMarketsAfterTheUpdate`, which the description of `find_stations` holds
@@ -114,6 +116,45 @@
 // `checkedStart`, and none of them reads a journal file or sends anything.
 // `TestFindStationsUpdatedAfter`, `TestOrderOfRefusals` and the cases of
 // `TestRefusedArgumentsReadNoJournal` hold them.
+//
+// # Who may dock at a fleet carrier
+//
+// `stationBase`, the part of a row the four station tools share, gives two
+// properties for a fleet carrier and for no other station:
+// `carrier_docking_access`, the word of `search.Station.DockingAccess`, and
+// `carrier_record_updated_at`, the time of Spansh's record of the carrier,
+// absent when Spansh gives none. So `find_stations`, `find_commodity_markets`,
+// a rare goods search among them, and `find_ships_and_modules` give them on a
+// row, and `station_market` in `station`. The date is not that of a market,
+// shipyard or outfitting, nor of the access, for which Spansh gives none, and
+// no age stands beside it. `unknown` is never said to be open, and no text says
+// what `none` lets in, that `all` means nobody is refused, that the access was
+// true or checked at the record's date, or that Spansh cannot filter on it.
+// `TestCarrierDockingAccessRows` holds the properties.
+//
+// The argument `carrier_docking_access`, one of the shared station filters and
+// so none of `station_market`'s, is a list of `search.AllCarrierDockingAccesses`.
+// It narrows the fleet carriers alone, and the domain refuses it without
+// `include_fleet_carriers` (`search.ProblemNeedsFleetCarriers`), before any
+// journal file is read and before any request. The service leaves the other
+// carriers out after Spansh has answered, so the answer pages through Spansh's
+// rows and not the rows shown, as `find_systems` does with `factions_absent`;
+// the rule and the hint of both are `pageFacts.scanNav`'s.
+// `pageInfoOf` reads that from the page's `CarrierScan`, never from the
+// arguments: with it, `stations_scanned` and `stations_dropped` are shown, 0
+// included; `next_page` is given whenever Spansh's answer goes on, on a page
+// with no row too; and `hint` says what the page looked at and left out, that
+// `total` counts the stations before that, and whether Spansh's answer goes on
+// (`scanHint`). A page that looked at no station has the hint of any
+// empty answer, and a call without the argument has neither count and the hints
+// it had. `TestCarrierDockingAccessArgument` holds all of it in each search.
+//
+// The descriptions of the three searches share one sentence,
+// `carrierAccessSentence`, directly after the one that says fleet carriers are
+// left out unless `include_fleet_carriers` is true, and `station_market` has one
+// of its own in the same place. `TestCarrierDockingAccessTexts` holds every text
+// word for word, and `TestLargestAnswersHoldCarrierDockingAccess` that the
+// largest answers the budget tests measure hold both properties on every row.
 //
 // # What a row of find_stations shows of them
 //
@@ -191,8 +232,10 @@
 // log line can hold a stand-in, since the domain names the value of such a
 // name only to say that it is missing.
 //
-// The schemas of `find_stations` and `find_stars` hold every rule the domain
-// has, so no call the schema lets through is refused there; `system_factions`
+// The schema of `find_stars` holds every rule the domain has, so no call the
+// schema lets through is refused there; that of `find_stations` holds every one
+// but that `carrier_docking_access` needs `include_fleet_carriers`, which the
+// domain refuses here as in the two other station searches; `system_factions`
 // has no query and resolves its system itself. `TestCheckedStart` holds the
 // rule, and `TestRefusedArgumentsReadNoJournal`,
 // `TestRefusedRoleReadsNoJournal` and the refusals of `find_commodity_markets`
@@ -441,7 +484,8 @@
 // take a constant.
 //
 // The answer gives `reference_system` and the player's location as every
-// search does; `station`, the eight properties of `stationBase`;
+// search does; `station`, the ten properties of `stationBase`, two of them a
+// fleet carrier's alone;
 // `other_stations_named`, always shown; `market_updated_at` and
 // `market_age_hours`, both absent when Spansh gives no time, and
 // `market_age_hours` also when that time lies more than `futureSkew` after

@@ -510,8 +510,13 @@ func TestFactionTextsOfTheTools(t *testing.T) {
 				t.Errorf("%s: the text of %s says Spansh gives no time for the factions alone: %t, want %t: %q", c.tool, c.updatedAt, says, c.factions, text)
 			}
 			// No other property of the answer is a time, beside the record's
-			// and that of the player's position.
+			// and that of the player's position. A row of find_stations gives
+			// the record's time a second time for a fleet carrier, beside its
+			// docking access, as every station tool's row does.
 			for prop := range texts {
+				if c.tool == findStations && prop == "stations.carrier_record_updated_at" {
+					continue
+				}
 				name := prop[strings.LastIndex(prop, ".")+1:]
 				if strings.HasSuffix(name, "_at") && prop != c.updatedAt && name != "player_location_seen_at" {
 					t.Errorf("%s: the answer has another time, %s", c.tool, prop)

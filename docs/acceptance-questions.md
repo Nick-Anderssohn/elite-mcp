@@ -4,7 +4,7 @@
 
 These are the questions the tools must answer: the searches, the minor factions of one system, the distance between two systems, and the player's own state. Each one is used three ways:
 
-- as a scripted scenario in its tool's tests: a search or a distance against recorded data and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
+- as a scripted scenario in its tool's tests: a search or a distance against recorded data, or data made by hand where a recording would hold players' fleet carriers, and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
@@ -23,6 +23,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | S7 | Which stations in Sol does the faction Mother Gaia control? | A named minor faction in control of a station; what controls each station |
 | S8 | Which stations within 30 ly of Sol prohibit Narcotics? | A commodity a station prohibits, from Spansh's list of prohibited goods; each station's government and allegiance; no warning, since no covered list is used |
 | S9 | Which surface outposts and ports within 60 ly of Sol have a criminal government and data reported since 9 December 2026, and on which body is each? | Station types, the government the game calls Criminal and Spansh Anarchy, the time of a station's record; the body a surface station is on |
+| S10 | Which stations within 20 ly of Colonia can repair my ship? Count a fleet carrier only if anyone may dock at it. | Fleet carriers narrowed by who may dock, every other station kept; the carriers left out, one of unknown access among them, counted; a next page that follows the stations looked at |
 
 ## `find_commodity_markets`
 
@@ -34,6 +35,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | M4 | Which rare goods can I buy within 30 ly of Lave, and at which stations? | The stations rare goods come from, as Spansh marks them; the default age of 30 days |
 | M5 | Where can I buy Lavian Brandy within 30 ly of Lave, and is that the station it comes from? | A named rare good; its rare and home-station marks |
 | M6 | Where within 60 ly of Sol can I sell Gold at a station that also has Universal Cartographics and a raw material trader? | Station filters joined with a commodity in one search; selling, sort by price |
+| M7 | Where within 100 ly of Colonia can I buy at least 1,000 Tritium cheapest, going by data up to 30 days old? Show up to 25, and count a fleet carrier if anyone may dock at it or if it is not known who may. | A commodity search that keeps the carriers of unknown access because the call names them, each shown as unknown; the date of a carrier's record beside the age of its market |
 
 ## `station_market`
 

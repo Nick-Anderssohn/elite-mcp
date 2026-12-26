@@ -1,9 +1,27 @@
 {
   "name": "find_stations",
-  "description": "Finds Elite Dangerous stations near a reference system that offer given services, a material trader or technology broker of a given kind, a large landing pad, a given location, type or government, or that prohibit a commodity, nearest first, or a station by its name. The game's update 4.5.0.0 of December 2026 removed Interstellar Factors, so no service of that name can be asked for. record_cleaner is the Record Cleaner, the contact that clears the most serious bounties and a ship's notoriety, found only in some systems of medium or high criminal security. Since the game's update 4.5.0.0, released on 9 December 2026, where a black market is depends on the system's security level and on the criminal factions in it, so a station whose record Spansh last updated before that day can be listed with black_market though it no longer has one. criminal is the government the game has shown as Criminal since its update 4.5.0.0, which Spansh and the game's symbol still call Anarchy. Spansh lists prohibited goods for only some stations. updated_after keeps stations whose record Spansh updated since a given time. Each row gives the station's government and allegiance, each when Spansh gives one this server knows, and, on a planet's surface, the body Spansh names. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. station_name finds a station by its name, for example to see its services; a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. controlling_faction finds the stations a named minor faction controls, and the faction's name is sent to Spansh. A row gives controlling_faction when Spansh names what controls the station: most often a minor faction, and it can be a name that is no faction of the station's system, such as the word FleetCarrier on a fleet carrier. Spansh cannot search stations by the factions present in their system: to leave out the systems a faction is in, search find_systems with factions_absent, then find_stations inside a system it returns. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. The data comes from Spansh and is reported by players, so it can be hours or days old: each row gives updated_at and age_hours, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"material_trader\": [\"raw\"], \"large_pad_only\": true}\nExample: {\"reference_system\": \"Shinrarta Dezhra\", \"station_name\": \"Jameson Memorial\", \"reference_system_only\": true}\nExample: {\"material_trader\": [\"raw\"], \"large_pad_only\": true}",
+  "description": "Finds Elite Dangerous stations near a reference system that offer given services, a material trader or technology broker of a given kind, a large landing pad, a given location, type or government, or that prohibit a commodity, nearest first, or a station by its name. The game's update 4.5.0.0 of December 2026 removed Interstellar Factors, so no service of that name can be asked for. record_cleaner is the Record Cleaner, the contact that clears the most serious bounties and a ship's notoriety, found only in some systems of medium or high criminal security. Since the game's update 4.5.0.0, released on 9 December 2026, where a black market is depends on the system's security level and on the criminal factions in it, so a station whose record Spansh last updated before that day can be listed with black_market though it no longer has one. criminal is the government the game has shown as Criminal since its update 4.5.0.0, which Spansh and the game's symbol still call Anarchy. Spansh lists prohibited goods for only some stations. updated_after keeps stations whose record Spansh updated since a given time. Each row gives the station's government and allegiance, each when Spansh gives one this server knows, and, on a planet's surface, the body Spansh names. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. A fleet carrier's row says who may dock in carrier_docking_access; unknown there does not mean open. The argument of that name narrows the fleet carriers alone. station_name finds a station by its name, for example to see its services; a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. controlling_faction finds the stations a named minor faction controls, and the faction's name is sent to Spansh. A row gives controlling_faction when Spansh names what controls the station: most often a minor faction, and it can be a name that is no faction of the station's system, such as the word FleetCarrier on a fleet carrier. Spansh cannot search stations by the factions present in their system: to leave out the systems a faction is in, search find_systems with factions_absent, then find_stations inside a system it returns. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. The data comes from Spansh and is reported by players, so it can be hours or days old: each row gives updated_at and age_hours, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"material_trader\": [\"raw\"], \"large_pad_only\": true}\nExample: {\"reference_system\": \"Shinrarta Dezhra\", \"station_name\": \"Jameson Memorial\", \"reference_system_only\": true}\nExample: {\"material_trader\": [\"raw\"], \"large_pad_only\": true}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
+      "carrier_docking_access": {
+        "description": "Docking accesses, in the words of a row's carrier_docking_access; a fleet carrier must have one of them. It narrows the fleet carriers alone, every other station stays, and it needs include_fleet_carriers true. A carrier of unknown access is kept only when unknown is given. The server leaves the other carriers out itself, after Spansh has answered, so a page can hold fewer rows than limit, or none, and still have a next_page; stations_scanned and stations_dropped say how many stations the page looked at and left out.",
+        "items": {
+          "enum": [
+            "all",
+            "friends",
+            "squadron",
+            "squadron_friends",
+            "none",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
       "controlling_faction": {
         "description": "The minor faction that must control the station, by its name, for example Mother Gaia. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh.",
         "type": "string"
@@ -233,7 +251,7 @@
         "type": "string"
       },
       "stations": {
-        "description": "The stations found, nearest first. Empty when nothing matched.",
+        "description": "The stations found, nearest first. Empty when nothing matched, or when carrier_docking_access left out every station of the page.",
         "items": {
           "additionalProperties": false,
           "properties": {
@@ -254,6 +272,14 @@
             },
             "body": {
               "description": "The body a station on a planet's surface is on, by Spansh's name for it. Present only when planetary is true and Spansh names the body; Spansh has been seen to name no body for a station in space.",
+              "type": "string"
+            },
+            "carrier_docking_access": {
+              "description": "Given only for a fleet carrier: who may dock, as Spansh's record of the carrier gives it. all, friends, squadron, squadron_friends and none are Spansh's own values All, Friends, Squadron, Squadron Friends and None. unknown means that Spansh gives no value, or one this server does not know: it does not mean open. Only the player knows whether a carrier open to friends or to a squadron lets them in, and its owner can change the access.",
+              "type": "string"
+            },
+            "carrier_record_updated_at": {
+              "description": "Given only for a fleet carrier: when Spansh last updated its record of the carrier, which carrier_docking_access is read from, in UTC (RFC 3339). It is not the date of a market, shipyard or outfitting, and Spansh does not say when the access itself was reported.",
               "type": "string"
             },
             "controlling_faction": {
@@ -331,8 +357,22 @@
           "array"
         ]
       },
+      "stations_dropped": {
+        "description": "Present only with carrier_docking_access: how many of the stations this page looked at are fleet carriers whose docking access was not asked for, and were left out.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "stations_scanned": {
+        "description": "Present only with carrier_docking_access: how many stations of Spansh's answer this page looked at.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
       "total": {
-        "description": "How many stations matched.",
+        "description": "How many stations matched the filters Spansh applied. With carrier_docking_access it is counted before the server left any carrier out.",
         "type": "integer"
       },
       "total_is_capped": {

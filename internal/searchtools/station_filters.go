@@ -19,6 +19,11 @@ import (
 // (apply), its hint for an empty answer (widen), and the rules of
 // updated_after, which are the tools' own (updatedAfter).
 //
+// carrier_docking_access is the one filter the server applies itself
+// (search.StationQuery.CarrierDockingAccesses), so its answer carries counts
+// and a hint of its own, which are the page envelope's (pageInfoOf), and widen
+// suggests nothing for it.
+//
 // A sentence here is read in three tools, so it must be true in each: the rows
 // of find_commodity_markets and find_ships_and_modules show no services,
 // government or controlling faction, and find_ships_and_modules has no
@@ -50,6 +55,10 @@ type stationFilterArgs struct {
 	// UpdatedAfter is read by the tools' own rules (updatedAfter), before
 	// the domain checks anything.
 	UpdatedAfter string `json:"updated_after,omitempty" jsonschema:"Only stations whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. It is the time of the station's whole record, which a row of find_stations gives as updated_at; the age of its market, shipyard or outfitting data is max_age_days', in the tools that have it. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused."`
+	// CarrierDockingAccess is in the words of a row's property of the same
+	// name (stationBase). The domain refuses it without
+	// include_fleet_carriers and leaves the other carriers out itself.
+	CarrierDockingAccess []search.CarrierDockingAccess `json:"carrier_docking_access,omitempty" jsonschema:"Docking accesses, in the words of a row's carrier_docking_access; a fleet carrier must have one of them. It narrows the fleet carriers alone, every other station stays, and it needs include_fleet_carriers true. A carrier of unknown access is kept only when unknown is given. The server leaves the other carriers out itself, after Spansh has answered, so a page can hold fewer rows than limit, or none, and still have a next_page; stations_scanned and stations_dropped say how many stations the page looked at and left out."`
 }
 
 // servicesAfterTheUpdate is what the text of services and the description of
@@ -75,29 +84,38 @@ const blackMarketsAfterTheUpdate = "Since the game's update 4.5.0.0, released on
 const stationFiltersSentence = "The station filters, such as services, government and material_trader, must hold together with the rest; " +
 	"no row here shows those three, and find_stations with station_name does. "
 
+// carrierAccessSentence is what the descriptions of the three tools say of who
+// may dock at a fleet carrier, directly after the sentence that says fleet
+// carriers are left out unless include_fleet_carriers is true. station_market,
+// which has no such argument, has a sentence of its own.
+const carrierAccessSentence = "A fleet carrier's row says who may dock in carrier_docking_access; unknown there does not mean open. " +
+	"The argument of that name narrows the fleet carriers alone. "
+
 // stationFilterFields maps each StationQuery field the shared filters set, by
 // its Go name, to the property that sets it, for the wording of errors and
 // warnings.
 var stationFilterFields = map[string]string{
-	"Services":            "services",
-	"MaterialTraders":     "material_trader",
-	"TechBrokers":         "technology_broker",
-	"ControllingFaction":  "controlling_faction",
-	"Governments":         "government",
-	"StationTypes":        "station_types",
-	"ProhibitedCommodity": "prohibited_commodity",
-	"UpdatedAfter":        "updated_after",
+	"Services":               "services",
+	"MaterialTraders":        "material_trader",
+	"TechBrokers":            "technology_broker",
+	"ControllingFaction":     "controlling_faction",
+	"Governments":            "government",
+	"StationTypes":           "station_types",
+	"ProhibitedCommodity":    "prohibited_commodity",
+	"UpdatedAfter":           "updated_after",
+	"CarrierDockingAccesses": "carrier_docking_access",
 }
 
 // stationFilterProps returns the schema refinements of stationFilterArgs.
 // Every closed list comes from package search.
 func stationFilterProps() map[string]toolkit.Prop {
 	return map[string]toolkit.Prop{
-		"services":          {Enum: strs(search.AllStationServices())},
-		"material_trader":   {Enum: strs(search.AllMaterialTraders())},
-		"technology_broker": {Enum: strs(search.AllTechBrokers())},
-		"government":        {Enum: strs(search.AllGovernments())},
-		"station_types":     {Enum: strs(search.AllStationTypes())},
+		"services":               {Enum: strs(search.AllStationServices())},
+		"material_trader":        {Enum: strs(search.AllMaterialTraders())},
+		"technology_broker":      {Enum: strs(search.AllTechBrokers())},
+		"government":             {Enum: strs(search.AllGovernments())},
+		"station_types":          {Enum: strs(search.AllStationTypes())},
+		"carrier_docking_access": {Enum: strs(search.AllCarrierDockingAccesses())},
 	}
 }
 
@@ -112,13 +130,16 @@ func (f stationFilterArgs) apply(q *search.StationQuery, updatedAfter time.Time)
 	q.StationTypes = f.StationTypes
 	q.ProhibitedCommodity = f.ProhibitedCommodity
 	q.UpdatedAfter = updatedAfter
+	q.CarrierDockingAccesses = f.CarrierDockingAccess
 }
 
 // widen lists what to change in the filters to widen a search that found
 // nothing, only for a filter the call gave. A blank name or time is none, as
 // the domain and updatedAfter read it, and a list of traders, brokers,
 // governments or types that names every value narrows nothing: neither is
-// suggested.
+// suggested. Nothing is ever suggested for carrier_docking_access: widen is
+// read only for a page that looked at no station, from which it left nothing
+// out.
 func (f stationFilterArgs) widen() []string {
 	var widen []string
 	if strings.TrimSpace(f.ControllingFaction) != "" {

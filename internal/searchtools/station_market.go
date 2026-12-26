@@ -26,6 +26,7 @@ var stationMarketDescription = "Gives the commodity market of one Elite Dangerou
 	"and the goods " + sourceName + " lists the station as prohibiting. " +
 	"station_name is matched as find_stations matches it. " +
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. " +
+	"For a fleet carrier, station says who may dock in carrier_docking_access; unknown there does not mean open. " +
 	"When more than one station of the kinds searched carries the name, the answer is the one nearest reference_system, " +
 	"and other_stations_named counts the others: find_stations with station_name lists them, " +
 	"and to read the market of another, name a system near it in reference_system. " +

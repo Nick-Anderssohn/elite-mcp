@@ -25,14 +25,16 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 148 calls.
+// and lookups it caches are fetched once. The suite makes about 150 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
-// for 4; and the search for every faction of Sol, the search that looks for
-// a faction's name as typed when the name lookup does not offer it, and the
-// two station market searches of TestLiveStationMarket ask for 1. Later cycles add their live tests here and use liveClient,
-// liveUserAgent and liveBaseURL rather than their own.
+// for 4; the search of TestLiveCarrierDockingAccess asks for 25; and the
+// search for every faction of Sol, the search that looks for a faction's name
+// as typed when the name lookup does not offer it, and the two station market
+// searches of TestLiveStationMarket ask for 1. Later cycles add their live
+// tests here and use liveClient, liveUserAgent and liveBaseURL rather than
+// their own.
 //
 // If Spansh answers differently from the verified research, a live test
 // fails. Do not change a filter shape, a verification rule or a golden file
@@ -1160,5 +1162,65 @@ func TestLiveStationMarket(t *testing.T) {
 			t.Logf("%d entries listed, %d for sale or wanted, %d neither; %d prohibited goods (%d left out); %d other stations of the name",
 				got.Total+got.NotTraded, got.Total, got.NotTraded, len(s.ProhibitedCommodities), s.ProhibitedCommoditiesOmitted, got.OthersNamed)
 		})
+	}
+}
+
+// TestLiveCarrierDockingAccess fetches Spansh's list of fleet carrier docking
+// accesses, which the adapter itself never reads, and fails on a value of it
+// the mapping lacks; a mapped value the list lacks is only logged, since
+// Spansh has been seen to drop a value no record holds. It then asks, through
+// search.Service and with no list of accesses, for 25 stations within 20 ly of
+// Colonia that offer repair, fleet carriers included: the page must hold a
+// fleet carrier and one whose access is known, so that a key Spansh renames is
+// noticed. It logs counts only, never a station's name.
+func TestLiveCarrierDockingAccess(t *testing.T) {
+	c, svc, ctx := liveClient(t)
+
+	field := listField{dir: stationFieldValuesPath, name: "carrier_docking_access"}
+	var raw json.RawMessage
+	if err := c.http.GetJSON(ctx, c.base+field.path(), &raw); err != nil {
+		t.Fatalf("%s list: %v", field, err)
+	}
+	list, err := decodeValueList(raw, field)
+	if err != nil {
+		t.Fatalf("%s list: %v", field, err)
+	}
+	unmapped := unmappedBy(dockingAccessesByName)(list)
+	for _, v := range unmapped {
+		t.Errorf("Spansh lists the docking access %q, which the server does not map", v)
+	}
+	for _, name := range mapValues(dockingAccessNames) {
+		if !slices.Contains(list, name) {
+			t.Logf("the mapped value %q is not in Spansh's list", name)
+		}
+	}
+	t.Logf("carrier_docking_access: %d values, %d not mapped", len(list), len(unmapped))
+
+	page, err := svc.Stations(ctx, search.StationQuery{
+		ReferenceSystem: "Colonia", MaxDistanceLY: 20, Limit: 25,
+		Services:             []search.StationService{search.ServiceRepair},
+		IncludeFleetCarriers: true,
+	})
+	if err != nil {
+		t.Fatalf("Stations: %v", err)
+	}
+	counts := map[search.CarrierDockingAccess]int{}
+	carriers := 0
+	for _, s := range page.Stations {
+		if s.Class == search.ClassFleetCarrier {
+			carriers++
+			counts[s.DockingAccess()]++
+		}
+	}
+	var words []string
+	for _, a := range search.AllCarrierDockingAccesses() {
+		words = append(words, fmt.Sprintf("%s %d", a, counts[a]))
+	}
+	t.Logf("%d rows, %d fleet carriers: %s", len(page.Stations), carriers, strings.Join(words, ", "))
+	switch {
+	case carriers == 0:
+		t.Error("no fleet carrier on the page")
+	case counts[search.DockingUnknown] == carriers:
+		t.Error("no fleet carrier on the page has a known docking access")
 	}
 }

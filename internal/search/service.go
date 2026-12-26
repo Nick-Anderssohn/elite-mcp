@@ -52,6 +52,10 @@ type Source interface {
 	// through StationQuery.IncludesStation; its prohibited commodity is the
 	// source's own spelling; and a query with an UpdatedAfter carries its
 	// window (StationQuery.UpdatedWindow), which never holds no whole second.
+	// Every row also holds the source's word for who may dock at the station,
+	// as the domain's value, empty for no word or one the domain does not
+	// know, and never DockingUnknown (see Station.DockingAccess); Service never
+	// hands the source a query with CarrierDockingAccesses.
 	// The page's Unmapped holds a note for each filter of the government, the
 	// material trader and the technology broker the source sent whose list,
 	// as the source already holds it, has values its mapping lacks, in that
@@ -152,15 +156,25 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 // (see resolveFactionName), sets the freshness window from the clock when q
 // has a market part, HomeRareGoods, ships or modules, and the window of
 // UpdatedAfter, from UpdatedAfter to now, when q has one, runs the search
-// through the source, verifies the result, trims each row's ship, module and
-// rare goods offers (see trimOffers), and bounds the page's notes (see
+// through the source, verifies the result, leaves out the fleet carriers of a
+// docking access q does not ask for, trims each row's ship, module and rare
+// goods offers (see trimOffers), and bounds the page's notes (see
 // boundNotes). Rows reach the caller only when they pass verification; on any
 // error the page is empty.
+//
+// The source is never asked for a docking access: it is handed the query
+// without them (see withoutDockingAccesses), the very query a call without
+// them makes, and once the whole page is verified every fleet carrier of
+// another access is left out (see dropCarriers). Page and Limit keep their
+// meaning, so a page can then hold fewer rows than Limit, or none, while the
+// source's answer goes on; CarrierScan says how many rows the page looked at
+// and left out, and Total is the source's count, before any was left out.
 //
 // A window of UpdatedAfter that holds no whole second, UpdatedAfter later
 // than now among them, is never sent: the source is asked for no search, and
 // the answer is an empty page, with its reference, page, limit and market
-// part set, no row and a total of 0.
+// part set, no row and a total of 0, and, when q has docking accesses, a
+// CarrierScan of 0 and 0.
 func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
@@ -207,7 +221,9 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 		if !holdsAWholeSecond(w) {
 			// No record can lie in it, and the range sent would be
 			// inverted: no search is made.
-			return StationPage{Reference: ref, Page: n.Page, Limit: n.Limit, Market: marketOf(n)}, nil
+			empty := StationPage{Reference: ref, Page: n.Page, Limit: n.Limit, Market: marketOf(n)}
+			empty.Stations, empty.CarrierScan = n.dropCarriers(nil)
+			return empty, nil
 		}
 		n.updated = w
 	}
@@ -215,20 +231,50 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	// whatever query a caller brought.
 	n.wholeMarket = false
 
-	p, err := s.src.Stations(ctx, n)
+	sent := n.withoutDockingAccesses()
+	p, err := s.src.Stations(ctx, sent)
 	if err != nil {
 		return StationPage{}, err
 	}
 	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
 	p.Market = marketOf(n)
-	if err := VerifyStations(n, p); err != nil {
+	if err := VerifyStations(sent, p); err != nil {
 		return StationPage{}, err
 	}
-	// Offers are trimmed, and notes bounded, only after every row passed
-	// verification.
-	p.Stations = n.trimOffers(p.Stations)
+	// Carriers are left out, offers trimmed, and notes bounded, only after
+	// every row passed verification.
+	p.Stations, p.CarrierScan = n.dropCarriers(p.Stations)
+	p.Stations = sent.trimOffers(p.Stations)
 	p.Unmapped = boundNotes(p.Unmapped)
 	return p, nil
+}
+
+// withoutDockingAccesses returns q as it is handed to the source: with no
+// docking access, the very query a call that names none hands on. A source's
+// filter on the access would leave out every station that is no fleet carrier
+// and every carrier it has no word for, so none is ever asked of it (see
+// dropCarriers).
+func (q StationQuery) withoutDockingAccesses() StationQuery {
+	q.CarrierDockingAccesses = nil
+	return q
+}
+
+// dropCarriers returns rows without the fleet carriers whose docking access
+// (Station.DockingAccess) q does not ask for, the others in their order, and
+// how many rows it looked at and left out. For a query with no docking access
+// it returns rows as they are, and no counts. rows have passed verification,
+// and are not changed.
+func (q StationQuery) dropCarriers(rows []Station) ([]Station, *AbsentScan) {
+	if len(q.CarrierDockingAccesses) == 0 {
+		return rows, nil
+	}
+	var kept []Station
+	for _, row := range rows {
+		if row.Class != ClassFleetCarrier || slices.Contains(q.CarrierDockingAccesses, row.DockingAccess()) {
+			kept = append(kept, row)
+		}
+	}
+	return kept, &AbsentScan{Scanned: len(rows), Dropped: len(rows) - len(kept)}
 }
 
 // marketOf returns a copy of q's market part, nil for none: the market part

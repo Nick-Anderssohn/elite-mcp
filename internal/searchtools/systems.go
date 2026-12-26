@@ -105,6 +105,10 @@ type findSystemsInput struct {
 // systemKind is what a system search finds, for the envelope's wording.
 var systemKind = searchKind{one: "system", many: "systems"}
 
+// absentLeftOut says what a search with factions_absent leaves out, for the
+// hint of its pages.
+const absentLeftOut = "that hold a faction named in factions_absent"
+
 // findSystemsOutput is the tool's answer.
 type findSystemsOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
@@ -332,11 +336,9 @@ func systemQuery(in findSystemsInput) search.SystemQuery {
 // page's notes. now is the time ages are measured from. Which rules apply is the domain's to say: the query's
 // AsksAboutFactions and EveryRowListsAFaction, and the page's Absent. With
 // absent factions applied, the page envelope follows the rows Spansh
-// returned, not the rows shown: next_page is given when Spansh's answer goes
-// on, however many rows were left out, and the answer says how many systems
-// the page looked at and left out (see absentHint). A row without a faction
-// of a query whose every row lists one cannot come from search.Service,
-// which verifies every row and keeps every named faction; it is an error.
+// returned, by the rule of pageFacts.scanNav. A row without a faction of a
+// query whose every row lists one cannot come from search.Service, which
+// verifies every row and keeps every named faction; it is an error.
 func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (findSystemsOutput, error) {
 	f := pageFacts{
 		reference: p.Reference.Name,
@@ -344,25 +346,16 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 		page: p.Page, limit: p.Limit,
 		rows: len(p.Systems),
 	}
-	if p.Absent != nil {
-		f.rows = p.Absent.Scanned
-	}
 	warnings, err := warningsOf(p.Unmapped, systemWarnings)
 	if err != nil {
 		return findSystemsOutput{}, err
 	}
+	nav, scanned, dropped := f.scanNav(systemKind, widenSystems(in), p.Absent, absentLeftOut)
 	out := findSystemsOutput{
 		ReferenceSystem:  p.Reference.Name,
 		Systems:          make([]systemRow, 0, len(p.Systems)), // never nil: nil encodes as null
 		unmappedWarnings: unmappedWarnings{Warnings: warnings},
-		systemPageInfo:   systemPageInfo{Total: p.Total, pageNav: f.nav(systemKind, widenSystems(in))},
-	}
-	if p.Absent != nil {
-		scanned, dropped := p.Absent.Scanned, p.Absent.Dropped
-		out.SystemsScanned, out.SystemsDropped = &scanned, &dropped
-		if scanned > 0 {
-			out.Hint = absentHint(scanned, dropped, out.NextPage != nil)
-		}
+		systemPageInfo:   systemPageInfo{Total: p.Total, SystemsScanned: scanned, SystemsDropped: dropped, pageNav: nav},
 	}
 	q := systemQuery(in)
 	factions, mustHave := q.AsksAboutFactions(), q.EveryRowListsAFaction()
@@ -373,21 +366,6 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 		out.Systems = append(out.Systems, systemRowOf(s, factions, now))
 	}
 	return out, nil
-}
-
-// absentHint is the hint of a page of a search with factions_absent that
-// looked at scanned systems of Spansh's answer and left out dropped of them:
-// what it looked at and left out, what total counts, and whether Spansh's
-// answer goes on after the page, which more says. It claims nothing of a
-// system the page did not look at. A page that looked at none has the hint
-// of an empty page instead.
-func absentHint(scanned, dropped int, more bool) string {
-	hint := fmt.Sprintf("This page looked at %d systems of %s's answer and left out %d that hold a faction named in factions_absent. "+
-		"total counts the systems before any was left out. ", scanned, sourceName, dropped)
-	if more {
-		return hint + "The scan stopped at the end of this page and says nothing of the systems after it: ask for next_page to go on."
-	}
-	return hint + "The scan reached the end of " + sourceName + "'s answer for this search."
 }
 
 // systemRowOf maps one system to a row, its government and primary economy in

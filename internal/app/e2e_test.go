@@ -499,8 +499,8 @@ func TestOutageEndToEnd(t *testing.T) {
 // neither a commodity nor an intent in its schema, since a rare goods search
 // takes neither: a call with neither a commodity nor rare_goods, and a rare
 // goods call with an argument of one commodity, are refused by the tool's
-// own rules, and a commodity with no intent by the domain's, each still
-// before any request. The cases that name no starting system, or an empty
+// own rules, and a commodity with no intent, and carrier_docking_access with
+// no fleet carriers included, by the domain's, each still before any request. The cases that name no starting system, or an empty
 // one, are not bad arguments: such a search starts from the player's
 // system. On this server, whose journal folder is the test's own missing
 // folder, each gets the error that names the journal folder flag, and
@@ -697,6 +697,17 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"stations_updated_after_in_the_future", "", map[string]any{"reference_system": "Sol", "updated_after": "2999-01-01T00:00:00Z"}},
 		{"stations_updated_after_not_a_time", "", map[string]any{"reference_system": "Sol", "updated_after": "last tuesday"}},
 		{"stations_prohibited_commodity_not_a_string", "", map[string]any{"reference_system": "Sol", "prohibited_commodity": 5}},
+		// carrier_docking_access passes the schema and is refused by the
+		// domain when the search leaves every fleet carrier out, since it
+		// narrows them alone. Its closed list holds the row's words, not
+		// Spansh's, and station_market does not have it.
+		{"stations_carrier_access_without_carriers", "", map[string]any{"reference_system": "Sol", "carrier_docking_access": []string{"all"}}},
+		{"market_carrier_access_without_carriers", "find_commodity_markets", market(map[string]any{"carrier_docking_access": []string{"all"}})},
+		{"rare_goods_carrier_access_without_carriers", "find_commodity_markets", rareGoods(map[string]any{"carrier_docking_access": []string{"all"}})},
+		{"ships_carrier_access_without_carriers", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "carrier_docking_access": []string{"all"}})},
+		{"stations_carrier_access_unknown_word", "", map[string]any{"reference_system": "Sol", "include_fleet_carriers": true, "carrier_docking_access": []string{"Squadron Friends"}}},
+		{"stations_carrier_access_not_a_list", "", map[string]any{"reference_system": "Sol", "include_fleet_carriers": true, "carrier_docking_access": "all"}},
+		{"station_market_carrier_access", marketTool, stationMarket(map[string]any{"include_fleet_carriers": true, "carrier_docking_access": []string{"all"}})},
 		{"system_factions_system_not_a_string", "system_factions", map[string]any{"system": 5}},
 		{"system_factions_unknown_property", "system_factions", map[string]any{"system": "Sol", "limit": 5}},
 		{"stars_no_reference_system", starsTool, map[string]any{"kinds": []string{"neutron_star"}}},

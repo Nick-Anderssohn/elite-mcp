@@ -115,6 +115,33 @@ func AllStationClasses() []StationClass {
 	return []StationClass{ClassStation, ClassFleetCarrier, ClassSettlement}
 }
 
+// CarrierDockingAccess says who may dock at a fleet carrier, as the source
+// gives it. A station of any other class has none, the empty value.
+// Station.DockingAccess is the one rule of which value a station has.
+type CarrierDockingAccess string
+
+// The docking accesses of a fleet carrier, in the order
+// AllCarrierDockingAccesses returns them. The first five are the source's own
+// words. DockingUnknown stands for no word from the source, or for one the
+// domain does not know: it never means open, and it is not DockingNone, which
+// is a word of the source's own.
+const (
+	DockingAll             CarrierDockingAccess = "all"
+	DockingFriends         CarrierDockingAccess = "friends"
+	DockingSquadron        CarrierDockingAccess = "squadron"
+	DockingSquadronFriends CarrierDockingAccess = "squadron_friends"
+	DockingNone            CarrierDockingAccess = "none"
+	DockingUnknown         CarrierDockingAccess = "unknown"
+)
+
+// AllCarrierDockingAccesses returns every CarrierDockingAccess in a fixed
+// order. Each call returns a new slice.
+func AllCarrierDockingAccesses() []CarrierDockingAccess {
+	return []CarrierDockingAccess{
+		DockingAll, DockingFriends, DockingSquadron, DockingSquadronFriends, DockingNone, DockingUnknown,
+	}
+}
+
 // Government is the government of what controls a station, most often a minor
 // faction, or of a star system. The two searches have a closed set each:
 // AllGovernments is the station search's, AllSystemGovernments the system

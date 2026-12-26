@@ -59,6 +59,11 @@ func TestClosedSetsAreStable(t *testing.T) {
 	t.Run("StationClass", func(t *testing.T) {
 		closedSet(t, search.AllStationClasses, []string{"station", "fleet_carrier", "settlement"})
 	})
+	t.Run("CarrierDockingAccess", func(t *testing.T) {
+		closedSet(t, search.AllCarrierDockingAccesses, []string{
+			"all", "friends", "squadron", "squadron_friends", "none", "unknown",
+		})
+	})
 	t.Run("PadSize", func(t *testing.T) {
 		closedSet(t, search.AllPadSizes, []string{"small", "medium", "large", "unknown"})
 	})

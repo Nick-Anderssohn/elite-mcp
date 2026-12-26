@@ -47,6 +47,9 @@ type stationRow struct {
 	// system's, and the word FleetCarrier on a fleet carrier. Missing when
 	// it names none.
 	ControllingMinorFaction string `json:"controlling_minor_faction"`
+	// CarrierDockingAccess is who may dock at a fleet carrier. Missing when
+	// Spansh has no value, as on every station that is no fleet carrier.
+	CarrierDockingAccess string `json:"carrier_docking_access"`
 	// Government is the government of what controls the station, given on
 	// every row seen, with Anarchy for the government the game now shows as
 	// Criminal. Allegiance is its allegiance, missing on nearly every row of
@@ -208,7 +211,11 @@ func decodeStations(data []byte, sel selection) (search.StationPage, error) {
 // query, each empty when Spansh gives none or one the mapping lacks: an
 // allegiance Spansh leaves out is none, never independent, and the types of
 // fleet carriers and settlements have no station type. The body is Spansh's
-// name, as written. When a part of the row does not decode, part names it.
+// name, as written. The docking access too is decoded for every row, empty
+// for a missing key, a null, an empty string and a name the mapping lacks:
+// which station has one, and what stands for none of those, is the domain's
+// rule (search.Station.DockingAccess). When a part of the row does not
+// decode, part names it.
 func (r stationRow) station(sel selection) (s search.Station, part string, err error) {
 	offer, rare, entries, err := r.marketOffers(sel)
 	if err != nil {
@@ -250,6 +257,8 @@ func (r stationRow) station(sel selection) (s search.Station, part string, err e
 		Allegiance:     allegiancesByName[r.Allegiance],
 		Body:           r.BodyName,
 		StationType:    stationTypesByName[r.Type],
+
+		CarrierDockingAccess: dockingAccessesByName[r.CarrierDockingAccess],
 
 		ControllingFaction: r.ControllingMinorFaction,
 		Market:             offer,

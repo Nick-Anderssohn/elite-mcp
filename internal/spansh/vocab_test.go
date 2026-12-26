@@ -66,6 +66,27 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 	t.Run("TechBroker", func(t *testing.T) {
 		namesMapped(t, search.AllTechBrokers(), brokerNames, recordedList(t, fieldTechnologyBroker))
 	})
+	t.Run("CarrierDockingAccess", func(t *testing.T) {
+		// Every word but unknown, which stands for no name, has the one name
+		// measured, exactly as Spansh writes it. No value list is recorded,
+		// since none is fetched; TestLiveCarrierDockingAccess reads today's.
+		named := slices.DeleteFunc(search.AllCarrierDockingAccesses(), func(a search.CarrierDockingAccess) bool {
+			return a == search.DockingUnknown
+		})
+		measured := []string{"All", "Friends", "Squadron", "Squadron Friends", "None"}
+		namesMapped(t, named, dockingAccessNames, measured)
+		if name, ok := dockingAccessNames[search.DockingUnknown]; ok {
+			t.Errorf("unknown maps to %q; it stands for no name", name)
+		}
+		if len(dockingAccessesByName) != len(measured) {
+			t.Errorf("%d names decode, want the %d measured", len(dockingAccessesByName), len(measured))
+		}
+		for name, a := range dockingAccessesByName {
+			if dockingAccessNames[a] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, a, dockingAccessNames[a])
+			}
+		}
+	})
 	t.Run("StationLocation", func(t *testing.T) {
 		if len(locationRules) != len(search.AllStationLocations()) {
 			t.Errorf("the table maps %d locations; the domain has %d", len(locationRules), len(search.AllStationLocations()))

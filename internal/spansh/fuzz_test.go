@@ -48,8 +48,9 @@ func seeds(t testing.TB, set, kind string) []seed {
 
 // FuzzDecodeStations checks that no input makes the station decoder panic,
 // that a failure is always a contract error, and that a decoded row only
-// ever holds values of the domain's closed sets, its government, allegiance
-// and station type each empty or one of its set, and, at most, the offers
+// ever holds values of the domain's closed sets, its government, allegiance,
+// station type and docking access each empty or one of its set, the access
+// never unknown, which only the domain decides, and, at most, the offers
 // asked for: the offer for the commodity, the rare goods that come from the
 // station, each marked both as a rare good and as coming from it, and none
 // unless they were asked for, the entries of the whole market only when it
@@ -104,6 +105,9 @@ func FuzzDecodeStations(f *testing.F) {
 			}
 			if s.StationType != "" && !slices.Contains(search.AllStationTypes(), s.StationType) {
 				t.Errorf("station type %q", s.StationType)
+			}
+			if a := s.CarrierDockingAccess; a != "" && (a == search.DockingUnknown || !slices.Contains(search.AllCarrierDockingAccesses(), a)) {
+				t.Errorf("docking access %q", a)
 			}
 			for i, svc := range s.Services {
 				if !slices.Contains(search.AllStationServices(), svc) || slices.Contains(s.Services[:i], svc) {
@@ -585,7 +589,7 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		for _, s := range seeds(t, replayDir, kindStations) {
 			names = append(names, s.name)
 		}
-		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json", "market_window_ignored.json", "modules_class_and_rating_ignored.json", "rare_goods_filter_ignored.json"} {
+		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json", "market_window_ignored.json", "modules_class_and_rating_ignored.json", "rare_goods_filter_ignored.json", "carrier_docking_access.json"} {
 			if !slices.Contains(names, "responses/stations/"+f) {
 				t.Errorf("%s is not a seed", f)
 			}

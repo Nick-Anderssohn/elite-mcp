@@ -34,6 +34,9 @@ type fakeSource struct {
 	// for any other name with nothing.
 	factionNames    map[string][]string
 	factionNamesErr error
+	// bodies answers every body name lookup, whatever the name.
+	bodies  []search.NamedBody
+	bodyErr error
 	// systemPageFor, when set, answers a systems search instead of
 	// systemPage, so that a search a faction's name stands in for can have
 	// an answer of its own.
@@ -43,6 +46,7 @@ type fakeSource struct {
 	lookups       []string
 	nameLookups   []string
 	factionLooks  []string
+	bodyLooks     []string
 	queries       []search.StationQuery
 	bodyQueries   []search.BodyQuery
 	systemQueries []search.SystemQuery
@@ -90,6 +94,12 @@ func (f *fakeSource) FindFactionNames(_ context.Context, name string) ([]string,
 	f.calls = append(f.calls, "FindFactionNames")
 	f.factionLooks = append(f.factionLooks, name)
 	return slices.Clone(f.factionNames[name]), f.factionNamesErr
+}
+
+func (f *fakeSource) FindBodies(_ context.Context, name string) ([]search.NamedBody, error) {
+	f.calls = append(f.calls, "FindBodies")
+	f.bodyLooks = append(f.bodyLooks, name)
+	return slices.Clone(f.bodies), f.bodyErr
 }
 
 func (f *fakeSource) Names(_ context.Context, v search.OpenVocabulary) ([]string, error) {

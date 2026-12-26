@@ -32,6 +32,9 @@ const (
 	// factionNameLookupPath sits among the system value lists but is not
 	// one: it answers a name with the names of minor factions like it.
 	factionNameLookupPath = systemFieldValuesPath + "minor_faction_presences/name" // GET ?q=<name>
+	// bodyNameLookupPath sits among the body value lists but is not one: it
+	// answers a name with the bodies of names like it.
+	bodyNameLookupPath = bodyFieldValuesPath + "name" // GET ?q=<name>
 )
 
 // listField is one list of values Spansh keeps for a field of one kind of
@@ -64,6 +67,12 @@ var (
 	// sent empty.
 	fieldGovernment            = listField{dir: stationFieldValuesPath, name: "government"}
 	fieldProhibitedCommodities = listField{dir: stationFieldValuesPath, name: "prohibited_commodities", key: "name"}
+	// fieldStationAllegiance is the allegiances of what controls a station, a
+	// list of its own beside the systems' (fieldAllegiance). It holds one word
+	// the domain does not know, Frontline Solutions, and Independent, which
+	// two stations have and which is not what search.AllegianceIndependent
+	// asks for.
+	fieldStationAllegiance = listField{dir: stationFieldValuesPath, name: "allegiance"}
 )
 
 // The value lists a body search and a star search need. Spansh's signals
@@ -93,6 +102,9 @@ var (
 	fieldSystemControllingPower = listField{dir: bodyFieldValuesPath, name: "system_controlling_power"} // the Powers that control a body's system
 
 	fieldGenuses = listField{dir: bodyFieldValuesPath, name: "genuses"} // the genera of organic life
+
+	fieldSpectralClass   = listField{dir: bodyFieldValuesPath, name: "spectral_class"}   // the stars' spectral classes, such as M5
+	fieldLuminosityClass = listField{dir: bodyFieldValuesPath, name: "luminosity_class"} // the stars' luminosity classes, such as Va
 )
 
 // The value lists a system search needs. A value of Spansh's security list
@@ -125,8 +137,10 @@ var (
 var listFields = []listField{
 	fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket,
 	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating, fieldGovernment, fieldProhibitedCommodities,
+	fieldStationAllegiance,
 	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype, fieldBodyType,
 	fieldVolcanism, fieldAtmosphere, fieldSystemPowerState, fieldSystemControllingPower, fieldGenuses,
+	fieldSpectralClass, fieldLuminosityClass,
 	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldPower, fieldFactionStates,
 	fieldStationTypes, fieldStationServices, fieldSystemGovernment, fieldPrimaryEconomy,
 }
@@ -217,6 +231,19 @@ func (c *Client) FindFactionNames(ctx context.Context, name string) ([]string, e
 	return decodeFactionNames(raw)
 }
 
+// FindBodies looks name up with Spansh's body name lookup, which ignores case
+// and matches words loosely. It returns at most 20 bodies, planets, moons and
+// stars alike, best first, each with the id a station search asks for. A name
+// with no body like it gets none and no error. As with a station name lookup
+// the answer is not kept: players scan new bodies every day.
+func (c *Client) FindBodies(ctx context.Context, name string) ([]search.NamedBody, error) {
+	var raw json.RawMessage
+	if err := c.http.GetJSON(ctx, c.base+bodyNameLookupPath+"?q="+queryEscape(name), &raw); err != nil {
+		return nil, failure("the body name lookup", err)
+	}
+	return decodeBodyNames(raw)
+}
+
 // Names returns Spansh's list for the open vocabulary v, fetching it on first
 // use and keeping it for the life of the process. Each call returns a new
 // slice, so a caller cannot change the kept list.
@@ -238,27 +265,31 @@ func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, 
 // anything is sent, every value the request would carry is checked against
 // Spansh's list for its field; a value missing from its list is a
 // *search.SourceValueMissingError, a contract error, and no search is sent.
-// The reference system,
-// the station's spellings and the controlling faction's spellings have no
-// list to be checked against: each is written as given. A query for the
-// stations rare goods come from is sent with the marketplace filter, and each
+// The reference system, the station's spellings, the ids of its body and the
+// controlling faction's spellings have no list to be checked against: each is
+// written as given. A price limit stands in the entry of the offer it is
+// about, beside the quantity, the class or the rating. A search for the
+// stations of search.AllegianceIndependent asks for no allegiance (see
+// allegianceFilter). A query for the stations rare goods come from is sent
+// with the marketplace filter, narrowed to what its RareGood gives, and each
 // row then holds every market entry Spansh marks both as a rare good and as
 // coming from that station; a market offer of any search carries Spansh's two
 // marks. A query that asks for the whole market
-// (search.StationQuery.WholeMarket), which only search.Service builds, is
-// sent as the station search by name is, with its page of one row, and no
-// filter of its own: each row then holds every entry of its market, with its
-// category, in Spansh's order. A query that reads them
+// (search.StationQuery.WholeMarket), which only search.Service builds, is sent
+// as the station search by name is, with its page of one row, and no filter of
+// its own: each row then holds every entry of its market, with its category,
+// in Spansh's order. A query that reads them
 // (search.StationQuery.ReadsProhibitedCommodities), the whole-market query and
 // one with a prohibited commodity, gets each row's goods Spansh lists as
-// prohibited, from prohibited_commodities; no other query reads that list,
-// and only the whole-market query reads the whole market, so no other search
-// fails on them. Every row holds the station's government, allegiance and
-// type as the domain's values, empty for one the mappings lack, and the body
-// Spansh names. The page's Unmapped holds a note for each filter of the
-// government, the material trader and the technology broker the search sent
-// whose list, as the client already holds it, has values the mapping lacks,
-// in that order (see noteUnmapped).
+// prohibited, from prohibited_commodities; no other query reads that list, and
+// only the whole-market query reads the whole market, so no other search fails
+// on them. Every row holds the station's government, allegiance and type as
+// the domain's values, empty for one the mappings lack, an allegiance so
+// lacking in Spansh's own word beside it, and the body Spansh names. The
+// page's Unmapped holds a note for each filter of the government, the material
+// trader and the technology broker the search sent whose list, as the client
+// already holds it, has values the mapping lacks, in that order (see
+// noteUnmapped).
 func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error) {
 	body, notes, err := c.stationSearch(ctx, q)
 	if err != nil {
@@ -277,26 +308,26 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 }
 
 // Bodies runs a body search. q must be normalised, with its reference system
-// resolved to the canonical name and its materials, hotspot minerals,
-// subtypes, kinds of volcanism and atmospheres resolved to Spansh's own
-// spellings. Before anything is sent,
-// every value the request would carry is checked against Spansh's list for
-// its field; a mapped value missing from its list is a
-// *search.SourceValueMissingError, a contract error, and no search is sent.
+// resolved to the canonical name, its materials, hotspot minerals, subtypes,
+// kinds of volcanism and atmospheres resolved to Spansh's own spellings, and
+// the spellings of its body name, when it has one, names FindBodies returned.
+// Before anything is sent, every value the request would carry is checked
+// against Spansh's list for its field; a mapped value missing from its list is
+// a *search.SourceValueMissingError, a contract error, and no search is sent.
 // A controlling Power of the body's system that the Power vocabulary's list,
 // Spansh's systems controlling_power list, holds and its bodies
 // system_controlling_power list lacks is a contract error too, and no search
-// is sent. Genera are sent under Spansh's own names (genusNames), each
-// checked against its genuses list. The rows hold every
-// material, ring and ring hotspot Spansh lists, with signal kinds and ring
-// types as the domain's values, the volcanism and atmosphere as Spansh
-// names them, and the system's Powerplay state as the domain's value and its
-// controlling Power as Spansh names it. Only for a query that reads genera
-// (search.BodyQuery.ReadsGenera) do the rows hold the genera Spansh lists, as
-// the domain's values, each once, a name the mapping lacks left out; for any
-// other query a row's genuses are never read, whatever their shape. The page's Unmapped holds a note for
-// the filter of the system's Powerplay state when the search sent it and its
-// list, as the client already holds it, has values the mapping lacks (see
+// is sent. Genera are sent under Spansh's own names (genusNames), each checked
+// against its genuses list. The rows hold every material, ring and ring
+// hotspot Spansh lists, with signal kinds and ring types as the domain's
+// values, the volcanism and atmosphere as Spansh names them, and the system's
+// Powerplay state as the domain's value and its controlling Power as Spansh
+// names it. Only for a query that reads genera (search.BodyQuery.ReadsGenera)
+// do the rows hold the genera Spansh lists, as the domain's values, each once,
+// a name the mapping lacks left out; for any other query a row's genuses are
+// never read, whatever their shape. The page's Unmapped holds a note for the
+// filter of the system's Powerplay state when the search sent it and its list,
+// as the client already holds it, has values the mapping lacks (see
 // noteUnmapped).
 func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPage, error) {
 	body, notes, err := c.bodySearch(ctx, q)
@@ -371,14 +402,15 @@ func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.Syst
 }
 
 // Stars runs a star search, which is a body search for stars only. q must be
-// normalised, with its reference system resolved to the canonical name.
-// Before anything is sent, Star is checked against Spansh's type list and
-// every subtype of every kind asked for against its subtype list; a value
-// missing from its list is a *search.SourceValueMissingError, a contract
-// error, and no search is sent. Each row's kind is the domain's value for its subtype, empty for a
-// subtype the mapping lacks. A row that is not a star proves Spansh ignored
-// the type filter, and fails the whole answer with a
-// *search.SourceContractError.
+// normalised, with its reference system resolved to the canonical name, its
+// classes to Spansh's own spellings, and the spellings of its star name, when
+// it has one, names FindBodies returned. Before anything is sent, Star is
+// checked against Spansh's type list and every subtype of every kind asked for
+// against its subtype list; a value missing from its list is a
+// *search.SourceValueMissingError, a contract error, and no search is sent.
+// Each row's kind is the domain's value for its subtype, empty for a subtype
+// the mapping lacks. A row that is not a star proves Spansh ignored the type
+// filter, and fails the whole answer with a *search.SourceContractError.
 func (c *Client) Stars(ctx context.Context, q search.StarQuery) (search.StarPage, error) {
 	body, err := c.starSearch(ctx, q)
 	if err != nil {
@@ -405,7 +437,7 @@ func (c *Client) starSearch(ctx context.Context, q search.StarQuery) (starSearch
 	if !slices.Contains(types, starType) {
 		return starSearch{}, missingValue(fieldBodyType, starType, "")
 	}
-	f := starFilters{Type: anyOf(starType)}
+	f := starFilters{Type: anyOf(starType), Name: bodyNamed(q.SearchedBodyNames())}
 
 	if q.MaxDistanceLY > 0 {
 		f.Distance = distanceUpTo(q.MaxDistanceLY)
@@ -416,6 +448,15 @@ func (c *Client) starSearch(ctx context.Context, q search.StarQuery) (starSearch
 			return starSearch{}, err
 		}
 		f.Subtype = anyOf(subtypes...)
+	}
+	if f.SpectralClass, err = c.resolvedAnyOf(ctx, fieldSpectralClass, q.SpectralClasses); err != nil {
+		return starSearch{}, err
+	}
+	if f.LuminosityClass, err = c.resolvedAnyOf(ctx, fieldLuminosityClass, q.LuminosityClasses); err != nil {
+		return starSearch{}, err
+	}
+	if f.UpdatedAt, err = updatedSince(q.UpdatedAfter, q.UpdatedWindow); err != nil {
+		return starSearch{}, err
 	}
 	if q.MainStarOnly {
 		f.IsMainStar = flagIs(true)
@@ -531,6 +572,9 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 		if f.Stations, err = c.stationFilter(ctx, q.StationService); err != nil {
 			return systemSearch{}, nil, err
 		}
+	}
+	if f.UpdatedAt, err = updatedSince(q.UpdatedAfter, q.UpdatedWindow); err != nil {
+		return systemSearch{}, nil, err
 	}
 	// A system row is the system itself, so its own name is filtered on.
 	f.Name = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
@@ -671,8 +715,19 @@ func (c *Client) powersListed(ctx context.Context, field listField, powers []str
 // list, and a minimum count below 1, are the caller's bugs, not contract
 // errors: neither can come from search.Service.
 func (c *Client) bodySearch(ctx context.Context, q search.BodyQuery) (bodySearch, []search.UnmappedNote, error) {
-	var f bodyFilters
+	f := bodyFilters{Name: bodyNamed(q.SearchedBodyNames())}
 	var notes []search.UnmappedNote
+	if q.BodyType != "" {
+		names, err := mapped(ctx, c, fieldBodyType, []search.BodyType{q.BodyType}, bodyTypeNames)
+		if err != nil {
+			return bodySearch{}, nil, err
+		}
+		f.Type = anyOf(names...)
+	}
+	var err error
+	if f.UpdatedAt, err = updatedSince(q.UpdatedAfter, q.UpdatedWindow); err != nil {
+		return bodySearch{}, nil, err
+	}
 	if q.MaxDistanceLY > 0 {
 		f.Distance = distanceUpTo(q.MaxDistanceLY)
 	}
@@ -829,13 +884,22 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 		}
 		f.ProhibitedCommodities = eachRequired(q.ProhibitedCommodity)
 	}
-	if !q.UpdatedAfter.IsZero() {
-		window, ok := q.UpdatedWindow()
-		if !ok {
-			return stationSearch{}, nil, fmt.Errorf("spansh: the query for stations updated after %s has no window of it; did it come from search.Service?",
-				q.UpdatedAfter.UTC().Format(time.RFC3339))
+	if f.Allegiance, err = c.stationAllegiance(ctx, q); err != nil {
+		return stationSearch{}, nil, err
+	}
+	if q.BodyName != "" {
+		// Asked for by id alone: Spansh ignores a filter on the body's name.
+		if len(q.NamedBodies) == 0 {
+			return stationSearch{}, nil, fmt.Errorf("spansh: the query for stations on the body %q holds no id of it; did it come from search.Service?", q.BodyName)
 		}
-		f.UpdatedAt = updatedWithin(window)
+		ids := make([]uint64, len(q.NamedBodies))
+		for i, b := range q.NamedBodies {
+			ids[i] = b.ID
+		}
+		f.BodyID64 = anyID(ids...)
+	}
+	if f.UpdatedAt, err = updatedSince(q.UpdatedAfter, q.UpdatedWindow); err != nil {
+		return stationSearch{}, nil, err
 	}
 	if q.LargePadOnly {
 		f.HasLargePad = flagIs(true)
@@ -872,7 +936,7 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 		choice.side, commodity = q.Market.Side, q.Market.Commodity
 	}
 	if q.HomeRareGoods {
-		if f.Marketplace, f.MarketUpdatedAt, err = rareGoodsFilters(q); err != nil {
+		if f.Marketplace, f.MarketUpdatedAt, err = c.rareGoodsFilters(ctx, q); err != nil {
 			return stationSearch{}, nil, err
 		}
 	}
@@ -898,6 +962,36 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 		Page:            q.Page,
 		ReferenceSystem: q.ReferenceSystem,
 	}, notes, nil
+}
+
+// stationAllegiance builds the allegiance filter of q, or nil when q asks for
+// none: no allegiance at all for search.AllegianceIndependent, which Normalize
+// lets stand only alone, and otherwise Spansh's words for the values, each
+// checked against the stations' own allegiance list.
+func (c *Client) stationAllegiance(ctx context.Context, q search.StationQuery) (*allegianceFilter, error) {
+	switch {
+	case len(q.Allegiances) == 0:
+		return nil, nil
+	case !q.AsksForNoAllegiance():
+		names, err := mapped(ctx, c, fieldStationAllegiance, q.Allegiances, stationAllegianceNames)
+		if err != nil {
+			return nil, err
+		}
+		return allegianceAnyOf(names...), nil
+	case len(q.Allegiances) > 1:
+		return nil, fmt.Errorf("spansh: independent cannot be asked for beside another allegiance, in %v; was the query normalised?", q.Allegiances)
+	}
+	return noAllegiance(), nil
+}
+
+// bodyNamed builds the name filter of a body or a star search: every spelling
+// of the name, written as given, since there is no list of every body to check
+// them against; or nil for none. It is always a list (see bodyFilters).
+func bodyNamed(spellings []string) *groupFilter {
+	if len(spellings) == 0 {
+		return nil
+	}
+	return anyOf(spellings...)
 }
 
 // stationTypes returns the type list of a station search for q: every type
@@ -929,7 +1023,7 @@ func (c *Client) marketFilters(ctx context.Context, q search.StationQuery) ([]ma
 	if !ok {
 		return nil, nil, fmt.Errorf("spansh: the market query for %q has no market window; did it come from search.Service?", m.Commodity)
 	}
-	field, ok := quantityFields[m.Side]
+	fields, ok := marketFields[m.Side]
 	if !ok {
 		return nil, nil, fmt.Errorf("spansh: no mapping for the trade side %q; was the query normalised?", m.Side)
 	}
@@ -939,28 +1033,39 @@ func (c *Client) marketFilters(ctx context.Context, q search.StationQuery) ([]ma
 	if err := c.resolved(ctx, fieldMarket, m.Commodity); err != nil {
 		return nil, nil, err
 	}
-	return tradesAtLeast(m.Commodity, field, m.MinQuantity), updatedWithin(window), nil
+	price := priceUpTo(m.MaxPrice)
+	if m.Side == search.SideSell {
+		price = priceFrom(m.MinPrice)
+	}
+	return tradesAtLeast(m.Commodity, fields, m.MinQuantity, price), updatedWithin(window), nil
 }
 
 // rareGoodsFilters builds the marketplace filter and the market freshness
 // filter of q, which asks for the stations rare goods come from. As with a
 // market search, such a search never runs without its window, and only
 // search.Service sets one, so a query without it is refused: the caller's
-// bug, not a contract error. Nothing it writes has a list to be checked
-// against: the two marks are Spansh's own keys.
-func rareGoodsFilters(q search.StationQuery) ([]homeRareGoodEntry, *rangeFilter[rangeTime], error) {
+// bug, not a contract error. The two marks are Spansh's own keys and have no
+// list to be checked against; the name of a rare good is checked against the
+// commodity list, as any commodity's is.
+func (c *Client) rareGoodsFilters(ctx context.Context, q search.StationQuery) ([]homeRareGoodEntry, *rangeFilter[rangeTime], error) {
 	window, ok := q.MarketWindow()
 	if !ok {
 		return nil, nil, fmt.Errorf("spansh: the query for the stations rare goods come from has no market window; did it come from search.Service?")
 	}
-	return comesFromHere(), updatedWithin(window), nil
+	if q.RareGood != nil && q.RareGood.Commodity != "" {
+		if err := c.resolved(ctx, fieldMarket, q.RareGood.Commodity); err != nil {
+			return nil, nil, err
+		}
+	}
+	return comesFromHere(q.RareGood), updatedWithin(window), nil
 }
 
-// shipFilters builds the ships filter and the shipyard freshness filter of
-// q, which asks for ships: one entry per ship, so a station must sell every
-// one. As with a market search, a query without its window, or with a ship
-// name not in Spansh's own spelling, is the caller's bug and is refused.
-func (c *Client) shipFilters(ctx context.Context, q search.StationQuery) ([]namedEntry, *rangeFilter[rangeTime], error) {
+// shipFilters builds the ships filter and the shipyard freshness filter of q,
+// which asks for ships: one entry per ship, so a station must sell every one,
+// each within the query's price. As with a market search, a query without its
+// window, or with a ship name not in Spansh's own spelling, is the caller's
+// bug and is refused.
+func (c *Client) shipFilters(ctx context.Context, q search.StationQuery) ([]shipEntry, *rangeFilter[rangeTime], error) {
 	window, ok := q.ShipyardWindow()
 	if !ok {
 		return nil, nil, fmt.Errorf("spansh: the query for the ships %q has no shipyard window; did it come from search.Service?", q.Ships)
@@ -968,16 +1073,16 @@ func (c *Client) shipFilters(ctx context.Context, q search.StationQuery) ([]name
 	if err := c.resolved(ctx, fieldShips, q.Ships...); err != nil {
 		return nil, nil, err
 	}
-	return eachRequired(q.Ships...), updatedWithin(window), nil
+	return sellsEachShip(q.MaxShipPrice, q.Ships...), updatedWithin(window), nil
 }
 
-// moduleFilters builds the modules filter and the outfitting freshness
-// filter of q, which asks for modules: one entry per module filter, so a
-// station must sell a module answering every one, with the class and the
-// rating inside the entry so that both must match the same module. A class
-// or a rating Spansh's list does not hold is a
-// *search.SourceValueMissingError, as for any mapped value. A query without its window, or with a module name
-// not in Spansh's own spelling, is the caller's bug and is refused.
+// moduleFilters builds the modules filter and the outfitting freshness filter
+// of q, which asks for modules: one entry per module filter, so a station must
+// sell a module answering every one, with the class, the rating and the price
+// inside the entry so that all must match the same module. A class or a rating
+// Spansh's list does not hold is a *search.SourceValueMissingError, as for any
+// mapped value. A query without its window, or with a module name not in
+// Spansh's own spelling, is the caller's bug and is refused.
 func (c *Client) moduleFilters(ctx context.Context, q search.StationQuery) ([]moduleEntry, *rangeFilter[rangeTime], error) {
 	window, ok := q.OutfittingWindow()
 	if !ok {
@@ -1005,7 +1110,7 @@ func (c *Client) moduleFilters(ctx context.Context, q search.StationQuery) ([]mo
 			}
 			rating = names[0]
 		}
-		entries = append(entries, sellsModule(m.Name, m.Class, rating))
+		entries = append(entries, sellsModule(m.Name, m.Class, rating, m.MaxPrice))
 	}
 	return entries, updatedWithin(window), nil
 }
@@ -1046,6 +1151,35 @@ func (c *Client) resolved(ctx context.Context, field listField, names ...string)
 		}
 	}
 	return nil
+}
+
+// resolvedAnyOf builds the group filter of names, open names the service
+// resolved through field's list, or nil for none, after checking them as
+// resolved does.
+func (c *Client) resolvedAnyOf(ctx context.Context, field listField, names []string) (*groupFilter, error) {
+	if len(names) == 0 {
+		return nil, nil
+	}
+	if err := c.resolved(ctx, field, names...); err != nil {
+		return nil, err
+	}
+	return anyOf(names...), nil
+}
+
+// updatedSince builds the filter on a record's own time of a query whose
+// UpdatedAfter is after, or nil when it has none. updated is the query's
+// UpdatedWindow: only search.Service sets the window, so a query without it
+// is refused, the caller's bug and not a contract error.
+func updatedSince(after time.Time, updated func() (search.TimeWindow, bool)) (*rangeFilter[rangeTime], error) {
+	if after.IsZero() {
+		return nil, nil
+	}
+	window, ok := updated()
+	if !ok {
+		return nil, fmt.Errorf("spansh: the query for records updated after %s has no window of it; did it come from search.Service?",
+			after.UTC().Format(time.RFC3339))
+	}
+	return updatedWithin(window), nil
 }
 
 // updatedWithin builds the freshness filter for window: the range of update

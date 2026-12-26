@@ -1,6 +1,10 @@
 package spansh
 
-import "github.com/Nick-Anderssohn/elite-mcp/internal/search"
+import (
+	"slices"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+)
 
 // The value mappings between the search domain's closed sets and Spansh's
 // strings. They live here and nowhere else. No string is written into a
@@ -214,12 +218,13 @@ var sortRules = map[sortChoice]sortRule{
 	{search.SortPrice, search.SideSell}:    {field: "market_sell_price", direction: "desc", perCommodity: true},
 }
 
-// quantityFields maps each trade side to the part of a market entry its
-// minimum quantity limits: the station's supply when the player buys, its
-// demand when the player sells.
-var quantityFields = map[search.TradeSide]quantityField{
-	search.SideBuy:  quantitySupply,
-	search.SideSell: quantityDemand,
+// marketFields maps each trade side to the parts of a market entry its
+// minimum quantity and its price limit are about: the station's supply and
+// buy price when the player buys, its demand and sell price when the player
+// sells.
+var marketFields = map[search.TradeSide]tradeFields{
+	search.SideBuy:  {quantity: quantitySupply, price: priceBuy},
+	search.SideSell: {quantity: quantityDemand, price: priceSell},
 }
 
 // ratingNames is each module rating's letter in Spansh's modules rating
@@ -331,6 +336,22 @@ var powerStateNames = map[search.PowerState]string{
 	search.PowerStateUnoccupied: "Unoccupied",
 }
 
+// stationAllegianceNames is each allegiance's name in Spansh's stations
+// allegiance list, for a search: the names of the systems' list, but for
+// independent, which has none here on purpose. It asks for a station Spansh
+// gives no allegiance (see noAllegiance), and Spansh's word Independent, which
+// two stations have, is not that.
+var stationAllegianceNames = namesFor(slices.DeleteFunc(search.AllStationAllegiances(), func(a search.Allegiance) bool {
+	return a == search.AllegianceIndependent
+}), allegianceNames)
+
+// bodyTypeNames is each body type's name in Spansh's bodies type list. A moon
+// is a Planet there.
+var bodyTypeNames = map[search.BodyType]string{
+	search.BodyTypePlanet: "Planet",
+	search.BodyTypeStar:   starType,
+}
+
 // starType is the value of Spansh's bodies type list that marks a star. Every
 // star search asks for it, and every row of a star search's answer has it.
 const starType = "Star"
@@ -371,8 +392,9 @@ var starSubtypes = map[search.StarKind][]string{
 // holds the surface signal kinds. Power names come from controlling_power,
 // and faction states from the states of minor_faction_presences. Station
 // names have no list: search.VocabStation is resolved through
-// FindStationNames, so Names refuses it. The prohibited goods come from the
-// name key of the stations search's prohibited_commodities list.
+// FindStationNames, so Names refuses it, and search.VocabBody likewise through
+// FindBodies. The prohibited goods come from the name key of the stations
+// search's prohibited_commodities list.
 var vocabFields = map[search.OpenVocabulary]listField{
 	search.VocabProhibitedCommodity: fieldProhibitedCommodities,
 	search.VocabCommodity:           fieldMarket,
@@ -385,6 +407,8 @@ var vocabFields = map[search.OpenVocabulary]listField{
 	search.VocabAtmosphere:          fieldAtmosphere,
 	search.VocabPower:               fieldControllingPower,
 	search.VocabFactionState:        fieldFactionStates,
+	search.VocabSpectralClass:       fieldSpectralClass,
+	search.VocabLuminosityClass:     fieldLuminosityClass,
 }
 
 // classOf returns the class of a station of Spansh's type t.
@@ -459,6 +483,8 @@ var (
 
 	systemGovernmentsByName = reverse(systemGovernmentNames)
 	economiesByName         = reverse(economyNames)
+
+	bodyTypesByName = reverse(bodyTypeNames)
 )
 
 // coveredList is the value list of a covered filter: one whose values the
@@ -493,11 +519,13 @@ func unmappedBy[T any](byName map[string]T) func([]string) []string {
 // The covered lists, and only they: a system search's allegiance, security,
 // Powerplay state, government and primary economy; a body search's Powerplay
 // state of the body's system; and a station search's government, material
-// trader and technology broker.
-// The lists of station services, body signals, station types, star kinds,
-// ring types, module ratings and genera are not covered: the first four hold
-// values the server leaves out on purpose, and a genus Spansh adds is caught
-// by TestLiveBodyLists instead.
+// trader and technology broker. The lists of station services, body signals,
+// station types, star kinds, ring types, module ratings, genera and a
+// station's allegiance are not covered: the first four hold values the server
+// leaves out on purpose, a genus Spansh adds is caught by TestLiveBodyLists
+// instead, and the allegiance list holds Frontline Solutions, the word of two
+// stations, which would warn on every search by allegiance; TestLiveValueLists
+// logs such words.
 var (
 	coveredAllegiance       = coveredList{fieldAllegiance, unmappedBy(allegiancesByName)}
 	coveredSecurity         = coveredList{fieldSecurity, unmappedBy(securitiesByName)}

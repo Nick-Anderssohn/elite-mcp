@@ -30,6 +30,7 @@ const (
 	kindStationNames      = "station_names" // the station name lookups
 	kindBodies            = "bodies"
 	kindBodyFieldValues   = "body_field_values"
+	kindBodyNames         = "body_names"    // the body name lookups
 	kindSystemLookup      = "system_lookup" // the system name lookups
 	kindSystemSearch      = "system_search"
 	kindSystemFieldValues = "system_field_values"
@@ -288,6 +289,10 @@ type querySource struct {
 	gotStar   *search.StarQuery
 }
 
+// namedBodyID is the id querySource gives any body: that of Mercury, which is
+// above 2^53, so that an id read as a float would show.
+const namedBodyID = 36028807496337771
+
 func (s *querySource) FindSystems(_ context.Context, name string) ([]search.System, error) {
 	return []search.System{{Name: strings.TrimSpace(name)}}, nil
 }
@@ -302,6 +307,12 @@ func (s *querySource) FindStationNames(_ context.Context, name string) ([]string
 // name resolves to itself.
 func (s *querySource) FindFactionNames(_ context.Context, name string) ([]string, error) {
 	return []string{strings.TrimSpace(name)}, nil
+}
+
+// FindBodies offers name as the one body like it, with namedBodyID, so a
+// body's name resolves to itself.
+func (s *querySource) FindBodies(_ context.Context, name string) ([]search.NamedBody, error) {
+	return []search.NamedBody{{ID: namedBodyID, Name: strings.TrimSpace(name)}}, nil
 }
 
 func (s *querySource) Names(_ context.Context, v search.OpenVocabulary) ([]string, error) {

@@ -205,17 +205,20 @@ func decodeStations(data []byte, sel selection) (search.StationPage, error) {
 	return page, nil
 }
 
-// station converts a row into the domain's Station, with the offers sel
-// keeps. A service, trader or broker the domain does not know is dropped. The
+// station converts a row into the domain's Station, with the offers sel keeps.
+// A service, trader or broker the domain does not know is dropped. The
 // government, allegiance and type are decoded for every row, whatever the
-// query, each empty when Spansh gives none or one the mapping lacks: an
-// allegiance Spansh leaves out is none, never independent, and the types of
-// fleet carriers and settlements have no station type. The body is Spansh's
-// name, as written. The docking access too is decoded for every row, empty
-// for a missing key, a null, an empty string and a name the mapping lacks:
-// which station has one, and what stands for none of those, is the domain's
-// rule (search.Station.DockingAccess). When a part of the row does not
-// decode, part names it.
+// query, each empty when Spansh gives none or one the mapping lacks. An
+// allegiance Spansh leaves out, such as a missing key or a null, is none at
+// all, and a word the mapping lacks, such as Frontline Solutions, is kept in
+// UnknownAllegiance, so that the two are told apart: only the first is what a
+// search for independent stations finds. The types of fleet carriers and
+// settlements have no station type. The body is Spansh's name, as written. The
+// docking access too is decoded for every row, empty for a missing key, a
+// null, an empty string and a name the mapping lacks: which station has one,
+// and what stands for none of those, is the domain's rule
+// (search.Station.DockingAccess). When a part of the row does not decode, part
+// names it.
 func (r stationRow) station(sel selection) (s search.Station, part string, err error) {
 	offer, rare, entries, err := r.marketOffers(sel)
 	if err != nil {
@@ -239,6 +242,11 @@ func (r stationRow) station(sel selection) (s search.Station, part string, err e
 			services = append(services, svc)
 		}
 	}
+	allegiance, known := allegiancesByName[r.Allegiance]
+	unknown := ""
+	if !known {
+		unknown = r.Allegiance
+	}
 	return search.Station{
 		MarketID:       r.MarketID,
 		Name:           r.Name,
@@ -254,9 +262,11 @@ func (r stationRow) station(sel selection) (s search.Station, part string, err e
 		TechBroker:     brokersByName[r.TechnologyBroker],
 		UpdatedAt:      r.UpdatedAt,
 		Government:     governmentsByName[r.Government],
-		Allegiance:     allegiancesByName[r.Allegiance],
+		Allegiance:     allegiance,
 		Body:           r.BodyName,
 		StationType:    stationTypesByName[r.Type],
+
+		UnknownAllegiance: unknown,
 
 		CarrierDockingAccess: dockingAccessesByName[r.CarrierDockingAccess],
 
@@ -506,14 +516,15 @@ func (r bodyRow) genera() ([]search.Genus, error) {
 
 // body converts a row into the domain's Body. A signal of a kind the domain
 // does not know is dropped; a ring of a type it does not know keeps its
-// hotspots and has no type; a system Power state it does not know decodes
-// as empty.
+// hotspots and has no type; a system Power state and a body type it does not
+// know decode as empty, the type's own word kept.
 func (r bodyRow) body() search.Body {
 	b := search.Body{
 		ID:         r.ID64,
 		Name:       r.Name,
 		SystemName: r.SystemName,
 		Type:       r.Type,
+		TypeValue:  bodyTypesByName[r.Type],
 		Subtype:    r.Subtype,
 		DistanceLY: r.Distance,
 		ArrivalLS:  r.DistanceToArrival,
@@ -914,6 +925,47 @@ func decodeStationNames(data []byte) ([]string, error) {
 		return nil, contractError("the station name lookup answer does not decode", err)
 	}
 	return resp.Values, nil
+}
+
+// bodyNamesResponse is the answer to a body name lookup: {"min_max": [{"id64":
+// 36028807496337771, "name": "Mercury", ...}], "values": ["Mercury"]}. It
+// looks like a simple value list and is not one: an empty list is the normal
+// answer for a name no body has. min_max holds a record of each name of
+// values, at most 20, best first, with the body's id and its system, and is
+// what is read; values holds the names alone.
+type bodyNamesResponse struct {
+	Records []bodyNameRow `json:"min_max"`
+	Values  []string      `json:"values"`
+}
+
+// bodyNameRow is one record of a body name lookup. The id is above 2^53 for
+// most bodies, so it is decoded as a whole number and never as a float.
+type bodyNameRow struct {
+	ID64 uint64 `json:"id64"`
+	Name string `json:"name"`
+}
+
+// decodeBodyNames decodes a body name lookup's answer into the bodies it
+// names, in its order. No records and no names is no bodies and no error. An
+// answer that does not decode, one whose names have no records, and a record
+// without a name or an id are each a *search.SourceContractError: a name
+// without its id cannot be searched for by it.
+func decodeBodyNames(data []byte) ([]search.NamedBody, error) {
+	var resp bodyNamesResponse
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return nil, contractError("the body name lookup answer does not decode", err)
+	}
+	if len(resp.Records) == 0 && len(resp.Values) > 0 {
+		return nil, contractError(fmt.Sprintf("the body name lookup answer gives %d names and no record of any", len(resp.Values)), nil)
+	}
+	var out []search.NamedBody
+	for i, r := range resp.Records {
+		if r.ID64 == 0 || r.Name == "" {
+			return nil, contractError(fmt.Sprintf("record %d of the body name lookup answer has no name or no id (%q, %d)", i, r.Name, r.ID64), nil)
+		}
+		out = append(out, search.NamedBody{ID: r.ID64, Name: r.Name})
+	}
+	return out, nil
 }
 
 // factionNamesResponse is the answer to a minor faction name lookup:

@@ -547,6 +547,33 @@ func FuzzDecodeFactionNames(f *testing.F) {
 	})
 }
 
+// FuzzDecodeBodyNames checks that no input makes the body name lookup's
+// decoder panic, that a failure is always a contract error with no bodies,
+// and that every body it returns has a name and an id. Its seeds are the
+// recorded lookups, which have a folder of their own.
+func FuzzDecodeBodyNames(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindBodyNames) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		bodies, err := decodeBodyNames(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			if bodies != nil {
+				t.Errorf("%d bodies returned with the error", len(bodies))
+			}
+		}
+		for _, b := range bodies {
+			if b.ID == 0 || b.Name == "" {
+				t.Errorf("a body with no id or no name: %+v", b)
+			}
+		}
+	})
+}
+
 // TestFuzzSeedsComeFromFixtures checks that the fuzz targets' seeds are the
 // recorded answers: every answer the manifest serves is in the folder of its
 // kind, so it is a seed, and a file added to a folder becomes a seed with no
@@ -561,13 +588,13 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		}
 		byKind := map[string][]string{}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
-			kindSystemLookup, kindSystemSearch, kindSystemFieldValues, kindFactionNames, kindErrors} {
+			kindBodyNames, kindSystemLookup, kindSystemSearch, kindSystemFieldValues, kindFactionNames, kindErrors} {
 			for _, s := range seeds(t, replayDir, kind) {
 				byKind[kind] = append(byKind[kind], s.name)
 			}
 		}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
-			kindSystemSearch, kindSystemFieldValues, kindFactionNames} {
+			kindBodyNames, kindSystemSearch, kindSystemFieldValues, kindFactionNames} {
 			if len(byKind[kind]) == 0 {
 				t.Errorf("no %s seeds", kind)
 			}
@@ -660,6 +687,9 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindFieldValues
 	case r.Path == bodySearchPath:
 		return kindBodies
+	case r.Path == bodyNameLookupPath:
+		// It sits among the body value lists but answers in its own way.
+		return kindBodyNames
 	case strings.HasPrefix(r.Path, bodyFieldValuesPath):
 		return kindBodyFieldValues
 	case r.Path == systemLookupPath:

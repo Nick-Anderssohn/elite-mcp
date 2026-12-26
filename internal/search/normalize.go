@@ -14,39 +14,53 @@ import (
 // Location is LocationAny; an empty Sort is SortPrice with a market part and
 // SortDistance without one; a Limit of 0 is DefaultLimit; repeated values in
 // Services, MaterialTraders, TechBrokers, Governments, StationTypes and
-// CarrierDockingAccesses are dropped, keeping the first. Fleet carriers and settlements stay left out
-// unless the query includes them. The prohibited commodity's surrounding
-// spaces are removed; a blank one means any. UpdatedAfter is kept as given:
-// only Service turns it into a window. The station name's surrounding spaces
-// are removed; a blank one means any station and is not an error.
-// StationSpellings is kept, copied, as given: only Service fills it in. So is
-// the controlling faction: its surrounding spaces are removed, a blank one
-// means any, and FactionSpellings is kept, copied, as given.
+// CarrierDockingAccesses are dropped, keeping the first. Fleet carriers and
+// settlements stay left out unless the query includes them. The prohibited
+// commodity's surrounding spaces are removed; a blank one means any.
+// UpdatedAfter is kept as given: only Service turns it into a window. The
+// station name's surrounding spaces are removed; a blank one means any station
+// and is not an error. StationSpellings is kept, copied, as given: only
+// Service fills it in. So is the controlling faction: its surrounding spaces
+// are removed, a blank one means any, and FactionSpellings is kept, copied, as
+// given. And so is the body's name, with NamedBodies. A repeated allegiance is
+// dropped, keeping the first.
 //
-// Rejected, among the rest: a government or a station type outside its
-// closed set (ProblemNotInSet, for Governments or StationTypes); a docking
-// access outside AllCarrierDockingAccesses (ProblemNotInSet), and any docking
-// access without IncludeFleetCarriers (ProblemNeedsFleetCarriers, with the
-// first one given), both for CarrierDockingAccesses.
+// Rejected, among the rest: a government or a station type outside its closed
+// set (ProblemNotInSet, for Governments or StationTypes); an allegiance
+// outside AllStationAllegiances (ProblemNotInSet), and AllegianceIndependent
+// beside another (ProblemOnlyAlone), both for Allegiances; a docking access
+// outside AllCarrierDockingAccesses (ProblemNotInSet), and any docking access
+// without IncludeFleetCarriers (ProblemNeedsFleetCarriers, with the first one
+// given), both for CarrierDockingAccesses.
 //
 // With a market part: the commodity's surrounding spaces are removed; a
 // MinQuantity of 0 is the side's DefaultMinQuantity; a MaxAgeDays of 0 is
 // DefaultMarketMaxAgeDays. Without one, SortPrice is rejected, because there
-// is no price to sort by.
+// is no price to sort by. A MaxPrice or MinPrice outside MinPriceCR to
+// MaxPriceCR is rejected, a given 0 among them, and so is the one that
+// belongs to the other side (ProblemWrongSide, with the right one in Other).
+// A price limit has no default.
 //
 // With ships or modules: each name's surrounding spaces are removed; repeats
 // are dropped, keeping the first; a MaxAgeDays of 0 is
 // DefaultShipsAndModulesMaxAgeDays. More than MaxShips ships or MaxModules
 // module filters, an empty name, a class outside MinModuleClass to
-// MaxModuleClass and a rating outside AllModuleRatings are rejected. So is a
-// market part together with ships or modules: each kind of data has its own
-// age limit. Ships and Modules are copied, so Service may write into them.
+// MaxModuleClass and a rating outside AllModuleRatings are rejected, and so is
+// a MaxShipPrice or a module's MaxPrice outside MinPriceCR to MaxPriceCR, and
+// a MaxShipPrice without ships (ProblemNeedsOther). Two module filters that
+// differ in their price alone are two. So is a market part together with ships
+// or modules: each kind of data has its own age limit. Ships and Modules are
+// copied, so Service may write into them.
 //
 // With HomeRareGoods: a MaxAgeDays of 0 is DefaultRareGoodsMaxAgeDays.
 // HomeRareGoods together with a market part, ships or modules is rejected,
 // for the field HomeRareGoods: each kind of data has its own age limit. It
 // has no market part, so its sort is by distance, and SortPrice is rejected
-// by the rule above.
+// by the rule above. Its RareGood is copied, the commodity's surrounding
+// spaces removed, and one that gives nothing is none; a negative MinQuantity
+// and a MaxPrice outside MinPriceCR to MaxPriceCR are rejected, and so is a
+// RareGood without HomeRareGoods (ProblemNeedsOther). Its MinQuantity has no
+// default.
 //
 // A query with no market part, no HomeRareGoods, no ships and no modules
 // does not use MaxAgeDays, and keeps it as given.
@@ -66,6 +80,8 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 	n.StationSpellings = slices.Clone(q.StationSpellings)
 	n.ControllingFaction = strings.TrimSpace(q.ControllingFaction)
 	n.FactionSpellings = q.FactionSpellings.clone()
+	n.BodyName = strings.TrimSpace(q.BodyName)
+	n.NamedBodies = slices.Clone(q.NamedBodies)
 
 	if err := checkRange("MaxDistanceLY", q.MaxDistanceLY); err != nil {
 		return StationQuery{}, err
@@ -86,6 +102,14 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 	}
 	if n.Governments, err = uniqueInSet("Governments", q.Governments, AllGovernments()); err != nil {
 		return StationQuery{}, err
+	}
+	if n.Allegiances, err = uniqueInSet("Allegiances", q.Allegiances, AllStationAllegiances()); err != nil {
+		return StationQuery{}, err
+	}
+	if n.AsksForNoAllegiance() && len(n.Allegiances) > 1 {
+		// It asks for no word of the source's, and the source cannot look for
+		// none and for a word at once.
+		return StationQuery{}, invalid("Allegiances", ProblemOnlyAlone, string(AllegianceIndependent))
 	}
 	if n.StationTypes, err = uniqueInSet("StationTypes", q.StationTypes, AllStationTypes()); err != nil {
 		return StationQuery{}, err
@@ -116,8 +140,20 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 	if n.Ships, err = normalizeShips(q.Ships); err != nil {
 		return StationQuery{}, err
 	}
+	if n.MaxShipPrice, err = normalizePrice("MaxShipPrice", q.MaxShipPrice); err != nil {
+		return StationQuery{}, err
+	}
+	if n.MaxShipPrice != nil && n.Ships == nil {
+		return StationQuery{}, invalidWith("MaxShipPrice", ProblemNeedsOther, strconv.Itoa(*n.MaxShipPrice), "Ships")
+	}
 	if n.Modules, err = normalizeModules(q.Modules); err != nil {
 		return StationQuery{}, err
+	}
+	if n.RareGood, err = normalizeRareGood(q.RareGood); err != nil {
+		return StationQuery{}, err
+	}
+	if n.RareGood != nil && !n.HomeRareGoods {
+		return StationQuery{}, invalidWith("RareGood", ProblemNeedsOther, n.RareGood.Commodity, "HomeRareGoods")
 	}
 	if n.Market != nil && (n.Ships != nil || n.Modules != nil) {
 		// Market data and shipyard or outfitting data have age limits of
@@ -184,8 +220,48 @@ func pageSize(limit, page, def, most int) (int, error) {
 	return limit, nil
 }
 
+// normalizePrice returns a copy of price, a price limit, nil for none, after
+// checking that it is from MinPriceCR to MaxPriceCR. A limit is a pointer, so
+// a given 0 is seen, and refused. Its errors name field.
+func normalizePrice(field string, price *int) (*int, error) {
+	if price == nil {
+		return nil, nil
+	}
+	p := *price
+	switch {
+	case p < 0:
+		return nil, invalid(field, ProblemNegative, strconv.Itoa(p))
+	case p < MinPriceCR:
+		return nil, invalid(field, ProblemBelowMin, strconv.Itoa(p))
+	case p > MaxPriceCR:
+		return nil, invalid(field, ProblemAboveMax, strconv.Itoa(p))
+	}
+	return &p, nil
+}
+
+// normalizeRareGood returns a normalised copy of f, nil for none and for one
+// that gives nothing. Its errors name the fields as those of a market part
+// are named: MinQuantity and MaxPrice.
+func normalizeRareGood(f *RareGoodFilter) (*RareGoodFilter, error) {
+	if f == nil {
+		return nil, nil
+	}
+	n := RareGoodFilter{Commodity: strings.TrimSpace(f.Commodity), MinQuantity: f.MinQuantity}
+	if f.MinQuantity < 0 {
+		return nil, invalid("MinQuantity", ProblemNegative, strconv.Itoa(f.MinQuantity))
+	}
+	var err error
+	if n.MaxPrice, err = normalizePrice("MaxPrice", f.MaxPrice); err != nil {
+		return nil, err
+	}
+	if n == (RareGoodFilter{}) {
+		return nil, nil
+	}
+	return &n, nil
+}
+
 // normalize returns a normalised copy of m. Its errors name the fields by
-// their own Go names: Commodity, Side and MinQuantity.
+// their own Go names: Commodity, Side, MinQuantity, MaxPrice and MinPrice.
 func (m MarketFilter) normalize() (MarketFilter, error) {
 	n := m
 	n.Commodity = strings.TrimSpace(m.Commodity)
@@ -203,6 +279,21 @@ func (m MarketFilter) normalize() (MarketFilter, error) {
 		return MarketFilter{}, invalid("MinQuantity", ProblemNegative, strconv.Itoa(m.MinQuantity))
 	case m.MinQuantity == 0:
 		n.MinQuantity = m.Side.DefaultMinQuantity()
+	}
+	var err error
+	if n.MaxPrice, err = normalizePrice("MaxPrice", m.MaxPrice); err != nil {
+		return MarketFilter{}, err
+	}
+	if n.MinPrice, err = normalizePrice("MinPrice", m.MinPrice); err != nil {
+		return MarketFilter{}, err
+	}
+	// A most to be paid, or a least to pay, is a wish nobody has: the side or
+	// the limit is wrong, and guessing which would answer another question.
+	if n.MaxPrice != nil && n.Side == SideSell {
+		return MarketFilter{}, invalidWith("MaxPrice", ProblemWrongSide, strconv.Itoa(*n.MaxPrice), "MinPrice")
+	}
+	if n.MinPrice != nil && n.Side == SideBuy {
+		return MarketFilter{}, invalidWith("MinPrice", ProblemWrongSide, strconv.Itoa(*n.MinPrice), "MaxPrice")
 	}
 	return n, nil
 }
@@ -237,7 +328,8 @@ func uniqueNames(field string, names []string) ([]string, error) {
 // normalizeModules returns modules with each name's surrounding spaces
 // removed and repeats dropped, keeping the first, in a new slice that shares
 // nothing with modules. It returns nil for no modules. Its errors name the
-// fields Modules, Modules.Name, Modules.Class and Modules.Rating.
+// fields Modules, Modules.Name, Modules.Class, Modules.Rating and
+// Modules.MaxPrice.
 func normalizeModules(modules []ModuleFilter) ([]ModuleFilter, error) {
 	if len(modules) > MaxModules {
 		return nil, invalid("Modules", ProblemAboveMax, strconv.Itoa(len(modules)))
@@ -261,6 +353,10 @@ func normalizeModules(modules []ModuleFilter) ([]ModuleFilter, error) {
 		if f.Rating != "" && !slices.Contains(AllModuleRatings(), f.Rating) {
 			return nil, invalid("Modules.Rating", ProblemNotInSet, string(m.Rating))
 		}
+		var err error
+		if f.MaxPrice, err = normalizePrice("Modules.MaxPrice", m.MaxPrice); err != nil {
+			return nil, err
+		}
 		if !slices.ContainsFunc(out, f.same) {
 			out = append(out, f)
 		}
@@ -270,8 +366,12 @@ func normalizeModules(modules []ModuleFilter) ([]ModuleFilter, error) {
 
 // same reports whether f and g ask for the same thing.
 func (f ModuleFilter) same(g ModuleFilter) bool {
-	sameClass := (f.Class == nil) == (g.Class == nil) && (f.Class == nil || *f.Class == *g.Class)
-	return f.Name == g.Name && sameClass && f.Rating == g.Rating
+	return f.Name == g.Name && sameNumber(f.Class, g.Class) && f.Rating == g.Rating && sameNumber(f.MaxPrice, g.MaxPrice)
+}
+
+// sameNumber reports whether a and b are both nil or hold the same number.
+func sameNumber(a, b *int) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
 
 // Normalize applies defaults and rejects invalid input. It returns a copy and
@@ -285,14 +385,17 @@ func (f ModuleFilter) same(g ModuleFilter) bool {
 // for once, at its first place: a repeated subtype, ring type, volcanism,
 // atmosphere, system Powerplay state or controlling Power is dropped, and a
 // repeated material, signal kind or mineral keeps the larger minimum. A
-// repeated genus is dropped, keeping the first.
+// repeated genus is dropped, keeping the first. The body name's surrounding
+// spaces are removed, and a blank one means any; NamedBodies and UpdatedAfter
+// are kept as given: only Service fills in the one, and turns the other into
+// a window.
 //
-// Rejected: an empty reference system, subtype, material, mineral,
-// volcanism, atmosphere or controlling Power; a negative, NaN or infinite
-// distance, gravity or arrival limit; a share that is not a number from 0 to
-// MaxMaterialPercent; a negative count; a signal kind, ring type or system
-// Powerplay state outside its closed set; a genus outside AllGenera; more
-// than MaxMaterials material filters, MaxHotspots hotspot filters or
+// Rejected: an empty reference system, subtype, material, mineral, volcanism,
+// atmosphere or controlling Power; a negative, NaN or infinite distance,
+// gravity or arrival limit; a share that is not a number from 0 to
+// MaxMaterialPercent; a negative count; a body type, signal kind, ring type or
+// system Powerplay state outside its closed set; a genus outside AllGenera;
+// more than MaxMaterials material filters, MaxHotspots hotspot filters or
 // MaxGenera genera; a negative page; a limit outside 0 to MaxLimit.
 //
 // The first problem found is returned as an *InvalidQueryError.
@@ -310,6 +413,11 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 		if err := checkRange(r.field, r.v); err != nil {
 			return BodyQuery{}, err
 		}
+	}
+	n.BodyName = strings.TrimSpace(q.BodyName)
+	n.NamedBodies = slices.Clone(q.NamedBodies)
+	if q.BodyType != "" && !slices.Contains(AllBodyTypes(), q.BodyType) {
+		return BodyQuery{}, invalid("BodyType", ProblemNotInSet, string(q.BodyType))
 	}
 	if q.Landable != nil {
 		landable := *q.Landable
@@ -362,6 +470,7 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 // Limit of 0 is DefaultLimit. A value given twice is asked for once, at its
 // first place. A blank ControllingFaction means any, and a blank RolePower
 // none. FactionSpellings is kept, copied, as given: only Service fills it in.
+// UpdatedAfter is kept as given: only Service turns it into a window.
 //
 // Rejected: a role and what it cannot be given with (see checkRole); an
 // empty reference system, faction state, Power name in
@@ -494,15 +603,19 @@ func countFolded(lists []string, more ...string) int {
 }
 
 // Normalize applies defaults and rejects invalid input. It returns a copy and
-// never changes q or anything q holds: Kinds is copied.
+// never changes q or anything q holds: every slice is copied, so Service may
+// write into them.
 //
-// Defaults: the reference system's surrounding spaces are removed; a Limit of
-// 0 is DefaultLimit. A kind given twice is asked for once, at its first
-// place.
+// Defaults: the surrounding spaces of the reference system, the star's name
+// and every class are removed; a Limit of 0 is DefaultLimit. A kind or a
+// class given twice is asked for once, at its first place. A blank StarName
+// means any; NamedBodies and UpdatedAfter are kept as given, as in a body
+// query.
 //
-// Rejected: an empty reference system; a negative, NaN or infinite distance
-// or arrival limit; a kind outside AllStarKinds; a negative page; a limit
-// outside 0 to MaxLimit.
+// Rejected: an empty reference system or class; a negative, NaN or infinite
+// distance or arrival limit; a kind outside AllStarKinds; more than
+// MaxStarClasses spectral or luminosity classes (ProblemAboveMax, its value
+// the number given); a negative page; a limit outside 0 to MaxLimit.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q StarQuery) Normalize() (StarQuery, error) {
@@ -520,7 +633,15 @@ func (q StarQuery) Normalize() (StarQuery, error) {
 	}
 
 	var err error
+	n.StarName = strings.TrimSpace(q.StarName)
+	n.NamedBodies = slices.Clone(q.NamedBodies)
 	if n.Kinds, err = uniqueInSet("Kinds", q.Kinds, AllStarKinds()); err != nil {
+		return StarQuery{}, err
+	}
+	if n.SpectralClasses, err = normalizeClasses("SpectralClasses", q.SpectralClasses); err != nil {
+		return StarQuery{}, err
+	}
+	if n.LuminosityClasses, err = normalizeClasses("LuminosityClasses", q.LuminosityClasses); err != nil {
 		return StarQuery{}, err
 	}
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
@@ -558,6 +679,16 @@ func (q DistanceQuery) Normalize() (DistanceQuery, error) {
 		return DistanceQuery{}, invalid("JumpRangeLY", ProblemBelowMin, floatText(q.JumpRangeLY))
 	}
 	return n, nil
+}
+
+// normalizeClasses returns classes, a star query's spectral or luminosity
+// classes, as uniqueNames does, after checking that there are at most
+// MaxStarClasses. Its errors name field.
+func normalizeClasses(field string, classes []string) ([]string, error) {
+	if len(classes) > MaxStarClasses {
+		return nil, invalid(field, ProblemAboveMax, strconv.Itoa(len(classes)))
+	}
+	return uniqueNames(field, classes)
 }
 
 // normalizeMaterials returns a normalised copy of fs, nil for none. Its
@@ -677,6 +808,11 @@ func mergeRepeats[T any, K comparable](fs []T, key func(T) K, stricter func(a, b
 
 func invalid(field string, p Problem, value string) *InvalidQueryError {
 	return &InvalidQueryError{Field: field, Problem: p, Value: value}
+}
+
+// invalidWith is invalid for a problem that is about a second field, other.
+func invalidWith(field string, p Problem, value, other string) *InvalidQueryError {
+	return &InvalidQueryError{Field: field, Problem: p, Value: value, Other: other}
 }
 
 // checkRange accepts 0 (no limit) and any finite positive number.

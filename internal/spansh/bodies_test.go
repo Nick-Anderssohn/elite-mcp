@@ -378,6 +378,7 @@ func TestDecodeBodies(t *testing.T) {
 			Name:       "Alpha Centauri B 1",
 			SystemName: "Alpha Centauri",
 			Type:       "Planet",
+			TypeValue:  search.BodyTypePlanet,
 			Subtype:    "Metal-rich body",
 			DistanceLY: 4.37712002205788,
 			ArrivalLS:  4575.52333,

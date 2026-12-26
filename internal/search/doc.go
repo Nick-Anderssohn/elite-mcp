@@ -11,18 +11,18 @@
 //
 // # Reading typed names
 //
-// A typed name of each of the eleven open vocabularies is read as typed alone:
-// `resolveName` finds a name of the source's list only as `match.Match` does,
-// equal once case, spaces and punctuation are set aside, and a final `s`
-// dropped or an abbreviation written out finds none. A name the list lacks is
-// an `*UnknownNameError`, built by `refusal`, that holds the name as typed,
-// the count of its list in `ListSize`, and its closest names in `Suggestions`,
-// each once, ranked in five steps: the names that fit once a final `s` is
-// dropped from each word of both (`match.MatchDroppingS`); for a module's name
-// alone, the name found by its abbreviations written out through the function
-// the `Service` was given through `WithModuleAbbreviations`, a `search.Option`
-// that `NewService` takes after its two arguments; the closest names by
-// letters (`match.Match`); the names that share a word with it
+// A typed name of each of the thirteen open vocabularies with a list is read
+// as typed alone: `resolveName` finds a name of the source's list only as
+// `match.Match` does, equal once case, spaces and punctuation are set aside,
+// and a final `s` dropped or an abbreviation written out finds none. A name
+// the list lacks is an `*UnknownNameError`, built by `refusal`, that holds the
+// name as typed, the count of its list in `ListSize`, and its closest names in
+// `Suggestions`, each once, ranked in five steps: the names that fit once a
+// final `s` is dropped from each word of both (`match.MatchDroppingS`); for a
+// module's name alone, the name found by its abbreviations written out through
+// the function the `Service` was given through `WithModuleAbbreviations`, a
+// `search.Option` that `NewService` takes after its two arguments; the closest
+// names by letters (`match.Match`); the names that share a word with it
 // (`match.SharingWords`); and, for a module's written-out name, its closest
 // names by letters and then the names that share a word with it. Letters come
 // before words, and ranking is not reading: no name so ranked is searched for.
@@ -47,6 +47,27 @@
 // fills in; `StationQuery.SearchedStationNames` is the one rule the adapter
 // and the verification read, and gives the one name of a query only
 // `Normalize` prepared.
+//
+// # Body names
+//
+// `StationQuery.BodyName`, `BodyQuery.BodyName` and `StarQuery.StarName` ask
+// for a body by its name. A source matches such a name exactly, case, spaces
+// and strokes included, and lists no whole vocabulary of bodies, so a name is
+// looked up first, by `resolveBody`, through `Source.FindBodies`, which gives
+// each body it finds with its id: a body answers when its name equals the
+// typed one but for case and surrounding spaces, as a system's does, and never
+// by `match`, since a space inside a name can be all that tells two bodies
+// apart. Every body so found is kept in the query's `NamedBodies`, which only
+// `Service` fills in, the first one's name in its `BodyName` or `StarName`.
+// When none answers, the call ends with an `*UnknownNameError` for `VocabBody`,
+// alone, with the lookup's own names, no `Listed` and a `ListSize` of 0, and no
+// search is made. The lookup does not tell a star from a planet, so a planet's
+// name in `StarName` resolves and finds nothing.
+//
+// The names a search is for are read through `SearchedBodyNames` by the adapter
+// and the verification: a body or a star must be named exactly one of them,
+// and a station's `Body` must be one of them, so a station in space, which has
+// no body, never answers. A station search is asked by the ids.
 //
 // # Minor factions
 //
@@ -189,6 +210,27 @@
 // error has none, and `Service.SystemFactions` and `Service.StationMarket`
 // read none.
 //
+// # Price limits
+//
+// `MarketFilter.MaxPrice` is the most to pay for a unit when buying and
+// `MinPrice` the least to be paid when selling. The one of the other side is
+// refused (`ProblemWrongSide`, its `Other` the one to give): a most to be paid
+// or a least to pay is a wish nobody has, so either the side or the limit is
+// wrong, and a guess would answer another question. `StationQuery.MaxShipPrice`
+// holds for each of `Ships`, and is refused without them (`ProblemNeedsOther`);
+// `ModuleFilter.MaxPrice` is one filter's own. Every limit is a pointer, nil
+// for none, from `MinPriceCR`, 1, to `MaxPriceCR`, 999,999,999, so a given 0 is
+// refused and not read as none; no limit has a default.
+//
+// A limit is met by the very offer that meets the rest: a market's one entry
+// for the commodity, with its quantity; one offer for each ship; one module
+// offer, with the filter's class and rating (`ModuleFilter.Matches`). A most to
+// pay takes prices from `MinPriceCR`, so an offer listed at 0, as a good out of
+// stock is, meets none, and nor does a ship or module offer the source gives no
+// price for. Verification rejects a row that fails a limit, and the ship offer
+// a row keeps is the first within it. The page's `Market` holds the limit the
+// search ran with.
+//
 // # Rare goods
 //
 // `StationQuery.HomeRareGoods` asks for the stations that some rare good comes
@@ -211,12 +253,23 @@
 // and a row of any other search that lists one; the rows are in order of
 // distance, and every rule of any station query holds as before.
 //
-// After verification `Service` keeps at most `MaxRareGoods`, 4, twice the most
-// seen at one station, of a row's rare goods, the first in the source's order,
-// and counts the rest in `RareGoodsOmitted`. For a query with a market part,
-// the row's `Market` offer carries the two marks as the source gives them, and
-// verification asks nothing of them. No list of rare goods is held: the marks
-// are the one source.
+// `StationQuery.RareGood`, a `RareGoodFilter`, narrows such a search to a good
+// of one name, resolved through `VocabCommodity`, a least supply and a most to
+// pay, each left out for any: one and the same good that comes from the station
+// must meet all of them. One that gives nothing is none, its `MinQuantity` has
+// no default, and it is refused without `HomeRareGoods` (`ProblemNeedsOther`).
+// The one rule is `StationQuery.MatchesRareGood`: verification rejects a row
+// none of whose goods meets it. The source does not say which names are a rare
+// good's, so another commodity's finds nothing. `StationPage.RareGood` is the
+// filter as the search ran it.
+//
+// After verification `Service` keeps, of a row's rare goods, those that meet
+// the search, at most `MaxRareGoods`, 4, twice the most seen at one station,
+// the first in the source's order, and counts the rest of those in
+// `RareGoodsOmitted`. For a query with a market part, the row's `Market` offer
+// carries the two marks as the source gives them, and verification asks
+// nothing of them. No list of rare goods is held: the marks are the one
+// source.
 //
 // # One station's market
 //
@@ -310,32 +363,51 @@
 // settlement's are not in it. Each set's function returns a new slice each
 // call, and the tool's enums read it.
 //
-// `StationQuery` takes `Governments`, any of them; `StationTypes`, any of
-// them; `ProhibitedCommodity`, one name; and `UpdatedAfter`, a time, the zero
-// time for none. `Normalize` drops a repeated government or type, keeping the
-// first, refuses one outside its set (`ProblemNotInSet`, for `Governments` or
-// `StationTypes`), trims `ProhibitedCommodity`, a blank one meaning none, and
-// keeps `UpdatedAfter`. One rule, `StationQuery.IncludesStation`, decides
-// whether a station of a class and a type is in a query's results: a fleet
-// carrier only with `IncludeFleetCarriers`, a settlement only with
-// `IncludeSettlements`, and any other station when `StationTypes` is empty
-// or holds its type, a type the domain does not know only when it is empty.
-// So `StationTypes` narrows the stations of the default class, and the two
-// switches add carriers and settlements to the types given; the adapter
-// builds its type list from the rule and verification reads it.
-// `IncludesClass` keeps its meaning, which `SystemQuery.MatchesStation` reads.
+// The allegiances a station search takes are the closed list
+// `AllStationAllegiances`: those of `AllAllegiances` but `guardian`, which the
+// source has for no station. `independent` means there a station the source
+// gives no allegiance at all, neither one the domain knows nor another word
+// (`Station.HasNoAllegiance`): that is how the source has nearly every station
+// of an independent faction, and also fleet carriers, construction sites and
+// other stations with none. The source's own word Independent, which two
+// stations hold, is therefore not what it finds. A source asks for no
+// allegiance in a way of its own, which cannot stand beside a word, so
+// `independent` is asked for alone: beside another it is refused
+// (`ProblemOnlyAlone`), and `StationQuery.AsksForNoAllegiance` tells a source
+// which of the two a query asks.
 //
-// The window of `UpdatedAfter` is the service's alone, as the freshness window
-// is: `Service.Stations` sets it from its clock, from `UpdatedAfter` to now,
-// both in UTC, read through `StationQuery.UpdatedWindow`, and never uses one a
-// query brought. When the window holds no whole second, `UpdatedAfter` later
-// than now among them, the service asks for no search, after resolving the
-// call's names, and answers an empty page: its reference, page, limit and
-// market part set, no row and a total of 0, with the two counts of
-// `CarrierScan`, both 0, for a query with docking accesses. So no request ever
-// carries a range whose start is after its end. A query whose `UpdatedAfter` is
-// set and that did not come from `Service` has no window, and verification
-// refuses it as the caller's bug, not a breach by the source.
+// `StationQuery` takes `Governments`, any of them; `Allegiances`, any of them;
+// `BodyName` (see "Body names"); `StationTypes`, any of them;
+// `ProhibitedCommodity`, one name; and `UpdatedAfter`, a time, the zero time
+// for none. `Normalize` drops a repeated government, allegiance or type,
+// keeping the first, refuses one outside its set (`ProblemNotInSet`, for
+// `Governments`, `Allegiances` or `StationTypes`), trims
+// `ProhibitedCommodity`, a blank one meaning none, and keeps `UpdatedAfter`.
+// One rule, `StationQuery.IncludesStation`, decides whether a station of a
+// class and a type is in a query's results: a fleet carrier only with
+// `IncludeFleetCarriers`, a settlement only with `IncludeSettlements`, and any
+// other station when `StationTypes` is empty or holds its type, a type the
+// domain does not know only when it is empty. So `StationTypes` narrows the
+// stations of the default class, and the two switches add carriers and
+// settlements to the types given; the adapter builds its type list from the
+// rule and verification reads it. `IncludesClass` keeps its meaning, which
+// `SystemQuery.MatchesStation` reads.
+//
+// `UpdatedAfter` is one rule in `StationQuery`, `BodyQuery`, `StarQuery` and
+// `SystemQuery`. Its window is the service's alone, as the freshness window
+// is: `updatedSince` cuts it from the service's clock, from `UpdatedAfter` to
+// now, both in UTC, read through the query's `UpdatedWindow`, and one a query
+// brought is never used. When the window holds no whole second, `UpdatedAfter`
+// later than now among them, the service asks for no search, after resolving
+// the call's names, and answers an empty page: its reference, page and limit
+// set, no row and a total of 0, with what the page otherwise says of the query:
+// a station page's market part, rare good and, for a query with docking
+// accesses, the two counts of `CarrierScan`, both 0; and a system page's
+// `RolePower` and, for a query with absent factions, the two counts of
+// `Absent`, both 0. So no request ever carries a range whose start is after
+// its end. A query whose `UpdatedAfter` is set and that did not come from
+// `Service` has no window, and verification refuses it as the caller's bug, not
+// a breach by the source.
 //
 // `ProhibitedCommodity` is an open name of `VocabProhibitedCommodity`,
 // "prohibited commodity", whose list is the source's list of prohibited goods.
@@ -345,15 +417,18 @@
 // the list given whole, and no search is made. No final `s` is dropped.
 //
 // A station row holds `Government`, the domain's value, empty when the source
-// gives none or one the domain does not know; `Allegiance`, likewise, empty
-// too for nearly every station of an independent faction, so an empty one
-// never means independent; `Body`, the source's name for the body a surface
-// station is on, empty when it gives none; and `StationType`, the domain's
-// value, empty for a type it does not know, the carrier's and the
-// settlement's among them, beside `Type`, the source's own name.
+// gives none or one the domain does not know; `Allegiance`, likewise, with the
+// source's own word for one the domain does not know in `UnknownAllegiance`,
+// so that none given and none known are told apart; `Body`, the source's name
+// for the body a surface station is on, empty when it gives none; and
+// `StationType`, the domain's value, empty for a type it does not know, the
+// carrier's and the settlement's among them, beside `Type`, the source's own
+// name.
 //
-// `VerifyStations` reads every new filter on every row: its government is one
-// of `Governments`; `IncludesStation` admits its class and type; it lists
+// `VerifyStations` reads every one of these filters on every row: its
+// government is one of `Governments`; its allegiance is one of `Allegiances`,
+// or none at all for `independent`; its body is one of `SearchedBodyNames`;
+// `IncludesStation` admits its class and type; it lists
 // `ProhibitedCommodity` among its prohibited goods, exactly as resolved; and
 // its `UpdatedAt` lies inside the window of `UpdatedAfter`, ends included. A
 // row that breaks one is a `*SourceContractError` naming the row.
@@ -362,6 +437,17 @@
 // query with a market part, `HomeRareGoods`, ships or modules takes every one
 // of them, and a row that fails one is a breach though its offer answers the
 // query, as `TestStationFiltersWithOffers` holds.
+//
+// # A body's type and a star's classes
+//
+// `BodyQuery.BodyType` is one value of the closed set `BodyType`
+// (`AllBodyTypes`: `planet`, `star`), a moon being a planet; a row holds it in
+// `Body.TypeValue` beside the source's own word, `Type`.
+// `StarQuery.SpectralClasses` and `LuminosityClasses` ask for a star of any of
+// the classes given, at most `MaxStarClasses`, 10, of each. They are open
+// names, of `VocabSpectralClass` and `VocabLuminosityClass`, resolved before
+// the star's name, the unknown ones of both lists refused together. A class is
+// compared whole, as a row gives it: `M` takes in no `M5`, and `V` no `Va`.
 //
 // # Who may dock at a fleet carrier
 //

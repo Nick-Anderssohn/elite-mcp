@@ -623,7 +623,12 @@ type Station struct {
 	// type the domain does not know, the fleet carrier's and the settlement's
 	// among them. Type keeps the source's own name.
 	StationType StationType
-	UpdatedAt   time.Time
+	// CarrierDockingAccess is the source's word for who may dock at a fleet
+	// carrier, as the domain's value; empty when the source gives none, or
+	// one the domain does not know. A source never writes DockingUnknown.
+	// Read it through DockingAccess, which holds the rule.
+	CarrierDockingAccess CarrierDockingAccess
+	UpdatedAt            time.Time
 
 	// Market is the station's offer for the commodity the query asked
 	// about, and nothing else, with the source's marks of a rare good. It is
@@ -679,10 +684,30 @@ type Station struct {
 	OutfittingUpdatedAt time.Time
 }
 
+// DockingAccess returns who may dock at s, by the one rule the filter of
+// StationQuery.CarrierDockingAccesses and every tool read. A station of any
+// class but ClassFleetCarrier has none, the empty value, whatever a source
+// gave for it. A fleet carrier has the source's word when that is one of
+// AllCarrierDockingAccesses, and DockingUnknown otherwise, for no word and
+// for one outside the set.
+func (s Station) DockingAccess() CarrierDockingAccess {
+	switch {
+	case s.Class != ClassFleetCarrier:
+		return ""
+	case slices.Contains(AllCarrierDockingAccesses(), s.CarrierDockingAccess):
+		return s.CarrierDockingAccess
+	default:
+		return DockingUnknown
+	}
+}
+
 // StationPage is one page of a station search.
 type StationPage struct {
-	Reference     System
-	Stations      []Station
+	Reference System
+	Stations  []Station
+	// Total is how many stations matched the filters the source applied: with
+	// CarrierDockingAccesses it is counted before Service left any fleet
+	// carrier out.
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int

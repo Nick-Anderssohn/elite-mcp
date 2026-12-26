@@ -3,6 +3,7 @@ package spansh
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -208,6 +209,73 @@ func TestNewStationFilterBuilders(t *testing.T) {
 			t.Errorf("error = %v, want the caller's bug", err)
 		}
 	})
+}
+
+// TestStationFiltersJoinEverySearch checks that the eight station filters are
+// written the same beside a market part, the stations rare goods come from,
+// ships and modules as in a station search with none of them, and that they
+// change nothing of what each of those writes for itself.
+func TestStationFiltersJoinEverySearch(t *testing.T) {
+	eight := map[string]string{
+		"services":                  `[{"name":{"value":["Universal Cartographics"]}},{"name":{"value":["Black Market"]}}]`,
+		"material_trader":           `{"value":["Raw"]}`,
+		"technology_broker":         `{"value":["Human"]}`,
+		"controlling_minor_faction": `{"value":["Mother Gaia"]}`,
+		"government":                `{"value":["Anarchy","Democracy"]}`,
+		"type":                      `{"value":["Coriolis Starport","Outpost"]}`,
+		"prohibited_commodities":    `[{"name":{"value":["Narcotics"]}}]`,
+		"updated_at":                `{"comparison":"<=>","value":["2026-12-01T23:25:00Z","2026-12-04T23:25:00Z"]}`,
+	}
+	filtered := func(q search.StationQuery) search.StationQuery {
+		q.ReferenceSystem = "Sol"
+		q.Services = []search.StationService{search.ServiceUniversalCartographics, search.ServiceBlackMarket}
+		q.MaterialTraders = []search.MaterialTrader{search.TraderRaw}
+		q.TechBrokers = []search.TechBroker{search.BrokerHuman}
+		q.ControllingFaction = "Mother Gaia"
+		q.Governments = []search.Government{search.GovernmentCriminal, search.GovernmentDemocracy}
+		q.StationTypes = []search.StationType{search.StationTypeOutpost, search.StationTypeCoriolisStarport}
+		q.ProhibitedCommodity = "narcotics"
+		q.UpdatedAfter = builderNow.AddDate(0, 0, -3)
+		return q
+	}
+	holdsTheEight := func(t *testing.T, b built) {
+		t.Helper()
+		for name, want := range eight {
+			sameJSON(t, b.filter(t, name), want)
+		}
+	}
+	alone := build(t, filtered(search.StationQuery{}))
+	holdsTheEight(t, alone)
+	alone.onlyFilters(t, slices.Collect(maps.Keys(eight))...)
+
+	class := 5
+	for _, c := range []struct {
+		name  string
+		offer search.StationQuery
+		keys  []string // the filters the offer writes for itself
+	}{
+		{"market", search.StationQuery{Market: &search.MarketFilter{Commodity: "Gold", Side: search.SideSell}},
+			[]string{"market", "market_updated_at"}},
+		{"rare_goods", search.StationQuery{HomeRareGoods: true}, []string{"marketplace", "market_updated_at"}},
+		{"ships", search.StationQuery{Ships: []string{"Python"}}, []string{"ships", "shipyard_updated_at"}},
+		{"modules", search.StationQuery{Modules: []search.ModuleFilter{{Name: "Frame Shift Drive", Class: &class, Rating: search.RatingA}}},
+			[]string{"modules", "outfitting_updated_at"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := build(t, filtered(c.offer))
+			holdsTheEight(t, b)
+			b.onlyFilters(t, append(slices.Collect(maps.Keys(eight)), c.keys...)...)
+
+			offer := c.offer
+			offer.ReferenceSystem = "Sol"
+			without := build(t, offer)
+			without.onlyFilters(t, append([]string{"type"}, c.keys...)...)
+			for _, key := range c.keys {
+				sameJSON(t, b.filter(t, key), string(without.filter(t, key)))
+			}
+			sameJSON(t, b.Sort, string(without.Sort))
+		})
+	}
 }
 
 // TestUpdatedAfterRequestMatchesGolden runs the recorded search by

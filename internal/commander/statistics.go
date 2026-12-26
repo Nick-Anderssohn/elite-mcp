@@ -116,30 +116,17 @@ func ChooseStatistics(st Statistics, names []string) StatisticsChoice {
 	if st.Known != KnownYes {
 		return StatisticsChoice{}
 	}
-	names = slices.DeleteFunc(slices.Clone(names), blank)
+	asked := newTypedNames(names, foldSection)
 	sections := st.Sections
-	var out StatisticsChoice
-	if len(names) > 0 {
-		asked := map[string]bool{} // each folded name typed, and whether a section matched it
-		for _, n := range names {
-			asked[foldSection(n)] = false
-		}
+	if asked.any() {
 		sections = nil
 		for _, sec := range st.Sections {
-			f := foldSection(sec.Name)
-			if _, ok := asked[f]; ok {
-				asked[f] = true
+			if asked.match(sec.Name) {
 				sections = append(sections, sec)
 			}
 		}
-		out.NamesNotMatched = []string{}
-		for _, n := range names {
-			if f := foldSection(n); !asked[f] {
-				asked[f] = true // once, however often it was typed
-				out.NamesNotMatched = append(out.NamesNotMatched, strings.TrimSpace(n))
-			}
-		}
 	}
+	out := StatisticsChoice{NamesNotMatched: asked.notMatched()}
 	if len(out.NamesNotMatched) > 0 {
 		out.SectionNames = []string{}
 		for _, sec := range st.Sections[:min(len(st.Sections), MaxStatisticsSections)] {

@@ -663,8 +663,8 @@
 // figure is not 0, and counts those at 0 (`AtZero`). With names, it holds every
 // faction a name matches, one at 0 included, and gives back in `NotSeen` each
 // name, trimmed, that matches none, once each in the order typed: a faction no
-// line gave a figure for is never given as 0. Names are matched by the fold of
-// the exobiology query, case and white space only, and a name that is empty or
+// line gave a figure for is never given as 0. Names are matched by `foldName`,
+// case and white space only, and a name that is empty or
 // only spaces is none. The factions are ordered by figure, highest first, then
 // by name, byte by byte. It counts from the start of the oldest journal file
 // applied, and says why, by the words of the fines and bounties.
@@ -693,6 +693,16 @@
 // filled in order, those past it counted in their section's `NotShown`; so
 // naming a section shows what a full answer left out. `MaxNamedSections`, 20,
 // is the most names the tool takes, though the function takes any number.
+//
+// # Names a query gives
+//
+// The bodies of the exobiology query, the factions of the faction reputation
+// query and the sections of `ChooseStatistics` follow one rule, `typedNames` in
+// `names.go`: a name that is empty or only spaces is none; names are compared
+// by a fold, `foldName`, or `foldSection` for the sections; and each name that
+// matched nothing is given back once by the fold, as typed with its outer
+// spaces trimmed, in the order typed. That list is nil when no name is given
+// and empty, not nil, when every name matched, which `statetools` reads apart.
 //
 // # Signals of the system
 //

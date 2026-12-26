@@ -3,7 +3,6 @@ package commander
 import (
 	"cmp"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -126,19 +125,12 @@ func (s *State) FactionReputation(q FactionReputationQuery) FactionReputations {
 	if s.walkStoppedAtLookBack() {
 		out.CountsFromReason = CrimesCountFromLookBackLimit
 	}
-	asked := map[string]bool{} // each folded name typed, and whether a faction matched it
-	for _, n := range q.Factions {
-		if !blank(n) {
-			asked[foldName(n)] = false
-		}
-	}
+	names := newTypedNames(q.Factions, foldName)
 	for _, r := range c.factions {
-		if len(asked) > 0 {
-			f := foldName(r.Faction)
-			if _, ok := asked[f]; !ok {
+		if names.any() {
+			if !names.match(r.Faction) {
 				continue
 			}
-			asked[f] = true
 		} else if r.Reputation == 0 {
 			out.AtZero++
 			continue
@@ -148,14 +140,6 @@ func (s *State) FactionReputation(q FactionReputationQuery) FactionReputations {
 	slices.SortFunc(out.Records, func(a, b FactionRecord) int {
 		return cmp.Or(cmp.Compare(b.Reputation, a.Reputation), cmp.Compare(a.Faction, b.Faction))
 	})
-	if len(asked) > 0 {
-		out.NotSeen = []string{}
-		for _, n := range q.Factions {
-			if f := foldName(n); !blank(n) && !asked[f] {
-				asked[f] = true // once, however often it was typed
-				out.NotSeen = append(out.NotSeen, strings.TrimSpace(n))
-			}
-		}
-	}
+	out.NotSeen = names.notMatched()
 	return out
 }

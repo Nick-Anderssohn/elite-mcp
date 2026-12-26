@@ -432,16 +432,16 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 	// The shared properties are built by the same code as find_stations'
 	// own, so their schemas are the same.
 	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
-	shared := []string{"reference_system", "max_distance_ly", "reference_system_only", "large_pad_only", "max_arrival_ls",
-		"location", "include_fleet_carriers", "include_settlements", "limit", "page"}
+	shared := append([]string{"reference_system", "max_distance_ly", "reference_system_only", "large_pad_only", "max_arrival_ls",
+		"location", "include_fleet_carriers", "include_settlements", "limit", "page"}, stationFilterNames()...)
 	for _, name := range shared {
 		if !reflect.DeepEqual(props[name], stations[name]) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
 		}
 	}
 
-	// A market search uses every StationQuery field but the services and the
-	// station name, which find_stations asks about.
+	// A market search uses every StationQuery field but the station name,
+	// which find_stations asks about, and the ships and modules.
 	wantProps := append(shared, "commodity", "intent", "min_quantity", "max_age_days", "sort_by", "rare_goods")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
@@ -503,13 +503,27 @@ func testMarketDescriptionRules(t *testing.T) {
 // testMarketLargestAnswerFitsBudget is TestLargestAnswerFitsBudget for
 // find_commodity_markets.
 func testMarketLargestAnswerFitsBudget(t *testing.T) {
+	text, _ := largestMarketAnswer(t)
+	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
+	if len(text) > toolkit.ResultBudgetChars {
+		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
+	}
+}
+
+// largestMarketAnswer returns the text and the decoded answer of the largest
+// answer a search for one commodity can give: the most rows, every number at
+// its widest, and the three covered filters in the call with a note of each at
+// its bound.
+func largestMarketAnswer(t *testing.T) (string, map[string]any) {
+	t.Helper()
 	// The longest names in the game are under 40 characters; these are
 	// longer, so the bound holds with room to spare.
 	long := strings.Repeat("W", 60)
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
-		Market: &search.MarketFilter{Commodity: long, Side: search.SideSell, MinQuantity: 999999999},
+		Market:   &search.MarketFilter{Commodity: long, Side: search.SideSell, MinQuantity: 999999999},
+		Unmapped: stationNotesAtTheBound(),
 	}
 	for i := range search.MaxLimit {
 		p.Stations = append(p.Stations, search.Station{
@@ -522,16 +536,13 @@ func testMarketLargestAnswerFitsBudget(t *testing.T) {
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, withCoveredFilters(map[string]any{
 		"reference_system": long, "commodity": long, "intent": "sell", "limit": search.MaxLimit, "include_fleet_carriers": true,
-	}))
+	})))
 	if rows, _ := got["stations"].([]any); len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
 	}
-	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
-	if len(text) > toolkit.ResultBudgetChars {
-		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
-	}
+	return text, got
 }
 
 // rareGoodsArgs are the arguments of a rare goods search from Sol, with
@@ -933,13 +944,26 @@ func TestRareGoodsTexts(t *testing.T) {
 }
 
 // testMarketRareGoodsLargestAnswerFitsBudget is TestLargestAnswerFitsBudget
-// for a rare goods search of find_commodity_markets: a full page, each row
-// with the most rare goods a row lists and a count of the ones left out.
+// for a rare goods search of find_commodity_markets.
 func testMarketRareGoodsLargestAnswerFitsBudget(t *testing.T) {
+	text, _ := largestRareGoodsAnswer(t)
+	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
+	if len(text) > toolkit.ResultBudgetChars {
+		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
+	}
+}
+
+// largestRareGoodsAnswer returns the text and the decoded answer of the
+// largest answer a rare goods search can give: a full page, each row with the
+// most rare goods a row lists and a count of the ones left out, and the three
+// covered filters in the call with a note of each at its bound.
+func largestRareGoodsAnswer(t *testing.T) (string, map[string]any) {
+	t.Helper()
 	long := strings.Repeat("W", 60)
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
+		Unmapped: stationNotesAtTheBound(),
 	}
 	goods := make([]search.MarketOffer, search.MaxRareGoods)
 	for i := range goods {
@@ -955,14 +979,11 @@ func testMarketRareGoodsLargestAnswerFitsBudget(t *testing.T) {
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, withCoveredFilters(map[string]any{
 		"reference_system": long, "rare_goods": true, "limit": search.MaxLimit, "include_fleet_carriers": true,
-	}))
+	})))
 	if rows, _ := got["stations"].([]any); len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
 	}
-	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
-	if len(text) > toolkit.ResultBudgetChars {
-		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
-	}
+	return text, got
 }

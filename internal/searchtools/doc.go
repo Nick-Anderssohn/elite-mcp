@@ -15,12 +15,7 @@
 // The `page` text of `pageArgs`, which the seven searches share, ends with the
 // sentence that `limit` must stay the same from page to page, since a page
 // starts at `page` times `limit` and the server keeps nothing between calls; a
-// test holds every tool with both `limit` and `page` to it. `find_stations`
-// says, in `blackMarketsAfterTheUpdate`, directly after
-// `servicesAfterTheUpdate`, that since the game's update 4.5.0.0 where a black
-// market is depends on the system's security level and on the criminal
-// factions in it, so a row last updated before it can list a black market the
-// station no longer has.
+// test holds every tool with both `limit` and `page` to it.
 //
 // # The age of a row
 //
@@ -46,71 +41,130 @@
 // `TestAgeTextsSayAFutureTimeHasNoAge` holds every age's text in the listed
 // schemas, that none is required, and the sentence in each description.
 //
-// # Government, type, prohibited goods and record time in find_stations
+// # The shared station filters
 //
-// `find_stations` takes `government`, an enum of `search.AllGovernments`, in
-// which `criminal` is the government the game has shown as Criminal since its
-// update 4.5.0.0 and Spansh and the game's symbol still call Anarchy, and no
-// value is `anarchy`, which stays `find_systems`' security level of no
-// police; `station_types`, an enum of `search.AllStationTypes`, which narrows
-// the stations of the default class while `include_fleet_carriers` and
-// `include_settlements` add carriers and settlements to the types given;
-// `prohibited_commodity`, a free string passed on as typed and resolved by
-// the service against Spansh's list of prohibited goods, whose text says how
-// the name is matched and so is among the texts
-// `TestSearchTextsSayHowANameIsRead` holds; and `updated_after`, a free
-// string. Its description says, in `criminalGovernmentSentence`, directly
-// after `blackMarketsAfterTheUpdate`, what `criminal` is, then that Spansh
-// lists prohibited goods for only some stations, what `updated_after` keeps,
-// and what a row gives; the schema text of `government` says what
-// `criminalGovernmentSentence` says, that `anarchy` is no government here, and
-// that `find_systems` and `system_factions` show Spansh's own word for a
-// government. `TestFindStationsNewTexts` holds every one of these texts word
-// for word.
+// `find_stations`, `find_commodity_markets` and `find_ships_and_modules` take
+// eight station filters from one definition, in `station_filters.go`:
+// `services`, `material_trader`, `technology_broker`, `controlling_faction`,
+// `government`, `station_types`, `prohibited_commodity` and `updated_after`.
+// Each works the same beside a commodity, `rare_goods`, ships or modules, as
+// the domain has it, and a filter added there appears in the three tools. For
+// each filter the definition carries seven things:
 //
-// The tool's own rules of `updated_after`, in `updatedAfter`, come before
-// `checkedStart`, so a call they refuse reads no journal file and sends
-// nothing, as `find_commodity_markets`' own rules do: a value blank once
-// trimmed is none; any other, once trimmed, is an RFC 3339 time with its
-// zone, or a date `YYYY-MM-DD`, read as 00:00:00 UTC of that day, refused
-// otherwise (`updatedAfterNotATime`); and one later than the tool's clock is
-// refused (`updatedAfterLater`), so no window the service cuts from it is
-// inverted.
-// `TestFindStationsUpdatedAfter` and two cases of
+//   - the argument, with its schema text (`stationFilterArgs`);
+//   - its closed list, from `search` (`stationFilterProps`);
+//   - its name in a refusal and in a warning (`stationFilterFields`);
+//   - its mapping to `search.StationQuery` (`apply`);
+//   - its hint for an empty answer (`widen`), given only when the call gave a
+//     value that narrows the search: a blank name or time, and a list that
+//     names every trader, broker, government or type, narrow nothing;
+//   - in its schema text, what a value means where a model must know it;
+//   - for `updated_after`, how it is read and its two refusals
+//     (`updatedAfter`).
+//
+// `station_name` is `find_stations`' own, and `include_settlements` belongs to
+// the two tools whose data settlements have. `TestSharedStationFilters` holds
+// each filter in each tool, from one table, and
+// `TestSharedArgumentsAreTheTables` that the table names every one.
+//
+// Every shared text is one text, and true in the three tools
+// (`TestSharedStationFilterTexts`): the rows of `find_commodity_markets` and
+// `find_ships_and_modules` show no services, government, trader, broker or
+// controlling faction, and `find_ships_and_modules` has no
+// `include_settlements`. So those two descriptions say, in
+// `stationFiltersSentence`, directly before the sentence on fleet carriers,
+// that the filters must hold together with the rest, that no row there shows
+// services, government or a material trader, and that `find_stations` with
+// `station_name` does. The three descriptions each stay at or under 3,799
+// bytes, which leaves 200 for the next filter
+// (`TestStationDescriptionsKeepRoom`).
+//
+// The text of `services` ends with `servicesAfterTheUpdate` and
+// `blackMarketsAfterTheUpdate`, which the description of `find_stations` holds
+// too: that since the game's update 4.5.0.0 no service of the name
+// Interstellar Factors can be asked for, what `record_cleaner` is, and that
+// where a black market is depends on the system's security level and on the
+// criminal factions in it, so a station whose record is older than that can be
+// listed with a black market it no longer has. A struct tag takes no constant,
+// so a test holds the text to the two.
+//
+// In `government`, an enum of `search.AllGovernments`, `criminal` is the
+// government the game has shown as Criminal since its update 4.5.0.0 and
+// Spansh and the game's symbol still call Anarchy, and no value is `anarchy`,
+// which stays `find_systems`' security level of no police; its text says so,
+// and that `find_systems` and `system_factions` show Spansh's own word for a
+// government. `station_types`, an enum of `search.AllStationTypes`, narrows the
+// stations of the default class, while `include_fleet_carriers` and, where the
+// tool has it, `include_settlements` add carriers and settlements to the types
+// given. `prohibited_commodity` is a free string passed on as typed and
+// resolved by the service against Spansh's list of prohibited goods, whose text
+// says how the name is matched and so is among the texts
+// `TestSearchTextsSayHowANameIsRead` holds.
+//
+// `updated_after`, a free string, is a time of the station's whole record, not
+// of its market, shipyard or outfitting data, whose age is `max_age_days`'. A
+// value blank once trimmed is none; any other, once trimmed, is an RFC 3339
+// time with its zone, or a date `YYYY-MM-DD`, read as 00:00:00 UTC of that day,
+// refused otherwise (`updatedAfterNotATime`); and one later than the tool's
+// clock is refused (`updatedAfterLater`), so no window the service cuts from it
+// is inverted. A call is refused by the tool's own question first (for
+// `find_commodity_markets`, neither a commodity nor `rare_goods`, or an
+// argument `rare_goods` refuses; for `find_ships_and_modules`, neither a ship
+// nor a module), then by these rules, and then by the domain's through
+// `checkedStart`, and none of them reads a journal file or sends anything.
+// `TestFindStationsUpdatedAfter`, `TestOrderOfRefusals` and the cases of
 // `TestRefusedArgumentsReadNoJournal` hold them.
 //
-// A row of `find_stations` gives, after `technology_broker`, `government`, in
-// the words of the input's `government`; `allegiance`, in the words of
-// `find_systems`' `allegiance`, absent when Spansh gives none, as it does for
-// nearly every station of an independent faction, so an absent allegiance
-// does not mean there is none; and `body`, shown only when the row's
-// `planetary` is true and Spansh names a body (`surfaceBody`). The three are
-// `find_stations`' own row, not `stationBase`, so the rows of every other
-// station tool do not change. The hint of an empty answer suggests, after the
-// tool's other suggestions of its own, allowing more governments or types
-// when the call names some and not all, and leaving out `prohibited_commodity`
-// or giving an earlier `updated_after` when the call gave one.
+// # What a row of find_stations shows of them
+//
+// The description of `find_stations` says, in `criminalGovernmentSentence`,
+// directly after `blackMarketsAfterTheUpdate`, what `criminal` is, then that
+// Spansh lists prohibited goods for only some stations, what `updated_after`
+// keeps, and what a row gives. `TestFindStationsNewTexts` holds these texts
+// word for word.
+//
+// A row gives, after `technology_broker`, `government`, in the words of the
+// input's `government`; `allegiance`, in the words of `find_systems`'
+// `allegiance`, absent when Spansh gives none, as it does for nearly every
+// station of an independent faction, so an absent allegiance does not mean
+// there is none; and `body`, shown only when the row's `planetary` is true and
+// Spansh names a body (`surfaceBody`). The three are `find_stations`' own row,
+// not `stationBase`, so the rows of every other station tool do not have them.
 //
 // # Warnings of values Spansh lists that the server does not map
 //
-// `find_stations`, `find_systems` and `find_bodies` each embed
-// `unmappedWarnings`, so their answers share one property, `warnings`, with
-// one schema text. `warningsOf` words each of the page's notes
-// (`search.UnmappedNote`), in the page's order, as one warning by one
-// template: Spansh's list, its values each in double quotes with how many more
-// were left out, or, when none is shown, how many there are, that this server
-// does not map them, what is not found by the argument, what the tool's rows
-// show of such a value (`warningWords.rows`), and that the server needs an update to read such a value
-// and the model is to tell the user; a note that names no value, none shown
-// and none left out, gives none. Each tool gives its own subject,
-// stations, systems or bodies whose system has such a value, and its own map
-// of query fields names the argument; a note under `PledgeRole` names
-// `pledge_role` and the row property `power_state`. A note whose field the
-// tool does not map is an error, so no warning names a wrong argument.
-// `warnings` is absent when the page has no note, an empty page keeps its
-// warnings, a search from the player's system is warned as a named one, and a
-// refused call has no page and so no warning. No description of the three
-// tools speaks of the warning. `TestUnmappedWarnings` holds the words, and
+// The five tools with a covered filter, `find_stations`,
+// `find_commodity_markets`, in both its answers, `find_ships_and_modules`,
+// `find_systems` and `find_bodies`, each embed `unmappedWarnings`, so their
+// answers share one property, `warnings`, with one schema text. `warningsOf`
+// words each of the page's notes (`search.UnmappedNote`), in the page's order,
+// as one warning by one template: Spansh's list, its values each in double
+// quotes with how many more were left out, or, when none is shown, how many
+// there are, that this server does not map them, what is not found by the
+// argument, what the tool's rows show of such a value, and that the server
+// needs an update to read such a value and the model is to tell the user; a
+// note that names no value, none shown and none left out, gives none.
+//
+// What a warning says of the rows is the one part that varies, and it must be
+// true of the tool's rows. A tool gives it for each covered query field, in
+// `warningWords.rows`: `rowsShowNo` where the row has the property and leaves
+// it out for such a value, as in `find_stations`, `find_bodies` and
+// `find_systems`; `rowsNeverHaveIt`, which is nothing, where no row has the
+// property, as in the market and the ship search; and `rowsShowSpanshsWord` for
+// a property that keeps Spansh's own word, mapped or not. The words of the
+// three station searches come from the shared definition
+// (`stationFilterWarnings`). `TestWarningWordsAreTrue` holds the words of every
+// covered filter of each tool to what a row shows of a made-up value.
+//
+// Each tool gives its own subject, stations, systems or bodies whose system
+// has such a value, and its own map of query fields names the argument; a note
+// under `PledgeRole` names `pledge_role` and the row property `power_state`. A
+// note whose field the tool does not map, or gives no words for, is an error,
+// so no warning names a wrong argument. `warnings` is absent when the page has
+// no note, an empty page keeps its warnings, a search from the player's system
+// is warned as a named one, and a refused call has no page and so no warning.
+// No description of the five tools speaks of the warning.
+// `TestUnmappedWarnings` holds the words, and
 // `TestLargestAnswersHoldTheWarnings` that the largest answers the budget
 // tests measure hold every warning at its bound.
 //
@@ -175,8 +229,9 @@
 // out and no list cut. `find_systems` takes `factions_present`,
 // `controlling_faction` and `factions_absent`, shows `systems_scanned` and
 // `systems_dropped` only with `factions_absent`, and pages through Spansh's
-// rows, not the rows shown; `find_stations` takes `controlling_faction` and
-// every row gives `controlling_faction`.
+// rows, not the rows shown; the three station searches take
+// `controlling_faction`, and every row of `find_stations` gives
+// `controlling_faction`.
 //
 // # Powerplay in find_systems
 //
@@ -274,7 +329,7 @@
 //
 // Every time shown beside faction data is the record's `updated_at`, said to
 // be one time for the whole record. A faction's name is not matched against a
-// whole list, so its four schema texts say "ignoring case" and that the name
+// whole list, so its six schema texts say "ignoring case" and that the name
 // is sent to Spansh, in one run of words a test, `TestFactionNameTexts`, holds
 // them to, and they are exempt from `namesMatchedIgnoring` as `station_name`
 // is.

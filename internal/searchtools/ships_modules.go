@@ -35,6 +35,7 @@ var findShipsAndModulesDescription = "Finds Elite Dangerous stations near a refe
 	"The data comes from " + sourceName + " and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, " +
 	"and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. " +
 	ageUnknownSentence +
+	stationFiltersSentence +
 	"Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. " +
 	referenceSystemOnlySentence +
 	referenceSystemSentence +
@@ -58,10 +59,11 @@ const neitherShipsNorModules = "The call names no ship and no module, so there i
 	"To find stations that have a shipyard or outfitting at all, use find_stations with its services."
 
 // findShipsAndModulesInput is the tool's arguments: the shared station
-// arguments, without the settlements switch, and what the station must
-// sell.
+// arguments, without the settlements switch, the shared station filters, and
+// what the station must sell.
 type findShipsAndModulesInput struct {
 	stationArgs
+	stationFilterArgs
 	Ships      []string    `json:"ships,omitempty" jsonschema:"Ships the station's shipyard must sell; it must sell every one. Each name is matched against Spansh's ship names, ignoring case, spaces and punctuation, for example Python Mk II."`
 	Modules    []moduleArg `json:"modules,omitempty" jsonschema:"Modules the station's outfitting must sell; it must sell every one."`
 	MaxAgeDays int         `json:"max_age_days,omitempty" jsonschema:"How old the shipyard or outfitting data may be, in days. Older data is never shown."`
@@ -79,6 +81,7 @@ type findShipsAndModulesOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
 	playerLocation
 	Stations []shipsModulesRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched."`
+	unmappedWarnings
 	pageInfo
 }
 
@@ -116,7 +119,7 @@ type moduleOfferOut struct {
 // find_ships_and_modules sets, by the name an InvalidQueryError gives it, to
 // the property that sets it, for error wording. A module filter's fields are
 // named as the Props keys name them, by the list and the item property.
-var shipsModulesQueryFields = with(stationArgFields, map[string]string{
+var shipsModulesQueryFields = with(stationArgFields, stationFilterFields, map[string]string{
 	"Ships":          "ships",
 	"Modules":        "modules",
 	"Modules.Name":   "modules.name",
@@ -124,6 +127,10 @@ var shipsModulesQueryFields = with(stationArgFields, map[string]string{
 	"Modules.Rating": "modules.rating",
 	"MaxAgeDays":     "max_age_days",
 })
+
+// shipsModulesWarnings is what find_ships_and_modules' warnings say that is
+// its own: no row has a property of a covered filter.
+var shipsModulesWarnings = stationFilterWarnings(shipsModulesQueryFields, rowsNeverHaveIt)
 
 // findShipsAndModulesDef returns the tool's Def. Every enum list, limit and
 // default comes from package search.
@@ -135,7 +142,7 @@ func findShipsAndModulesDef() toolkit.Def {
 		Name:        findShipsAndModulesName,
 		Description: findShipsAndModulesDescription,
 		OpenWorld:   true,
-		Props: with(stationArgProps(), map[string]toolkit.Prop{
+		Props: with(stationArgProps(), stationFilterProps(), map[string]toolkit.Prop{
 			"ships":          {MaxItems: &maxShips},
 			"modules":        {MaxItems: &maxModules},
 			"modules.class":  {Min: &minClass, Max: &maxClass},
@@ -152,14 +159,19 @@ func addFindShipsAndModules(s *mcp.Server, svc Searcher, now func() time.Time, s
 		if len(in.Ships) == 0 && len(in.Modules) == 0 {
 			return findShipsAndModulesOutput{}, toolkit.UserError(neitherShipsNorModules)
 		}
+		// Then the rules of updated_after, and then the domain's.
+		after, err := in.updatedAfter(now())
+		if err != nil {
+			return findShipsAndModulesOutput{}, err
+		}
 		unread := in
 		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
-		ref, from, err := checkedStart(ctx, st, shipsModulesQuery(unread), shipsModulesQueryFields, in.ReferenceSystem, referenceArg)
+		ref, from, err := checkedStart(ctx, st, shipsModulesQuery(unread, after), shipsModulesQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findShipsAndModulesOutput{}, err
 		}
 		in.ReferenceSystem = ref
-		p, err := svc.Stations(ctx, shipsModulesQuery(in))
+		p, err := svc.Stations(ctx, shipsModulesQuery(in, after))
 		if err != nil {
 			return findShipsAndModulesOutput{}, from.toolError(err, shipsModulesQueryFields)
 		}
@@ -174,9 +186,11 @@ func addFindShipsAndModules(s *mcp.Server, svc Searcher, now func() time.Time, s
 }
 
 // shipsModulesQuery maps the arguments to the domain query, field by field.
-// Settlements stay left out: the tool has no switch for them.
-func shipsModulesQuery(in findShipsAndModulesInput) search.StationQuery {
+// Settlements stay left out: the tool has no switch for them. updatedAfter is
+// the time updated_after was read as, the zero time for none.
+func shipsModulesQuery(in findShipsAndModulesInput, updatedAfter time.Time) search.StationQuery {
 	q := in.stationArgs.query()
+	in.stationFilterArgs.apply(&q, updatedAfter)
 	q.Ships = slices.Clone(in.Ships)
 	for _, m := range in.Modules {
 		q.Modules = append(q.Modules, search.ModuleFilter{Name: m.Name, Class: m.Class, Rating: m.Rating})
@@ -185,14 +199,20 @@ func shipsModulesQuery(in findShipsAndModulesInput) search.StationQuery {
 	return q
 }
 
-// shipsModulesOutput maps a page to the answer. now is the time ages are
-// measured from. A row without an offer for the part asked for cannot come
-// from search.Service, which verifies every row; it is an error.
+// shipsModulesOutput maps a page to the answer, with a warning for each of the
+// page's notes. now is the time ages are measured from. A row without an offer
+// for the part asked for cannot come from search.Service, which verifies every
+// row; it is an error.
 func shipsModulesOutput(in findShipsAndModulesInput, p search.StationPage, now time.Time) (findShipsAndModulesOutput, error) {
+	warnings, err := warningsOf(p.Unmapped, shipsModulesWarnings)
+	if err != nil {
+		return findShipsAndModulesOutput{}, err
+	}
 	out := findShipsAndModulesOutput{
-		ReferenceSystem: p.Reference.Name,
-		Stations:        make([]shipsModulesRow, 0, len(p.Stations)), // never nil: nil encodes as null
-		pageInfo:        pageInfoOf(p, widenShipsAndModules(in)),
+		ReferenceSystem:  p.Reference.Name,
+		Stations:         make([]shipsModulesRow, 0, len(p.Stations)), // never nil: nil encodes as null
+		unmappedWarnings: unmappedWarnings{Warnings: warnings},
+		pageInfo:         pageInfoOf(p, widenShipsAndModules(in)),
 	}
 	ships, modules := len(in.Ships) > 0, len(in.Modules) > 0
 	for i, st := range p.Stations {
@@ -250,5 +270,6 @@ func widenShipsAndModules(in findShipsAndModulesInput) []string {
 	if slices.ContainsFunc(in.Modules, func(m moduleArg) bool { return m.Class != nil || m.Rating != "" }) {
 		own = append(own, "leave out a module's class or rating")
 	}
+	own = append(own, in.stationFilterArgs.widen()...)
 	return in.stationArgs.widen(own...)
 }

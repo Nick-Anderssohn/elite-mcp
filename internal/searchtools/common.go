@@ -268,11 +268,12 @@ func strs[T ~string](vs []T) []string {
 	return out
 }
 
-// unmappedWarnings is the part of an answer of the three tools with a
-// covered filter, find_stations, find_systems and find_bodies, that says a list of the source's, for a filter
+// unmappedWarnings is the part of an answer of the five tools with a covered
+// filter, find_stations, find_commodity_markets, find_ships_and_modules,
+// find_systems and find_bodies, that says a list of the source's, for a filter
 // the search used, holds values this server does not map: one warning for each
 // of the page's notes, in the page's order (warningsOf). The schema text is
-// one text in the three tools, since the three embed this one type; it says
+// one text in the five tools, since the five embed this one type; it says
 // nothing of what a row shows, which differs from tool to tool.
 type unmappedWarnings struct {
 	Warnings []string `json:"warnings,omitempty" jsonschema:"Present only when Spansh's list for a filter this search used holds a value this server does not map. Each warning names the list and the values, says that what has such a value is not found by that filter, and that the server needs an update to read such a value."`

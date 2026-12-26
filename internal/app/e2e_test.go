@@ -610,7 +610,11 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"market_max_age_zero", "find_commodity_markets", market(map[string]any{"max_age_days": 0})},
 		{"market_max_age_above_limit", "find_commodity_markets", market(map[string]any{"max_age_days": search.MaxAgeDaysLimit + 1})},
 		{"market_unknown_sort", "find_commodity_markets", market(map[string]any{"sort_by": "rating"})},
-		{"market_services", "find_commodity_markets", market(map[string]any{"services": []string{"refuel"}})},
+		// The market and the ship search take find_stations' filters but its
+		// station_name, with the same closed lists and refusals.
+		{"market_station_name", "find_commodity_markets", market(map[string]any{"station_name": "Abraham Lincoln"})},
+		{"market_government_anarchy", "find_commodity_markets", market(map[string]any{"government": []string{"anarchy"}})},
+		{"market_updated_after_in_the_future", "find_commodity_markets", market(map[string]any{"updated_after": "2999-01-01T00:00:00Z"})},
 		{"market_rare_goods_with_commodity", "find_commodity_markets", rareGoods(map[string]any{"commodity": "Tritium"})},
 		{"market_rare_goods_to_sell", "find_commodity_markets", rareGoods(map[string]any{"intent": "sell"})},
 		{"market_rare_goods_min_quantity", "find_commodity_markets", rareGoods(map[string]any{"min_quantity": 5})},
@@ -627,7 +631,9 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"module_unknown_property", shipsTool, ships(map[string]any{"modules": module(map[string]any{"mount": "fixed"})})},
 		{"ships_max_age_zero", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "max_age_days": 0})},
 		{"ships_include_settlements", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "include_settlements": true})},
-		{"ships_services", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "services": []string{"refuel"}})},
+		{"ships_station_name", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "station_name": "Abraham Lincoln"})},
+		{"ships_government_anarchy", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "government": []string{"anarchy"}})},
+		{"ships_updated_after_that_is_no_time", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "updated_after": "last tuesday"})},
 		{"bodies_no_reference_system", bodiesTool, map[string]any{"landable": true}},
 		{"bodies_landable_not_a_boolean", bodiesTool, bodies(map[string]any{"landable": "yes"})},
 		{"bodies_materials_too_many", bodiesTool, bodies(map[string]any{"materials": materials(search.MaxMaterials+1, nil)})},

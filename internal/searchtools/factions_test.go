@@ -13,8 +13,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// The tests of the arguments of find_systems and find_stations that name a
-// minor faction, of the factions a row of find_systems shows and of what a
+// The tests of the arguments of find_systems and the station searches that name
+// a minor faction, of the factions a row of find_systems shows and of what a
 // row of find_stations says controls the station. The factions are the
 // game's own, as Spansh spells them, or made up.
 
@@ -36,8 +36,14 @@ var factionArgs = []struct{ tool, prop, start string }{
 		"a page can then hold fewer rows than limit, or none, while next_page says the search goes on, " +
 		"and total counts the systems before any was left out. " +
 		"A faction named here may not be named in factions_present or controlling_faction too. Each name is "},
-	{findStations, "controlling_faction", "The minor faction that must control the station, by its name, for example Mother Gaia. The name is "},
+	{findStations, "controlling_faction", stationFactionStart},
+	{findCommodityMarkets, "controlling_faction", stationFactionStart},
+	{findShipsAndModules, "controlling_faction", stationFactionStart},
 }
+
+// stationFactionStart is what the text of controlling_faction starts with in
+// the three station searches.
+const stationFactionStart = "The minor faction that must control the station, by its name, for example Mother Gaia. The name is "
 
 // factionPage is a page of one system, Sol, whose two factions are both
 // shown: the controlling one and another, each with the whole entry the

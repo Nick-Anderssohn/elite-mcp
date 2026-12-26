@@ -652,8 +652,8 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 	// own, so their schemas are the same. The settlements switch is not
 	// among them.
 	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
-	shared := []string{"reference_system", "max_distance_ly", "reference_system_only", "large_pad_only", "max_arrival_ls",
-		"location", "include_fleet_carriers", "limit", "page"}
+	shared := append([]string{"reference_system", "max_distance_ly", "reference_system_only", "large_pad_only", "max_arrival_ls",
+		"location", "include_fleet_carriers", "limit", "page"}, stationFilterNames()...)
 	for _, name := range shared {
 		if !reflect.DeepEqual(props[name], stations[name]) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
@@ -730,15 +730,28 @@ func testShipsDescriptionRules(t *testing.T) {
 }
 
 // testShipsLargestAnswerFitsBudget is TestLargestAnswerFitsBudget for
-// find_ships_and_modules. It builds the true maximum the domain's bounds
+// find_ships_and_modules.
+func testShipsLargestAnswerFitsBudget(t *testing.T) {
+	text, _ := largestShipsAnswer(t)
+	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
+	if len(text) > toolkit.ResultBudgetChars {
+		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
+	}
+}
+
+// largestShipsAnswer returns the text and the decoded answer of the largest
+// answer find_ships_and_modules can give, the true maximum the domain's bounds
 // allow: the most rows, ships and modules both asked for, the most ships
 // with an offer each, the most module offers a row keeps, every price,
-// time and count at its widest, and names longer than any in the game.
-func testShipsLargestAnswerFitsBudget(t *testing.T) {
+// time and count at its widest, names longer than any in the game, and the
+// three covered filters in the call with a note of each at its bound.
+func largestShipsAnswer(t *testing.T) (string, map[string]any) {
+	t.Helper()
 	long := strings.Repeat("W", 60)
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
+		Unmapped: stationNotesAtTheBound(),
 	}
 	var ships []string
 	var shipOffers []search.ShipOffer
@@ -770,10 +783,10 @@ func testShipsLargestAnswerFitsBudget(t *testing.T) {
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, withCoveredFilters(map[string]any{
 		"reference_system": long, "ships": ships, "modules": modulesAsked,
 		"limit": search.MaxLimit, "include_fleet_carriers": true,
-	}))
+	})))
 	rows, _ := got["stations"].([]any)
 	if len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
@@ -789,8 +802,5 @@ func testShipsLargestAnswerFitsBudget(t *testing.T) {
 	if offer, _ := m[0].(map[string]any); offer["ship"] != long {
 		t.Fatalf("a module offer carries ship %v, want the %d-character name", offer["ship"], len(long))
 	}
-	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
-	if len(text) > toolkit.ResultBudgetChars {
-		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
-	}
+	return text, got
 }

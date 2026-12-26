@@ -216,14 +216,18 @@ const (
 		"find_systems and system_factions show Spansh's own word for a government, such as Anarchy."
 	stationTypesText = "Types of station; the station must be of one of them. " +
 		"Each is Spansh's name for the type, as a row's type gives it, in lower case with _ for a space, for example planetary_port for Planetary Port. " +
-		"Fleet carriers and on-foot settlements are no types here: include_fleet_carriers and include_settlements add them to the types given."
+		"Fleet carriers and on-foot settlements are no types here: include_fleet_carriers adds carriers to the types given, " +
+		"and include_settlements, in the tools that have it, adds settlements."
 	prohibitedCommodityText = "A commodity the station must prohibit, by its name, for example Narcotics. " +
 		"It is matched against Spansh's list of prohibited goods, ignoring case, spaces and punctuation; " +
 		"a name the list lacks is refused, and the refusal gives the names to choose from. " +
 		"Spansh lists prohibited goods for only some stations, so a station it leaves out may prohibit the commodity too. " +
 		"A row does not list the goods a station prohibits."
 	updatedAfterText = "Only stations whose record Spansh last updated at or after this time and no later than now, " +
-		"so a record dated in the future is left out. Give a time with its zone, for example 2026-12-09T07:00:00Z, " +
+		"so a record dated in the future is left out. " +
+		"It is the time of the station's whole record, which a row of find_stations gives as updated_at; " +
+		"the age of its market, shipyard or outfitting data is max_age_days', in the tools that have it. " +
+		"Give a time with its zone, for example 2026-12-09T07:00:00Z, " +
 		"or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused."
 	rowGovernmentText = "The government of what controls the station, most often a minor faction, in the words of the input's government: " +
 		"criminal for what Spansh calls Anarchy. Absent when Spansh gives none, or gives one this server does not know."
@@ -247,7 +251,7 @@ func TestFindStationsNewTexts(t *testing.T) {
 			t.Errorf("the description does not start %q: %q", first, d)
 		}
 		// The four sentences come directly after the one on black markets.
-		after := "so a row last updated before that day can list black_market for a station that no longer has one. " +
+		after := "so a station whose record Spansh last updated before that day can be listed with black_market though it no longer has one. " +
 			"criminal is the government the game has shown as Criminal since its update 4.5.0.0, which Spansh and the game's symbol still call Anarchy. " +
 			"Spansh lists prohibited goods for only some stations. " +
 			"updated_after keeps stations whose record Spansh updated since a given time. " +

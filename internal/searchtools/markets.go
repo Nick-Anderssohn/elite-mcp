@@ -52,6 +52,7 @@ var findCommodityMarketsDescription = "Finds Elite Dangerous station markets nea
 	"Market data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. " +
 	"The data comes from " + sourceName + " and is reported by players: each row gives market_updated_at and market_age_hours, and an answer should say how old its data is. " +
 	ageUnknownSentence +
+	stationFiltersSentence +
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true; " +
 	"carrier prices and stock change quickly, and carriers move. " +
 	referenceSystemOnlySentence +
@@ -66,14 +67,15 @@ const noMarketQuestion = "The call names no commodity and does not set rare_good
 	"Name a commodity and an intent, or set rare_goods to true for the stations that rare goods come from, and call again."
 
 // findCommodityMarketsInput is the tool's arguments: the shared station
-// arguments, the settlements switch, and the market question: one commodity
-// to buy or sell, or the stations rare goods come from. commodity, intent,
-// max_age_days and sort_by have no schema default, so a call that leaves
-// one out reaches the handler as zero, and Normalize applies the default of
-// the search asked for.
+// arguments, the settlements switch, the shared station filters, and the
+// market question: one commodity to buy or sell, or the stations rare goods
+// come from. commodity, intent, max_age_days and sort_by have no schema
+// default, so a call that leaves one out reaches the handler as zero, and
+// Normalize applies the default of the search asked for.
 type findCommodityMarketsInput struct {
 	stationArgs
 	settlementArg
+	stationFilterArgs
 	Commodity   string             `json:"commodity,omitempty" jsonschema:"The commodity's name, for example Tritium. It is matched against Spansh's names, ignoring case, spaces and punctuation. Left out when rare_goods is true."`
 	Intent      search.TradeSide   `json:"intent,omitempty" jsonschema:"buy: the player wants to buy the commodity, so find stations that sell it. sell: the player wants to sell it, so find stations that buy it. Required with a commodity; with rare_goods it is left out or buy."`
 	MinQuantity int                `json:"min_quantity,omitempty" jsonschema:"Least stock when buying, or least demand when selling, in units. The default depends on intent, as the tool description says. Refused with rare_goods."`
@@ -90,6 +92,7 @@ type findCommodityMarketsOutput struct {
 	Intent    search.TradeSide `json:"intent" jsonschema:"buy or sell, as asked; buy for a rare goods search."`
 	RareGoods bool             `json:"rare_goods,omitempty" jsonschema:"True when the search was for the stations that rare goods come from. Absent otherwise."`
 	Stations  []marketRow      `json:"stations" jsonschema:"The stations found, in the order asked for. Empty when nothing matched."`
+	unmappedWarnings
 	pageInfo
 }
 
@@ -120,7 +123,7 @@ type homeRareGood struct {
 // marketQueryFields maps each StationQuery and MarketFilter field
 // find_commodity_markets sets, by its Go name, to the property that sets it,
 // for error wording.
-var marketQueryFields = with(stationArgFields, map[string]string{
+var marketQueryFields = with(stationArgFields, stationFilterFields, map[string]string{
 	"Commodity":     "commodity",
 	"Side":          "intent",
 	"MinQuantity":   "min_quantity",
@@ -128,6 +131,10 @@ var marketQueryFields = with(stationArgFields, map[string]string{
 	"Sort":          "sort_by",
 	"HomeRareGoods": "rare_goods",
 })
+
+// marketWarnings is what find_commodity_markets' warnings say that is its
+// own, for either search: no row has a property of a covered filter.
+var marketWarnings = stationFilterWarnings(marketQueryFields, rowsNeverHaveIt)
 
 // The floor of min_quantity. Normalize reads 0 as the default and rejects
 // negatives, so a floor of 1 cannot disagree with it. A minimum quantity of
@@ -147,7 +154,7 @@ func findCommodityMarketsDef() toolkit.Def {
 		Name:        findCommodityMarketsName,
 		Description: findCommodityMarketsDescription,
 		OpenWorld:   true,
-		Props: with(stationArgProps(), settlementArgProps(), map[string]toolkit.Prop{
+		Props: with(stationArgProps(), settlementArgProps(), stationFilterProps(), map[string]toolkit.Prop{
 			"intent":       {Enum: strs(search.AllTradeSides())},
 			"min_quantity": {Min: &floorQuantity},
 			"max_age_days": {Min: &floorAgeDays, Max: &maxAge},
@@ -159,21 +166,26 @@ func findCommodityMarketsDef() toolkit.Def {
 
 func addFindCommodityMarkets(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findCommodityMarketsDef(), func(ctx context.Context, in findCommodityMarketsInput) (findCommodityMarketsOutput, error) {
-		// The tool's own rules come first, and then the domain's rules of
-		// the arguments, such as a commodity with no intent, checked with a
-		// stand-in for a system the call did not name: a call either
-		// refuses reads no journal file and sends nothing.
+		// The tool's own question comes first, then the rules of
+		// updated_after, and then the domain's rules of the arguments, such
+		// as a commodity with no intent, checked with a stand-in for a
+		// system the call did not name: a call any of them refuses reads no
+		// journal file and sends nothing.
 		if err := in.check(); err != nil {
+			return findCommodityMarketsOutput{}, err
+		}
+		after, err := in.updatedAfter(now())
+		if err != nil {
 			return findCommodityMarketsOutput{}, err
 		}
 		unread := in
 		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
-		ref, from, err := checkedStart(ctx, st, marketQuery(unread), marketQueryFields, in.ReferenceSystem, referenceArg)
+		ref, from, err := checkedStart(ctx, st, marketQuery(unread, after), marketQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findCommodityMarketsOutput{}, err
 		}
 		in.ReferenceSystem = ref
-		p, err := svc.Stations(ctx, marketQuery(in))
+		p, err := svc.Stations(ctx, marketQuery(in, after))
 		if err != nil {
 			return findCommodityMarketsOutput{}, from.toolError(err, marketQueryFields)
 		}
@@ -236,9 +248,11 @@ func (in findCommodityMarketsInput) refusedWithRareGoods() []string {
 
 // marketQuery maps the arguments to the domain query, field by field: a
 // market part for a commodity, or HomeRareGoods with no market part.
-func marketQuery(in findCommodityMarketsInput) search.StationQuery {
+// updatedAfter is the time updated_after was read as, the zero time for none.
+func marketQuery(in findCommodityMarketsInput, updatedAfter time.Time) search.StationQuery {
 	q := in.stationArgs.query()
 	in.settlementArg.apply(&q)
+	in.stationFilterArgs.apply(&q, updatedAfter)
 	if in.RareGoods {
 		q.HomeRareGoods = true
 	} else {
@@ -253,25 +267,31 @@ func marketQuery(in findCommodityMarketsInput) search.StationQuery {
 	return q
 }
 
-// marketsOutput maps a page to the answer. now is the time ages are measured
-// from. The commodity and the side come from the page, as the search ran
-// them, so the answer shows the source's exact name even with no rows. A
-// page without its market part, or a row without its offer, cannot come from
-// search.Service, which verifies both; either is an error. A rare goods
-// search has a mapping of its own.
+// marketsOutput maps a page to the answer, with a warning for each of the
+// page's notes. now is the time ages are measured from. The commodity and the
+// side come from the page, as the search ran them, so the answer shows the
+// source's exact name even with no rows. A page without its market part, or a
+// row without its offer, cannot come from search.Service, which verifies both;
+// either is an error. A rare goods search has a mapping of its own.
 func marketsOutput(in findCommodityMarketsInput, p search.StationPage, now time.Time) (findCommodityMarketsOutput, error) {
+	list, err := warningsOf(p.Unmapped, marketWarnings)
+	if err != nil {
+		return findCommodityMarketsOutput{}, err
+	}
+	warnings := unmappedWarnings{Warnings: list}
 	if in.RareGoods {
-		return rareGoodsOutput(in, p, now)
+		return rareGoodsOutput(in, p, warnings, now)
 	}
 	if p.Market == nil {
 		return findCommodityMarketsOutput{}, fmt.Errorf("searchtools: the page of a market search has no market part")
 	}
 	out := findCommodityMarketsOutput{
-		ReferenceSystem: p.Reference.Name,
-		Commodity:       p.Market.Commodity,
-		Intent:          p.Market.Side,
-		Stations:        make([]marketRow, 0, len(p.Stations)), // never nil: nil encodes as null
-		pageInfo:        pageInfoOf(p, widenMarkets(in)),
+		ReferenceSystem:  p.Reference.Name,
+		Commodity:        p.Market.Commodity,
+		Intent:           p.Market.Side,
+		Stations:         make([]marketRow, 0, len(p.Stations)), // never nil: nil encodes as null
+		unmappedWarnings: warnings,
+		pageInfo:         pageInfoOf(p, widenMarkets(in)),
 	}
 	for i, st := range p.Stations {
 		if st.Market == nil {
@@ -283,19 +303,20 @@ func marketsOutput(in findCommodityMarketsInput, p search.StationPage, now time.
 }
 
 // rareGoodsOutput maps the page of a search for the stations rare goods come
-// from. A page with a market part, or a row with no rare good, cannot come
-// from search.Service, which refuses the one and verifies the other; either
-// is an error.
-func rareGoodsOutput(in findCommodityMarketsInput, p search.StationPage, now time.Time) (findCommodityMarketsOutput, error) {
+// from, with warnings, those of the page. A page with a market part, or a row
+// with no rare good, cannot come from search.Service, which refuses the one
+// and verifies the other; either is an error.
+func rareGoodsOutput(in findCommodityMarketsInput, p search.StationPage, warnings unmappedWarnings, now time.Time) (findCommodityMarketsOutput, error) {
 	if p.Market != nil {
 		return findCommodityMarketsOutput{}, fmt.Errorf("searchtools: the page of a rare goods search has a market part")
 	}
 	out := findCommodityMarketsOutput{
-		ReferenceSystem: p.Reference.Name,
-		Intent:          search.SideBuy,
-		RareGoods:       true,
-		Stations:        make([]marketRow, 0, len(p.Stations)), // never nil: nil encodes as null
-		pageInfo:        pageInfoOf(p, widenMarkets(in)),
+		ReferenceSystem:  p.Reference.Name,
+		Intent:           search.SideBuy,
+		RareGoods:        true,
+		Stations:         make([]marketRow, 0, len(p.Stations)), // never nil: nil encodes as null
+		unmappedWarnings: warnings,
+		pageInfo:         pageInfoOf(p, widenMarkets(in)),
 	}
 	for i, st := range p.Stations {
 		if len(st.RareGoods) == 0 {
@@ -347,5 +368,6 @@ func widenMarkets(in findCommodityMarketsInput) []string {
 	if !in.RareGoods && in.MinQuantity > in.Intent.DefaultMinQuantity() {
 		own = append(own, "lower min_quantity")
 	}
+	own = append(own, in.stationFilterArgs.widen()...)
 	return append(in.stationArgs.widen(own...), in.settlementArg.widen()...)
 }

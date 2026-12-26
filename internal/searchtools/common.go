@@ -165,6 +165,41 @@ func (f pageFacts) nav(k searchKind, widen []string) pageNav {
 	return nav
 }
 
+// scanNav is nav for a search whose filter the server applies itself, after
+// the source has answered. scan is what the page looked at and left out, or
+// nil when the search has no such filter: the page then has f's own nav and
+// no counts. With it the envelope follows the rows the source returned, not
+// the rows shown: next_page is given when the source's answer goes on,
+// however many rows were left out, widen is used only when the page looked at
+// no row, and any other page has the hint of scanHint, which leftOut is
+// for. The counts are scan's, as pointers, so that an answer shows a true 0.
+func (f pageFacts) scanNav(k searchKind, widen []string, scan *search.AbsentScan, leftOut string) (nav pageNav, scanned, dropped *int) {
+	if scan == nil {
+		return f.nav(k, widen), nil, nil
+	}
+	counts := *scan
+	f.rows = counts.Scanned
+	nav = f.nav(k, widen)
+	if counts.Scanned > 0 {
+		nav.Hint = scanHint(k, counts, leftOut, nav.NextPage != nil)
+	}
+	return nav, &counts.Scanned, &counts.Dropped
+}
+
+// scanHint is the hint of a page that looked at rows of the source's answer
+// and left some out: what it looked at and left out, what total counts, and
+// whether the source's answer goes on after the page, which more says.
+// leftOut follows the number left out and says what they are. The hint claims
+// nothing of a row the page did not look at.
+func scanHint(k searchKind, scan search.AbsentScan, leftOut string, more bool) string {
+	hint := fmt.Sprintf("This page looked at %d %s of %s's answer and left out %d %s. "+
+		"total counts the %s before any was left out. ", scan.Scanned, k.many, sourceName, scan.Dropped, leftOut, k.many)
+	if more {
+		return hint + "The scan stopped at the end of this page and says nothing of the " + k.many + " after it: ask for next_page to go on."
+	}
+	return hint + "The scan reached the end of " + sourceName + "'s answer for this search."
+}
+
 // hasMore reports whether a page after f holds results. When Spansh stopped
 // counting, a full page may be followed by more even where the total says
 // not.

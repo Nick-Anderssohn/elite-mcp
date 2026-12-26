@@ -138,13 +138,14 @@
 // `include_fleet_carriers` (`search.ProblemNeedsFleetCarriers`), before any
 // journal file is read and before any request. The service leaves the other
 // carriers out after Spansh has answered, so the answer pages through Spansh's
-// rows and not the rows shown, as `find_systems` does with `factions_absent`.
+// rows and not the rows shown, as `find_systems` does with `factions_absent`;
+// the rule and the hint of both are `pageFacts.scanNav`'s.
 // `pageInfoOf` reads that from the page's `CarrierScan`, never from the
 // arguments: with it, `stations_scanned` and `stations_dropped` are shown, 0
 // included; `next_page` is given whenever Spansh's answer goes on, on a page
 // with no row too; and `hint` says what the page looked at and left out, that
 // `total` counts the stations before that, and whether Spansh's answer goes on
-// (`carrierScanHint`). A page that looked at no station has the hint of any
+// (`scanHint`). A page that looked at no station has the hint of any
 // empty answer, and a call without the argument has neither count and the hints
 // it had. `TestCarrierDockingAccessArgument` holds all of it in each search.
 //

@@ -173,13 +173,14 @@ type pageInfo struct {
 	pageNav
 }
 
+// carriersLeftOut says what a search with carrier_docking_access leaves out,
+// for the hint of its pages.
+const carriersLeftOut = "fleet carriers whose docking access is not among those carrier_docking_access names"
+
 // pageInfoOf describes p. widen is what the tool suggests to widen the
 // search, used only when p has no rows. When p's CarrierScan says that
 // carriers were left out by their docking access, the envelope follows the
-// rows Spansh returned, not the rows shown: next_page is given when Spansh's
-// answer goes on, however many rows were left out, widen is used only when the
-// page looked at no station, and any other page has the hint of
-// carrierScanHint.
+// rows Spansh returned, by the rule of pageFacts.scanNav.
 func pageInfoOf(p search.StationPage, widen []string) pageInfo {
 	f := pageFacts{
 		reference: p.Reference.Name,
@@ -187,30 +188,6 @@ func pageInfoOf(p search.StationPage, widen []string) pageInfo {
 		page: p.Page, limit: p.Limit,
 		rows: len(p.Stations),
 	}
-	if p.CarrierScan == nil {
-		return pageInfo{Total: p.Total, pageNav: f.nav(stationKind, widen)}
-	}
-	scanned, dropped := p.CarrierScan.Scanned, p.CarrierScan.Dropped
-	f.rows = scanned
-	info := pageInfo{Total: p.Total, StationsScanned: &scanned, StationsDropped: &dropped, pageNav: f.nav(stationKind, widen)}
-	if scanned > 0 {
-		info.Hint = carrierScanHint(scanned, dropped, info.NextPage != nil)
-	}
-	return info
-}
-
-// carrierScanHint is the hint of a page of a search with
-// carrier_docking_access that looked at scanned stations of Spansh's answer
-// and left out dropped of them: what it looked at and left out, what total
-// counts, and whether Spansh's answer goes on after the page, which more says.
-// It claims nothing of a station the page did not look at. A page that looked
-// at none has the hint of an empty page instead.
-func carrierScanHint(scanned, dropped int, more bool) string {
-	hint := fmt.Sprintf("This page looked at %d stations of %s's answer and left out %d fleet carriers "+
-		"whose docking access is not among those carrier_docking_access names. "+
-		"total counts the stations before any was left out. ", scanned, sourceName, dropped)
-	if more {
-		return hint + "The scan stopped at the end of this page and says nothing of the stations after it: ask for next_page to go on."
-	}
-	return hint + "The scan reached the end of " + sourceName + "'s answer for this search."
+	nav, scanned, dropped := f.scanNav(stationKind, widen, p.CarrierScan, carriersLeftOut)
+	return pageInfo{Total: p.Total, StationsScanned: scanned, StationsDropped: dropped, pageNav: nav}
 }

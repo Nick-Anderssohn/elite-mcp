@@ -604,9 +604,9 @@ func rareGoodsPage() search.StationPage {
 	}
 }
 
-// normalised returns q as search.StationQuery.Normalize leaves it, failing
-// the test when it is refused.
-func normalised(t *testing.T, q search.StationQuery) search.StationQuery {
+// normalised returns q, a query of any search, as its Normalize leaves it,
+// failing the test when it is refused.
+func normalised[Q interface{ Normalize() (Q, error) }](t *testing.T, q Q) Q {
 	t.Helper()
 	n, err := q.Normalize()
 	if err != nil {

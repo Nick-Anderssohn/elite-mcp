@@ -202,9 +202,9 @@ func shipsModulesQuery(in findShipsAndModulesInput, updatedAfter time.Time) sear
 	q := in.stationArgs.query()
 	in.stationFilterArgs.apply(&q, updatedAfter)
 	q.Ships = slices.Clone(in.Ships)
-	q.MaxShipPrice = cloneInt(in.MaxShipPriceCR)
+	q.MaxShipPrice = clonePtr(in.MaxShipPriceCR)
 	for _, m := range in.Modules {
-		q.Modules = append(q.Modules, search.ModuleFilter{Name: m.Name, Class: m.Class, Rating: m.Rating, MaxPrice: cloneInt(m.MaxPriceCR)})
+		q.Modules = append(q.Modules, search.ModuleFilter{Name: m.Name, Class: m.Class, Rating: m.Rating, MaxPrice: clonePtr(m.MaxPriceCR)})
 	}
 	q.MaxAgeDays = in.MaxAgeDays
 	return q
@@ -244,13 +244,13 @@ func shipsModulesRowOf(st search.Station, ships, modules bool, now time.Time) sh
 	row := shipsModulesRow{stationBase: stationBaseOf(st)}
 	if ships {
 		for _, o := range st.Ships {
-			row.Ships = append(row.Ships, shipOfferOut{Name: o.Name, PriceCR: cloneInt(o.Price)})
+			row.Ships = append(row.Ships, shipOfferOut{Name: o.Name, PriceCR: clonePtr(o.Price)})
 		}
 		row.ShipyardUpdatedAt, row.ShipyardAgeDays = timestamp(st.ShipyardUpdatedAt), ageDays(st.ShipyardUpdatedAt, now)
 	}
 	if modules {
 		for _, o := range st.Modules {
-			row.Modules = append(row.Modules, moduleOfferOut{Name: o.Name, Class: o.Class, Rating: o.Rating, PriceCR: cloneInt(o.Price), Ship: o.Ship, Mount: o.Mount})
+			row.Modules = append(row.Modules, moduleOfferOut{Name: o.Name, Class: o.Class, Rating: o.Rating, PriceCR: clonePtr(o.Price), Ship: o.Ship, Mount: o.Mount})
 		}
 		row.ModulesOmitted = st.ModulesOmitted
 		row.OutfittingUpdatedAt, row.OutfittingAgeDays = timestamp(st.OutfittingUpdatedAt), ageDays(st.OutfittingUpdatedAt, now)

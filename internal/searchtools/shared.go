@@ -205,9 +205,9 @@ func priceProp() toolkit.Prop {
 	return toolkit.Prop{Min: &minPriceCR, Max: &maxPriceCR}
 }
 
-// cloneInt returns a copy of p, nil for nil, so that a query shares nothing
+// clonePtr returns a copy of p, nil for nil, so that a query shares nothing
 // with the call and a row nothing with the page.
-func cloneInt(p *int) *int {
+func clonePtr[T any](p *T) *T {
 	if p == nil {
 		return nil
 	}

@@ -271,15 +271,15 @@ func marketQuery(in findCommodityMarketsInput, updatedAfter time.Time) search.St
 		q.RareGood = &search.RareGoodFilter{
 			Commodity:   in.Commodity,
 			MinQuantity: in.MinQuantity,
-			MaxPrice:    cloneInt(in.MaxPriceCR),
+			MaxPrice:    clonePtr(in.MaxPriceCR),
 		}
 	} else {
 		q.Market = &search.MarketFilter{
 			Commodity:   in.Commodity,
 			Side:        in.Intent,
 			MinQuantity: in.MinQuantity,
-			MaxPrice:    cloneInt(in.MaxPriceCR),
-			MinPrice:    cloneInt(in.MinPriceCR),
+			MaxPrice:    clonePtr(in.MaxPriceCR),
+			MinPrice:    clonePtr(in.MinPriceCR),
 		}
 	}
 	q.MaxAgeDays = in.MaxAgeDays

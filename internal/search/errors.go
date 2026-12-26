@@ -18,7 +18,7 @@ const (
 	ProblemNegative  Problem = "negative"   // a number is below 0
 	ProblemNotFinite Problem = "not_finite" // a number is NaN or infinite
 	ProblemAboveMax  Problem = "above_max"  // a number is above its limit
-	ProblemBelowMin  Problem = "below_min"  // a number is below its least value, and not below 0
+	ProblemBelowMin  Problem = "below_min"  // a number is below its least value, and not below 0, unless its field takes negative numbers
 	ProblemNotInSet  Problem = "not_in_set" // a value is outside its closed set, or not one this query may use
 	// ProblemAboveJointMax: a list, together with another field that shares
 	// its limit, names more values than the limit allows. It is reported for
@@ -50,8 +50,9 @@ const (
 	// when buying; Other is the limit of the side asked for.
 	ProblemWrongSide Problem = "wrong_side"
 	// ProblemLeastAboveMost: the least of a pair of limits is above its most,
-	// so nothing can meet both. Field is the least, Value its value, and Other
-	// the most.
+	// so nothing can meet both. It is reported for the pairs of SystemQuery:
+	// a faction's influence and the three Powerplay control figures. Field is
+	// the least, Value its value, and Other the most.
 	ProblemLeastAboveMost Problem = "least_above_most"
 	// ProblemNeedsOther: a field narrows what another asks for, and the query
 	// does not ask for it. It is reported for StationQuery.MaxShipPrice

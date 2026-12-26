@@ -1,6 +1,7 @@
 package search
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -200,10 +201,13 @@ func verifyGenera(q BodyQuery, b Body) string {
 // VerifySystems reports whether every row satisfies the query and the rows are
 // in order of distance. q must be normalised, with its faction states and
 // Powers in the source's spelling and, with an UpdatedAfter, its window of it;
-// each faction it names is read through SearchedFactionNames. It checks each
-// row as the source returned it, before Service trims it. A breach is a
-// *SourceContractError naming the first row that broke the query; it proves
-// the source ignored part of the request.
+// each faction it names is read through SearchedFactionNames, and its
+// station's name through SearchedStationNames. Its conditions on one faction
+// must be met by one faction of the row (MatchesFaction), and what it asks of
+// a station by one station (MatchesStation). It checks each row as the source
+// returned it, before Service trims it. A breach is a *SourceContractError
+// naming the first row that broke the query; it proves the source ignored part
+// of the request.
 func VerifySystems(q SystemQuery, p SystemPage) error {
 	if err := requireRecordWindow(q.UpdatedAfter, q.updated); err != nil {
 		return err
@@ -244,10 +248,8 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 	if len(q.PrimaryEconomies) > 0 && !slices.Contains(q.PrimaryEconomies, s.PrimaryEconomyValue) {
 		return fmt.Sprintf("primary economy %q (%q) is not one of %v", s.PrimaryEconomyValue, s.PrimaryEconomy, q.PrimaryEconomies)
 	}
-	if len(q.FactionStates) > 0 && !slices.ContainsFunc(s.Factions, func(f FactionPresence) bool {
-		return f.InAnyState(q.FactionStates)
-	}) {
-		return fmt.Sprintf("no faction is in any of the states %q", q.FactionStates)
+	if q.AsksOfOneFaction() && !slices.ContainsFunc(s.Factions, func(f FactionPresence) bool { return q.MatchesFaction(s, f) }) {
+		return noFactionMeets(q)
 	}
 	if len(q.ControllingPowers) > 0 && !slices.Contains(q.ControllingPowers, s.ControllingPower) {
 		return fmt.Sprintf("controlling Power %q is not one of %q", s.ControllingPower, q.ControllingPowers)
@@ -266,9 +268,12 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 	if q.MinPopulation > 0 && s.Population < q.MinPopulation {
 		return fmt.Sprintf("population %d is below the minimum of %d", s.Population, q.MinPopulation)
 	}
-	if q.StationService != "" && !slices.ContainsFunc(s.Stations, q.MatchesStation) {
-		return fmt.Sprintf("lists %d stations, and none that has a type and is neither a fleet carrier nor a settlement offers the service %s",
-			len(s.Stations), q.StationService)
+	if why := verifyControlFigures(q, s); why != "" {
+		return why
+	}
+	if q.AsksAboutStation() && !slices.ContainsFunc(s.Stations, q.MatchesStation) {
+		return fmt.Sprintf("lists %d stations, and none that has a type and is neither a fleet carrier nor a settlement %s",
+			len(s.Stations), describeStation(q))
 	}
 	for _, name := range q.FactionsPresent {
 		spellings := q.SearchedFactionNames(name)
@@ -282,6 +287,92 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 		}
 	}
 	return ""
+}
+
+// noFactionMeets says that no faction of a row meets q's conditions on one
+// faction, naming each condition and the factions that may meet them.
+func noFactionMeets(q SystemQuery) string {
+	var conditions []string
+	if len(q.FactionStates) > 0 {
+		conditions = append(conditions, fmt.Sprintf("is in any of the states %q", q.FactionStates))
+	}
+	if len(q.FactionGovernments) > 0 {
+		conditions = append(conditions, fmt.Sprintf("has a government of %v", q.FactionGovernments))
+	}
+	if len(q.FactionAllegiances) > 0 {
+		conditions = append(conditions, fmt.Sprintf("has an allegiance of %v", q.FactionAllegiances))
+	}
+	if least, most := q.MinFactionInfluencePercent, q.MaxFactionInfluencePercent; least != nil || most != nil {
+		conditions = append(conditions, "has an influence of "+limitsText(least, most)+" percent")
+	}
+	who := "no faction"
+	if names := q.SearchedConditionFactions(); names != nil {
+		who = "no faction named " + spellingsText(names)
+		if len(q.FactionsPresent) == 0 {
+			who += " that controls it"
+		}
+	}
+	return who + " " + strings.Join(conditions, " and ")
+}
+
+// verifyControlFigures returns why s breaks a limit of q on one of the three
+// figures of a Power's hold on a system, or "" when it breaks none. The control
+// progress is compared in percent, with the tolerance; the two counts of points
+// are whole numbers and are compared exactly.
+func verifyControlFigures(q SystemQuery, s SystemInfo) string {
+	exactly := func(v int64, least, most *int64) bool {
+		return (least == nil || v >= *least) && (most == nil || v <= *most)
+	}
+	return cmp.Or(
+		brokenLimit(s, "Power control progress in percent", s.PowerControlProgress*100, q.MinPowerControlPercent, q.MaxPowerControlPercent, withinLimits),
+		brokenLimit(s, "Power reinforcement", s.PowerReinforcement, q.MinPowerReinforcement, q.MaxPowerReinforcement, exactly),
+		brokenLimit(s, "Power undermining", s.PowerUndermining, q.MinPowerUndermining, q.MaxPowerUndermining, exactly),
+	)
+}
+
+// brokenLimit returns why figure, the control figure of s that what names, is
+// not between least and most, by within, or "" when it is, or when neither is
+// given. A system without the figures breaks every limit.
+func brokenLimit[T int64 | float64](s SystemInfo, what string, figure T, least, most *T, within func(v T, least, most *T) bool) string {
+	switch {
+	case least == nil && most == nil:
+		return ""
+	case !s.HasControlFigures():
+		return fmt.Sprintf("has no %s, since no Power controls it, and %s was asked for", what, limitsText(least, most))
+	case !within(figure, least, most):
+		return fmt.Sprintf("%s %v, and %s was asked for", what, figure, limitsText(least, most))
+	}
+	return ""
+}
+
+// limitsText writes a pair of limits, one of which is not nil, for an error.
+func limitsText[T int64 | float64](least, most *T) string {
+	switch {
+	case most == nil:
+		return fmt.Sprintf("at least %v", *least)
+	case least == nil:
+		return fmt.Sprintf("at most %v", *most)
+	default:
+		return fmt.Sprintf("%v to %v", *least, *most)
+	}
+}
+
+// describeStation writes what q asks of one station, for an error.
+func describeStation(q SystemQuery) string {
+	var asked []string
+	if q.StationService != "" {
+		asked = append(asked, "offers the service "+string(q.StationService))
+	}
+	if names := q.SearchedStationNames(); names != nil {
+		asked = append(asked, "is named "+spellingsText(names))
+	}
+	if q.MaxStationArrivalLS > 0 {
+		asked = append(asked, fmt.Sprintf("is at most %g ls from the arrival star", q.MaxStationArrivalLS))
+	}
+	if q.StationLargePadOnly {
+		asked = append(asked, "has a large pad")
+	}
+	return strings.Join(asked, " and ")
 }
 
 // roleBreach says why a row whose role is role does not answer q's role

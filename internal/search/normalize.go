@@ -465,25 +465,33 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 // never changes q or anything q holds: every slice is copied, so Service may
 // write into them.
 //
-// Defaults: the surrounding spaces of the reference system and of every
-// faction state, Power and faction name, RolePower among them, are removed; a
-// Limit of 0 is DefaultLimit. A value given twice is asked for once, at its
-// first place. A blank ControllingFaction means any, and a blank RolePower
-// none. FactionSpellings is kept, copied, as given: only Service fills it in.
-// UpdatedAfter is kept as given: only Service turns it into a window.
+// Defaults: the surrounding spaces of the reference system, of the station's
+// name and of every faction state, Power and faction name, RolePower among
+// them, are removed; a Limit of 0 is DefaultLimit. A value given twice is
+// asked for once, at its first place. A blank ControllingFaction or StationName
+// means any, and a blank RolePower none. FactionSpellings and StationSpellings
+// are kept, copied, as given: only Service fills them in. The limits given by
+// a pointer are copied, and none has a default. UpdatedAfter is kept as given:
+// only Service turns it into a window.
 //
-// Rejected: a role and what it cannot be given with (see checkRole); an
-// empty reference system, faction state, Power name in
-// ControllingPowers or Powers, or name in FactionsPresent or FactionsAbsent; FactionsPresent and ControllingFaction
-// naming more than MaxFactions different factions together, names that
-// differ only in case counting once (ProblemAboveJointMax, for
+// Rejected: a role and what it cannot be given with (see checkRole); an empty
+// reference system, faction state, Power name in ControllingPowers or Powers,
+// or name in FactionsPresent or FactionsAbsent; FactionsPresent and
+// ControllingFaction naming more than MaxFactions different factions together,
+// names that differ only in case counting once (ProblemAboveJointMax, for
 // FactionsPresent); more than MaxFactionsAbsent names in FactionsAbsent
-// (ProblemAboveMax, its value the number of names given); a negative, NaN
-// or infinite distance; a negative population; an allegiance, security
-// level, government, primary economy, Power state or station service outside
-// its closed set, a government of stations alone among them
-// (AllSystemGovernments); a negative page; a limit outside 0 to MaxLimit. An
-// empty StationService is none.
+// (ProblemAboveMax, its value the number of names given); a negative, NaN or
+// infinite MaxDistanceLY or MaxStationArrivalLS; a negative population; an
+// allegiance, security level, government, primary economy, Power state or
+// station service outside its closed set, a government of stations alone among
+// them (AllSystemGovernments); a faction's government outside
+// AllFactionGovernments or allegiance outside AllFactionAllegiances; a limit
+// of influence outside 0 to MaxInfluencePercent, of the control progress
+// outside -MaxControlFigure to MaxControlFigure, or of the reinforcement or the
+// undermining outside 0 to MaxControlFigure; a NaN or infinite one; a least
+// above the most of its pair (ProblemLeastAboveMost, for the least, with the
+// most in Other); a negative page; a limit outside 0 to MaxLimit. An empty
+// StationService is none.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q SystemQuery) Normalize() (SystemQuery, error) {
@@ -516,6 +524,15 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 	if n.FactionStates, err = uniqueNames("FactionStates", q.FactionStates); err != nil {
 		return SystemQuery{}, err
 	}
+	if n.FactionGovernments, err = uniqueInSet("FactionGovernments", q.FactionGovernments, AllFactionGovernments()); err != nil {
+		return SystemQuery{}, err
+	}
+	if n.FactionAllegiances, err = uniqueInSet("FactionAllegiances", q.FactionAllegiances, AllFactionAllegiances()); err != nil {
+		return SystemQuery{}, err
+	}
+	if err := n.normalizeLimits(); err != nil {
+		return SystemQuery{}, err
+	}
 	if n.ControllingPowers, err = uniqueNames("ControllingPowers", q.ControllingPowers); err != nil {
 		return SystemQuery{}, err
 	}
@@ -527,6 +544,11 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 	}
 	if q.StationService != "" && !slices.Contains(AllStationServices(), q.StationService) {
 		return SystemQuery{}, invalid("StationService", ProblemNotInSet, string(q.StationService))
+	}
+	n.StationName = strings.TrimSpace(q.StationName)
+	n.StationSpellings = slices.Clone(q.StationSpellings)
+	if err := checkRange("MaxStationArrivalLS", q.MaxStationArrivalLS); err != nil {
+		return SystemQuery{}, err
 	}
 	if n.FactionsPresent, err = uniqueNames("FactionsPresent", q.FactionsPresent); err != nil {
 		return SystemQuery{}, err
@@ -551,6 +573,81 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 	}
 	return n, nil
 }
+
+// normalizeLimits replaces n's four pairs of limits, a faction's influence and
+// the three control figures, with copies, after checking each (see
+// SystemQuery.Normalize), and returns the first problem.
+func (n *SystemQuery) normalizeLimits() error {
+	influence := func(field string, v float64) error {
+		if err := checkRange(field, v); err != nil {
+			return err
+		}
+		return checkBounds(field, v, 0, MaxInfluencePercent, floatText)
+	}
+	control := func(field string, v float64) error {
+		// The control progress can be below 0, which checkRange refuses.
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return invalid(field, ProblemNotFinite, floatText(v))
+		}
+		return checkBounds(field, v, -MaxControlFigure, MaxControlFigure, floatText)
+	}
+	points := func(field string, v int64) error {
+		if v < 0 {
+			return invalid(field, ProblemNegative, wholeText(v))
+		}
+		return checkBounds(field, v, 0, MaxControlFigure, wholeText)
+	}
+	if err := normalizePair("MinFactionInfluencePercent", "MaxFactionInfluencePercent",
+		&n.MinFactionInfluencePercent, &n.MaxFactionInfluencePercent, influence, floatText); err != nil {
+		return err
+	}
+	if err := normalizePair("MinPowerControlPercent", "MaxPowerControlPercent",
+		&n.MinPowerControlPercent, &n.MaxPowerControlPercent, control, floatText); err != nil {
+		return err
+	}
+	if err := normalizePair("MinPowerReinforcement", "MaxPowerReinforcement",
+		&n.MinPowerReinforcement, &n.MaxPowerReinforcement, points, wholeText); err != nil {
+		return err
+	}
+	return normalizePair("MinPowerUndermining", "MaxPowerUndermining",
+		&n.MinPowerUndermining, &n.MaxPowerUndermining, points, wholeText)
+}
+
+// normalizePair replaces least and most, the two limits of one figure in the
+// query fields of those names, with copies, after check has passed each that is
+// given, and refuses a least above the most (ProblemLeastAboveMost). text
+// writes a value for an error.
+func normalizePair[T int64 | float64](leastField, mostField string, least, most **T, check func(string, T) error, text func(T) string) error {
+	*least, *most = copyOf(*least), copyOf(*most)
+	if *least != nil {
+		if err := check(leastField, **least); err != nil {
+			return err
+		}
+	}
+	if *most != nil {
+		if err := check(mostField, **most); err != nil {
+			return err
+		}
+	}
+	if *least != nil && *most != nil && **least > **most {
+		return invalidWith(leastField, ProblemLeastAboveMost, text(**least), mostField)
+	}
+	return nil
+}
+
+// checkBounds accepts a number from from to to.
+func checkBounds[T int64 | float64](field string, v, from, to T, text func(T) string) error {
+	switch {
+	case v < from:
+		return invalid(field, ProblemBelowMin, text(v))
+	case v > to:
+		return invalid(field, ProblemAboveMax, text(v))
+	}
+	return nil
+}
+
+// wholeText is a whole number as an InvalidQueryError's Value holds it.
+func wholeText(v int64) string { return strconv.FormatInt(v, 10) }
 
 // checkRole returns the first problem of n's role, n being normalised in
 // every other field: a role outside AllPledgeRoles (ProblemNotInSet); a role

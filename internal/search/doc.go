@@ -106,10 +106,12 @@
 // `SystemQuery.AsksAboutFactions`, the same before and after `Normalize`, and
 // whether every row of its page lists a faction is `EveryRowListsAFaction`;
 // `searchtools` reads both, and `Absent`, and derives none of them from its
-// arguments. A row keeps at most `MaxFactions` factions: the named ones first,
-// each faction of `FactionsPresent` and the controlling one when asked, then
-// those in an asked state, `FactionsOmitted` counting only those in an asked
-// state left out; whether a faction controls its system is
+// arguments. A row keeps at most `MaxFactions` factions: when the query names
+// some, each faction of `FactionsPresent` and the controlling one when asked,
+// and no other, none being counted as left out; when it names none, those that
+// meet its conditions on one faction (see "One faction, one station"), one in
+// an asked main state first and then by influence, `FactionsOmitted` counting
+// the others that meet them; whether a faction controls its system is
 // `SystemInfo.ControlledBy`. `Service.SystemFactions` lists every minor
 // faction of one system, resolved as a reference system is, from the systems
 // search kept inside it with a page of one row, by influence, none left out
@@ -122,13 +124,13 @@
 // of Powers must hold, whoever controls it, a Power's own systems being asked
 // with `ControllingPowers`, never with the list, since the source's list has
 // been seen to leave out the controlling Power; `PledgeRole` with `RolePower`;
-// and `StationService`, one service. `BodyQuery` takes `SystemPowerStates` and
-// `SystemControllingPowers`, the Powerplay state and the controlling Power of
-// a body's system, any of each. Every Power name of a call, of
-// `ControllingPowers`, `Powers`, `RolePower` or `SystemControllingPowers`, is
-// resolved through `VocabPower` with the call's other names, the body's after
-// the query's other names, the list fetched once for all of them, so that one
-// refusal names every unknown name.
+// and what it asks of one station (see "One faction, one station").
+// `BodyQuery` takes `SystemPowerStates` and `SystemControllingPowers`, the
+// Powerplay state and the controlling Power of a body's system, any of each.
+// Every Power name of a call, of `ControllingPowers`, `Powers`, `RolePower` or
+// `SystemControllingPowers`, is resolved through `VocabPower` with the call's
+// other names, the body's after the query's other names, the list fetched once
+// for all of them, so that one refusal names every unknown name.
 //
 // A system's role for a pledge is the closed set `PledgeRole`
 // (`AllPledgeRoles`: `reinforcement`, `undermining`, `acquisition`), worked
@@ -151,11 +153,8 @@
 // `PowerStates` and `Powers` narrow; a `RolePower` with no role filters
 // nothing. Verification rejects a row whose list of Powers holds none of
 // `Powers`, a row of a role search whose role by `RoleFor` is not the one
-// asked for, a row of a `StationService` search with no station that answers
-// it by `SystemQuery.MatchesStation`, the one rule (the station has a type, is
-// neither a fleet carrier nor a settlement, and offers the service), and a
-// body whose system is in none of `SystemPowerStates` or controlled by none of
-// `SystemControllingPowers`.
+// asked for, and a body whose system is in none of `SystemPowerStates` or
+// controlled by none of `SystemControllingPowers`.
 //
 // After verification `Service` marks every row with its role for the query's
 // `RolePower`, none without one, gives the page that Power in the source's
@@ -169,9 +168,63 @@
 // a system in the unoccupied state alone, under the same bound on a name, the
 // asked Powers' first and then those of the highest progress, ordered highest
 // first, ties in the source's order, `ConflictProgressOmitted` counting the
-// others; and, in place of the stations a `StationService` search alone has a
-// source return, the matching station nearest the arrival star,
+// others; and, in place of the stations that only a search that asks about one
+// has a source return, the matching station nearest the arrival star,
 // `MatchingStation`, and how many match, `MatchingStations`.
+//
+// # One faction, one station
+//
+// `FactionStates`, `FactionGovernments`, `FactionAllegiances`,
+// `MinFactionInfluencePercent` and `MaxFactionInfluencePercent` of a
+// `SystemQuery` describe one minor faction (`SystemQuery.AsksOfOneFaction`):
+// all that is given must be met by one and the same faction, so two factions
+// that meet a part each never answer. Which faction may meet them follows from
+// the names the query gives (`SearchedConditionFactions`): with
+// `FactionsPresent`, one of those, whichever it is, while every one of them
+// must be present and a `ControllingFaction` beside them must control the
+// system; with `ControllingFaction` alone, that one; with neither, any faction
+// of the system. `SystemQuery.MatchesFaction` is the one rule, which the
+// verification and what a row keeps both read, and a source takes the names
+// from `SearchedConditionFactions` too. So a row of a query with a condition
+// always shows a faction that meets it. A state is met by a faction's main
+// state or an active one (`FactionPresence.InAnyState`). The influence is given
+// from 0 to `MaxInfluencePercent` and compared in percent, so that the
+// tolerance is a thousandth of a percent: 69.96 does not meet a least of 70.
+//
+// A faction's government is one of the closed list `AllFactionGovernments`,
+// the governments of a system less `none` and `prison`, `criminal` again
+// Spansh's Anarchy, and its allegiance one of `AllFactionAllegiances`:
+// `alliance`, `empire`, `federation`, `independent`, `pilots_federation`.
+// `independent` is an ordinary word here, which the source gives a faction,
+// and not the lack of one, as it is for a station. A faction holds its
+// government as the source's own word, `FactionPresence.Government`, and as
+// the domain's value, `GovernmentValue`, which verification reads.
+//
+// `StationService`, `StationName`, `MaxStationArrivalLS` and
+// `StationLargePadOnly` describe one station of the system in the same way
+// (`SystemQuery.AsksAboutStation`), by the one rule
+// `SystemQuery.MatchesStation`: the station has a type, is neither a fleet
+// carrier nor a settlement, and meets all that is given. `StationName` is
+// resolved as a station query's is, after the names of the source's lists and
+// before the factions, and read through `SystemQuery.SearchedStationNames`.
+// Verification rejects a row with no such station, and the matching station a
+// row shows is the nearest of them.
+//
+// # The Powerplay control figures
+//
+// `MinPowerControlPercent` and `MaxPowerControlPercent`,
+// `MinPowerReinforcement` and `MaxPowerReinforcement`, and
+// `MinPowerUndermining` and `MaxPowerUndermining` limit the three figures the
+// source gives of a Power's hold on a system. Each limit is a pointer, nil for
+// none, so a given 0 is one: a most of 0 undermining asks for systems nobody
+// undermines. The control progress is given and compared in percent, from
+// -`MaxControlFigure` to `MaxControlFigure`, since it can be below 0 and above
+// 100; the two counts of points from 0 to `MaxControlFigure`, and compared
+// exactly. A system no Power controls has none of the figures
+// (`SystemInfo.HasControlFigures`), so verification rejects it under any limit.
+//
+// Of each pair, a faction's influence among them, a least above its most is
+// refused (`ProblemLeastAboveMost`, for the least, its `Other` the most).
 //
 // # Values a source no longer lists
 //
@@ -352,8 +405,8 @@
 // 4.5.0.0, which Spansh and the game's symbol still call Anarchy; no value is
 // `anarchy`, which stays a system's security level of no police. A system's
 // government is a closed set of its own, of the same type and with the same
-// meanings (see "The government and the primary economy of a system"), and a
-// faction's government stays the source's own text. A type of station is the
+// meanings (see "The government and the primary economy of a system"), and so
+// is a faction's (see "One faction, one station"). A type of station is the
 // closed set `StationType` (`AllStationTypes`: `asteroid_base`,
 // `coriolis_starport`, `dockable_planet_station`, `dodec_starport`,
 // `mega_ship`, `ocellus_starport`, `orbis_starport`, `outpost`,

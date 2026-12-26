@@ -122,6 +122,24 @@ func TestClosedSetsAreStable(t *testing.T) {
 			t.Errorf("governments of a system = %q, want those of a station less %q: %q", got, stationOnly, want)
 		}
 	})
+	t.Run("FactionGovernment", func(t *testing.T) {
+		closedSet(t, search.AllFactionGovernments, []string{
+			"communism", "confederacy", "cooperative", "corporate", "criminal", "democracy",
+			"dictatorship", "feudal", "patronage", "prison_colony", "theocracy",
+		})
+		// A system's government set holds them all, and two of its own.
+		notAFactions := []search.Government{search.GovernmentNone, search.GovernmentPrison}
+		want := slices.DeleteFunc(search.AllSystemGovernments(), func(g search.Government) bool { return slices.Contains(notAFactions, g) })
+		if got := search.AllFactionGovernments(); !slices.Equal(got, want) {
+			t.Errorf("governments of a faction = %q, want those of a system less %q: %q", got, notAFactions, want)
+		}
+	})
+	t.Run("FactionAllegiance", func(t *testing.T) {
+		// No faction is thargoid or guardian, so neither is in the list.
+		closedSet(t, search.AllFactionAllegiances, []string{
+			"alliance", "empire", "federation", "independent", "pilots_federation",
+		})
+	})
 	t.Run("Economy", func(t *testing.T) {
 		closedSet(t, search.AllEconomies, []string{
 			"agriculture", "colony", "extraction", "high_tech", "industrial", "military", "none",
@@ -186,6 +204,9 @@ func TestLimits(t *testing.T) {
 		t.Errorf("MaxRings %d is below MaxHotspots %d", search.MaxRings, search.MaxHotspots)
 	}
 	// The bounds keep a full page of systems inside the tools' result budget.
+	if search.MaxInfluencePercent != 100 || search.MaxControlFigure != 999999999 {
+		t.Errorf("MaxInfluencePercent, MaxControlFigure = %d, %d, want 100, 999999999", search.MaxInfluencePercent, search.MaxControlFigure)
+	}
 	if search.MaxFactions != 2 || search.MaxActiveStates != 2 {
 		t.Errorf("MaxFactions, MaxActiveStates = %d, %d, want 2, 2", search.MaxFactions, search.MaxActiveStates)
 	}

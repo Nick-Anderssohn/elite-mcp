@@ -86,32 +86,38 @@ type Source interface {
 	// values its mapping lacks, and none for any other list (see UnmappedNote).
 	Bodies(ctx context.Context, q BodyQuery) (BodyPage, error)
 	// Systems runs a normalised system query whose ReferenceSystem is the
-	// canonical name and whose faction states and Powers, the role's among them,
-	// are the source's own spellings. Each faction it names, present or in
-	// control, is read through SearchedFactionNames: a faction of the row named
-	// any of its spellings answers. Its Powerplay filters are read through
-	// SearchedControllingPowers, SearchedPowers and SearchedPowerStates, which
-	// hold the rule of a role; a RolePower with no PledgeRole filters nothing.
-	// Service never hands it an absent faction. A query with an UpdatedAfter
-	// carries its window (SystemQuery.UpdatedWindow), as a station query does.
-	// It returns the rows, nearest first, with Total and TotalIsCapped; Service
-	// fills in Reference, Page, Limit, RolePower and each row's PledgeRole. A
-	// row holds every faction, every Power and every entry of conflict progress
-	// the source lists for the system, each faction with every state of its
-	// three lists, its government and its allegiance, with allegiances, security
-	// and Power state as the domain's values, and the system's government and
-	// primary economy both in the source's own words, known to the domain or
-	// not, and as the domain's values. For a query with a StationService, and
-	// only then, a row also holds every station the source embeds in the
-	// system's record, each with the services the domain knows;
-	// SystemQuery.MatchesStation is the rule a station answers by. The page's
-	// Unmapped holds a note for each filter of the allegiance, the security, the
-	// Powerplay state, the government and the primary economy the source sent
-	// whose list, as the source already holds it, has values its mapping lacks,
-	// in that order, and none for any other list: the Powerplay state's under
-	// PowerStates when the query names states, under PledgeRole when the states
-	// are those of a role of reinforcement or undermining, and none for
-	// acquisition (see UnmappedNote).
+	// canonical name and whose faction states and Powers, the role's among
+	// them, are the source's own spellings. Each faction it names, present or
+	// in control, is read through SearchedFactionNames: a faction of the row
+	// named any of its spellings answers. Its Powerplay filters are read
+	// through SearchedControllingPowers, SearchedPowers and
+	// SearchedPowerStates, which hold the rule of a role; a RolePower with no
+	// PledgeRole filters nothing. Service never hands it an absent faction. A
+	// query with an UpdatedAfter carries its window
+	// (SystemQuery.UpdatedWindow), as a station query does. It returns the
+	// rows, nearest first, with Total and TotalIsCapped; Service fills in
+	// Reference, Page, Limit, RolePower and each row's PledgeRole. Its
+	// conditions on one faction (SystemQuery.AsksOfOneFaction) are asked of one
+	// and the same faction, one of SearchedConditionFactions when that names
+	// any; SystemQuery.MatchesFaction is the rule. A limit of a control figure
+	// finds no system without one (SystemInfo.HasControlFigures). A row holds
+	// every faction, every Power and every entry of conflict progress the
+	// source lists for the system, each faction with every state of its three
+	// lists and its allegiance, with allegiances, security and Power state as
+	// the domain's values, and the system's government and primary economy and
+	// each faction's government both in the source's own words, known to the
+	// domain or not, and as the domain's values. For a query that asks about a
+	// station (SystemQuery.AsksAboutStation), whose name is read through
+	// SearchedStationNames, and only then, a row also holds every station the
+	// source embeds in the system's record, each with the services the domain
+	// knows; SystemQuery.MatchesStation is the rule a station answers by. The
+	// page's Unmapped holds a note for each filter of the allegiance, the
+	// security, the Powerplay state, the government and the primary economy the
+	// source sent whose list, as the source already holds it, has values its
+	// mapping lacks, in that order, and none for any other list: the Powerplay
+	// state's under PowerStates when the query names states, under PledgeRole
+	// when the states are those of a role of reinforcement or undermining, and
+	// none for acquisition (see UnmappedNote).
 	Systems(ctx context.Context, q SystemQuery) (SystemPage, error)
 	// Stars runs a normalised star query whose ReferenceSystem is the canonical
 	// name, whose classes are the source's own spellings and whose star name and
@@ -208,10 +214,7 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	if n.StationSpellings, err = s.resolveStationName(ctx, n.StationName); err != nil {
 		return StationPage{}, err
 	}
-	n.StationName = ""
-	if len(n.StationSpellings) > 0 {
-		n.StationName = n.StationSpellings[0]
-	}
+	n.StationName = firstOf(n.StationSpellings)
 	if n.BodyName, n.NamedBodies, err = s.resolveBody(ctx, n.BodyName); err != nil {
 		return StationPage{}, err
 	}
@@ -412,16 +415,17 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 
 // Systems runs a system search: it normalises q, resolves the reference system
 // to its canonical name, resolves every faction state and Power, the role's
-// among them, to the source's own spelling, then every named faction, present,
+// among them, to the source's own spelling, then its station's name to every
+// spelling of it (see resolveStationName), then every named faction, present,
 // in control and absent, to every spelling of it (see resolveFactionName),
 // sets the window of UpdatedAfter from the clock, runs the search through the
 // source, verifies the result, a row of a role search against its role among
 // the rest, marks each row with its role for the query's RolePower and gives
 // the page that Power, and trims each row's factions, Powers and conflict
 // progress, and its stations to the one nearest the arrival star that answers
-// the query's StationService (see trimSystems), and bounds the page's notes
-// (see boundNotes). Rows reach the caller only when they pass verification; on
-// any error the page is empty.
+// all the query asks of a station (see trimSystems), and bounds the page's
+// notes (see boundNotes). Rows reach the caller only when they pass
+// verification; on any error the page is empty.
 //
 // The source is never asked for an absent faction: it is handed the query
 // without them (see withoutAbsent), the one search a call makes is the one
@@ -449,6 +453,10 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 	if err := s.resolveSystemNames(ctx, &n); err != nil {
 		return SystemPage{}, err
 	}
+	if n.StationSpellings, err = s.resolveStationName(ctx, n.StationName); err != nil {
+		return SystemPage{}, err
+	}
+	n.StationName = firstOf(n.StationSpellings)
 	if err := s.resolveSystemFactions(ctx, &n); err != nil {
 		return SystemPage{}, err
 	}
@@ -656,9 +664,9 @@ func (q SystemQuery) trimSystems(rows []SystemInfo) []SystemInfo {
 }
 
 // matchingStation returns, of stations, the one nearest the arrival star of
-// those that answer q's StationService (see MatchesStation), the first in
-// stations' order among equals, as a copy, and how many answer it. It returns
-// nil and 0 when q asks for no service.
+// those that answer all q asks of a station (see MatchesStation), the first in
+// stations' order among equals, as a copy, and how many do. It returns nil and
+// 0 when q asks about no station.
 func (q SystemQuery) matchingStation(stations []SystemStation) (*SystemStation, int) {
 	var nearest *SystemStation
 	count := 0
@@ -689,28 +697,33 @@ func (q SystemQuery) askedPowers() []string {
 }
 
 // keptFactions returns at most MaxFactions of row's factions that q asks
-// about, and how many factions in an asked state it left out. Kept first are
-// the factions q names (see namesFaction), then those whose main state q
-// asked for, then those matched only through an active state, each by
-// influence, largest first; the kept factions stay in the source's order.
-// The limit on the factions a query names is MaxFactions too, so a named
-// faction is never left out. Each kept faction keeps at most MaxActiveStates
-// active states (see keptActiveStates). It returns nil when q asks about no
-// faction.
+// about, and how many it left out. When q names factions, present or in
+// control, those are the ones, and no other is kept or counted, though others
+// may meet q's conditions; the limit on the factions a query names is
+// MaxFactions too, so none is left out. When it names none, they are those
+// that meet the conditions (see MatchesFaction). Kept first is one that meets
+// the conditions, then one whose main state q asked for, over one matched only
+// through an active state, then by influence, largest first; so a row kept for
+// a condition shows a faction that meets it. The kept factions stay in the
+// source's order, and each keeps at most MaxActiveStates active states (see
+// keptActiveStates). It returns nil when q asks about no faction.
 func (q SystemQuery) keptFactions(row SystemInfo) ([]FactionPresence, int) {
 	if !q.AsksAboutFactions() {
 		return nil, 0
 	}
-	named := func(f FactionPresence) bool { return q.namesFaction(row, f) }
-	inState := func(f FactionPresence) bool { return f.InAnyState(q.FactionStates) }
-	asked := slices.DeleteFunc(slices.Clone(row.Factions), func(f FactionPresence) bool {
-		return !named(f) && !inState(f)
-	})
+	matches := func(f FactionPresence) bool { return q.MatchesFaction(row, f) }
+	asked, named := matches, len(q.FactionsPresent) > 0 || q.ControllingFaction != ""
+	if named {
+		asked = func(f FactionPresence) bool { return q.namesFaction(row, f) }
+	}
 	mainAsked := func(f FactionPresence) bool { return slices.Contains(q.FactionStates, f.State) }
-	kept, _ := keepBest(asked, MaxFactions, func(a, b FactionPresence) int {
-		return cmp.Or(preferring(named)(a, b), preferring(mainAsked)(a, b), cmp.Compare(b.Influence, a.Influence))
-	})
-	omitted := countFunc(asked, inState) - countFunc(kept, inState)
+	kept, omitted := keepBest(slices.DeleteFunc(slices.Clone(row.Factions), func(f FactionPresence) bool { return !asked(f) }),
+		MaxFactions, func(a, b FactionPresence) int {
+			return cmp.Or(preferring(matches)(a, b), preferring(mainAsked)(a, b), cmp.Compare(b.Influence, a.Influence))
+		})
+	if named {
+		omitted = 0
+	}
 	for i := range kept {
 		kept[i].ActiveStates = q.keptActiveStates(kept[i].ActiveStates)
 	}
@@ -727,17 +740,6 @@ func (q SystemQuery) namesFaction(row SystemInfo, f FactionPresence) bool {
 	return slices.ContainsFunc(q.FactionsPresent, func(name string) bool {
 		return slices.Contains(q.SearchedFactionNames(name), f.Name)
 	})
-}
-
-// countFunc returns how many of items keep holds for.
-func countFunc[T any](items []T, keep func(T) bool) int {
-	n := 0
-	for _, item := range items {
-		if keep(item) {
-			n++
-		}
-	}
-	return n
 }
 
 // keptActiveStates returns at most MaxActiveStates of states, in their
@@ -1349,6 +1351,15 @@ func (s *Service) resolveStationName(ctx context.Context, given string) ([]strin
 		return names, nil
 	}
 	return nil, unknownToLookup(VocabStation, given, found)
+}
+
+// firstOf returns the first of spellings, the name a query holds for them, or
+// "" for none.
+func firstOf(spellings []string) string {
+	if len(spellings) == 0 {
+		return ""
+	}
+	return spellings[0]
 }
 
 // unknownToLookup is the *UnknownNameError of given, a name for v that the

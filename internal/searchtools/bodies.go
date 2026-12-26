@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
@@ -26,6 +27,7 @@ var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near
 	"Stars are bodies too, and are in the results unless a filter leaves them out: giving landable, true or false, a gravity limit, any material or any surface signal leaves stars out. " +
 	"Asking for any volcanism, No volcanism included, leaves stars out as well, and so does asking for atmospheres, unless No atmosphere is among them, because that is every star's atmosphere. " +
 	"A moon is a Planet. " +
+	"body_name finds one body by its name. " +
 	"To find stars by kind, or a system's main star, use find_stars; ring and hotspot searches here include stars, such as brown dwarfs with rings. " +
 	fmt.Sprintf("Give at most %d materials and at most %d ring hotspot minerals; ", search.MaxMaterials, search.MaxHotspots) +
 	"with several materials, signals or minerals, each row is a body that has every one of them. " +
@@ -55,6 +57,10 @@ const systemPowerplaySentence = "system_power_state keeps the search to bodies i
 // findBodiesInput is the tool's arguments.
 type findBodiesInput struct {
 	originArgs
+	// BodyName is resolved by the service, which looks the name up.
+	BodyName string `json:"body_name,omitempty" jsonschema:"The full name of one body, a planet, a moon or a star, for example Shinrarta Dezhra A 1. Matched against Spansh's body names ignoring case; an unknown name gets the closest names back."`
+	// BodyType is one word, since both together are no filter.
+	BodyType     search.BodyType   `json:"body_type,omitempty" jsonschema:"The type of body. A moon is a planet here, as Spansh has it."`
 	Landable     *bool             `json:"landable,omitempty" jsonschema:"true for bodies that can be landed on, false for planets and moons that cannot. Either when absent. Stars are left out whenever this is given."`
 	Subtypes     []string          `json:"subtypes,omitempty" jsonschema:"Kinds of body; the body must be one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example Earth-like world or High metal content world."`
 	Materials    []materialArg     `json:"materials,omitempty" jsonschema:"Raw materials the body's surface must hold; it must hold every one. Only landable bodies have material shares."`
@@ -177,6 +183,8 @@ type hotspotCountOut struct {
 // list and the item property; the Go field Hotspots is the property
 // ring_hotspots.
 var bodyQueryFields = with(originArgFields, pageArgFields, updatedAfterFields, map[string]string{
+	"BodyName":             "body_name",
+	"BodyType":             "body_type",
 	"Landable":             "landable",
 	"Subtypes":             "subtypes",
 	"Materials":            "materials",
@@ -223,6 +231,7 @@ func findBodiesDef() toolkit.Def {
 		Description: findBodiesDescription,
 		OpenWorld:   true,
 		Props: with(originArgProps(), pageArgProps(), map[string]toolkit.Prop{
+			"body_type":               {Enum: strs(search.AllBodyTypes())},
 			"materials":               {MaxItems: &maxMaterials},
 			"materials.min_percent":   {Min: &floorPercent, Max: &maxPercent, Default: search.MaterialFilter{}.MinPercent},
 			"signals.kind":            {Enum: strs(search.AllBodySignals())},
@@ -274,6 +283,8 @@ func bodyQuery(in findBodiesInput, updatedAfter time.Time) search.BodyQuery {
 		ReferenceSystem:     in.ReferenceSystem,
 		MaxDistanceLY:       in.MaxDistanceLY,
 		ReferenceSystemOnly: in.ReferenceSystemOnly,
+		BodyName:            in.BodyName,
+		BodyType:            in.BodyType,
 		Subtypes:            slices.Clone(in.Subtypes),
 		RingTypes:           slices.Clone(in.RingTypes),
 		Genera:              slices.Clone(in.Genera),
@@ -425,6 +436,13 @@ func gravityOut(g, maxGravity float64) *float64 {
 // nothing.
 func widenBodies(in findBodiesInput) []string {
 	widen := in.originArgs.widen()
+	if strings.TrimSpace(in.BodyName) != "" {
+		widen = append(widen, "leave body_name out")
+	}
+	if in.BodyType != "" {
+		// Beside a filter that leaves stars out, star finds nothing.
+		widen = append(widen, "leave body_type out")
+	}
 	if in.MaxArrivalLS > 0 {
 		widen = append(widen, "raise max_arrival_ls or leave it out")
 	}

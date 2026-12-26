@@ -253,8 +253,8 @@
 // log line can hold a stand-in, since the domain names the value of such a
 // name only to say that it is missing.
 //
-// The schema of `find_stars` holds every rule the domain has, so no call the
-// schema lets through is refused there; that of `find_stations` holds every one
+// The schema of `find_stars` holds every rule the domain has but that a name of
+// a class is not blank; that of `find_stations` holds every one
 // but that `carrier_docking_access` needs `include_fleet_carriers` and that
 // `independent` is given alone in `allegiance`, which the domain refuses here as
 // in the two other station searches; `system_factions`
@@ -273,7 +273,8 @@
 // refusal gives the names to choose from, and a caller unsure of a name gives
 // the likeliest one, words that promise no whole list; a schema text is a
 // struct tag, so a test holds every schema text that says so to the same
-// words, and `station_name` and `body_name` say only "ignoring case".
+// words, and `station_name`, `body_name` and `star_name` say only "ignoring
+// case".
 //
 // `toolError` turns a `*search.UnknownNamesError` into one text for the whole
 // call: each unknown name as typed, with its list's word and its closest
@@ -296,11 +297,53 @@
 // system, named or the player's, with each faction's influence, three lists of
 // states, government, allegiance and whether it controls the system, none left
 // out and no list cut. `find_systems` takes `factions_present`,
-// `controlling_faction` and `factions_absent`, shows `systems_scanned` and
+// `controlling_faction` and `factions_absent`, and the filters of the next
+// section, shows `systems_scanned` and
 // `systems_dropped` only with `factions_absent`, and pages through Spansh's
 // rows, not the rows shown; the three station searches take
 // `controlling_faction`, and every row of `find_stations` gives
 // `controlling_faction`.
+//
+// # One faction in find_systems
+//
+// `faction_states`, `faction_government`, an enum of
+// `search.AllFactionGovernments`, `faction_allegiance`, an enum of
+// `search.AllFactionAllegiances`, and `min_faction_influence_percent` and
+// `max_faction_influence_percent` describe one and the same minor faction, by
+// `search.SystemQuery`'s `MatchesFaction`: one of those `factions_present`
+// names, else the one `controlling_faction` names, else any of the system. The
+// five texts hold one sentence of it, word for word, and those of
+// `factions_present` and `controlling_faction` say what it asks of the factions
+// they name (`TestRowFilterTexts`, `TestFactionNameTexts`). A row's `factions`
+// and `factions_omitted` are what `search` keeps by the same rule: the named
+// factions alone when the call names one, else those that meet the filters.
+//
+// # Limits in find_systems
+//
+// The two limits on influence and the three pairs on the control figures,
+// `min_` and `max_` of `power_control_percent`, `power_reinforcement` and
+// `power_undermining`, are pointers, so a given 0 is a limit, and their bounds
+// are `search`'s. A least above the most of its pair is refused by the domain
+// (`search.ProblemLeastAboveMost`) in words that name both arguments. The texts
+// of the control figures say that a system no Power controls has none, and
+// nothing of what a figure means.
+//
+// A row never shows a figure on the other side of a limit the call gave:
+// `percentBeside` gives an influence and a control progress more decimals than
+// one where one would, of a faction that meets the limit and of a named one
+// that does not, and `arrivalWithin` rounds the matching station's distance
+// down (`TestSystemFiguresKeepTheirSideOfALimit`).
+//
+// # One station in find_systems
+//
+// `station_service`, `station_name`, resolved as the station searches' is,
+// `max_station_arrival_ls` and `station_large_pad_only` describe one and the
+// same station of the system, by `search.SystemQuery`'s `MatchesStation`, and
+// their texts share the words that say so and which stations do not count. A
+// row shows `matching_station` (`name`, `arrival_ls`, `largest_pad`), the
+// nearest to the arrival star of those that meet all that is given, and
+// `matching_stations`, how many there are, only for a search with one of the
+// four.
 //
 // # Government and primary economy in find_systems
 //
@@ -316,21 +359,19 @@
 // by no value of that argument. `TestFindSystemsGovernmentAndEconomy` holds the
 // two.
 //
-// The description has little room under its 4,000 bytes, so what the faction
+// The description has nearly no room left under its 4,000 bytes, so what the faction
 // state None finds is said in the text of `faction_states` alone
 // (`TestFindSystemsAcceptsNone`).
 //
 // # Powerplay in find_systems
 //
-// `find_systems` also takes `powers`, `station_service`, `pledge_role`, an
-// enum of `search.AllPledgeRoles`, and `role_power`, and its empty-answer hint
+// `find_systems` also takes `powers`, `pledge_role`, an enum of
+// `search.AllPledgeRoles`, and `role_power`, and its empty-answer hint
 // names each the search used. A row shows every Power `search` keeps, with
 // `powers_omitted`; `conflict_progress`, each entry `power` and `percent`,
 // Spansh's figure times 100 to one decimal, with `conflict_progress_omitted`,
-// absent when Spansh gives none; `pledge_role`, said to be worked out by the
-// server, absent when the row has none or the answer no `role_power`; and,
-// only for a search with `station_service`, `matching_station` (`name`,
-// `arrival_ls`, `largest_pad`) and `matching_stations`.
+// absent when Spansh gives none; and `pledge_role`, said to be worked out by the
+// server, absent when the row has none or the answer no `role_power`.
 //
 // The answer shows `role_power` when the call gave a role or a Power, and
 // `role_power_is_pledged_power` and `pledge_as_of`, the time of the journal's
@@ -393,6 +434,14 @@
 //
 // # Bodies
 //
+// `find_bodies` takes `body_name` and `find_stars` `star_name`, each passed on as
+// typed and resolved by the service through one lookup, so their texts share the
+// words of the stations' `body_name` on how it is matched. The lookup does not
+// tell a star from a planet: `star_name` with a planet's name finds nothing, and
+// the hint of the empty answer sends the caller to `find_bodies`. `body_type` is
+// one word of `search.AllBodyTypes`; `star` beside a filter that leaves stars
+// out is not refused and finds nothing, and the hint says to leave it out.
+//
 // `find_bodies` takes `system_power_state`, an enum of
 // `search.AllPowerStates`, and `system_controlling_power`, and a body row
 // shows both, each absent when Spansh gives none; its text says that a body's
@@ -411,6 +460,14 @@
 // with none cannot come from `search.Service`, and `bodiesOutput` refuses it
 // as an error. An empty answer of a search by genus suggests allowing more
 // genera or leaving them out.
+//
+// # A star's class
+//
+// `find_stars` takes `spectral_class` and `luminosity_class`, lists of at most
+// `search.MaxStarClasses` names that the service resolves against Spansh's
+// lists, any of which will do. Their texts say what surprises in Spansh's
+// classes: that `M` finds only the stars with no digit, and that `V` does not
+// take in `Va`, `Vab`, `Vb` and `Vz`.
 //
 // # Faction times and names
 //

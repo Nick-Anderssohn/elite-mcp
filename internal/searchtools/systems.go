@@ -20,15 +20,15 @@ const findSystemsName = "find_systems"
 // call the tool. Key words come first; it ends with two example calls. The
 // limits it states come from package search.
 var findSystemsDescription = "Finds Elite Dangerous star systems near a reference system, nearest first: " +
-	"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance, security level, government or primary economy, " +
-	"systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, systems by their role for a Powerplay pledge, systems with a station that offers a given service, and systems with at least a given population. " +
+	"systems where a minor faction is in a given state such as Boom or Civil War or has a given influence, systems a named minor faction is in, is absent from or controls, systems of a given allegiance, security level, government or primary economy, " +
+	"systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, systems by their role for a Powerplay pledge, systems with a given station, or one that offers a given service, and systems with at least a given population. " +
 	"Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. " +
 	securityAfterTheUpdate +
-	"A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. " +
+	"A faction state is matched against each faction's main state, and one faction, one asked for by name if any, must meet every faction filter but the names. " +
 	"power_state is the system's Powerplay state, which is not a faction's state. " +
 	"controlling_power alone finds the systems a Power controls in any Powerplay state; power_state narrows them. " +
 	"Faction states and Power names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + "; " + nameRefused + ". " +
-	fmt.Sprintf("A row lists at most %d factions: those named in factions_present, the one controlling_faction names, then those in an asked state, each with at most %d of its active states, the asked ones kept; factions_omitted counts the factions in an asked state left out. ", search.MaxFactions, search.MaxActiveStates) +
+	fmt.Sprintf("A row lists at most %d factions: those named in factions_present, the one controlling_faction names, or, with none named, those that meet the faction filters, each with at most %d of its active states, the asked ones kept; factions_omitted counts the rest of those. ", search.MaxFactions, search.MaxActiveStates) +
 	fmt.Sprintf("powers lists the Powers %s lists for the system, at most %d. ", sourceName, search.MaxPowers) +
 	pledgeRoleSentence +
 	pledgedPowerSentence +
@@ -77,25 +77,47 @@ type findSystemsInput struct {
 	// a row shows Spansh's word for each, so both texts say how the two
 	// relate, and what none is: Spansh's value, not a missing one. criminal
 	// here and anarchy in Security are both Anarchy to Spansh, in two lists.
-	Government       []search.Government `json:"government,omitempty" jsonschema:"Governments; the system must have one of them. Each is Spansh's name for the government in lower case with _ for a space, but criminal, which Spansh and the game's symbol still call Anarchy and the game has shown as Criminal since its update 4.5.0.0. anarchy is no government here: it is a level of security, that of a system with no police. none is Spansh's None, seen on systems with no population; a system for which Spansh gives no government is found by no value here. A row shows Spansh's own word, such as Anarchy."`
-	PrimaryEconomy   []search.Economy    `json:"primary_economy,omitempty" jsonschema:"Primary economies; the system must have one of them. Each is Spansh's name for the economy in lower case with _ for a space, for example high_tech for High Tech. none is Spansh's None, seen on systems with no population; a system for which Spansh gives no primary economy is found by no value here. A row shows Spansh's own word."`
-	FactionStates    []string            `json:"faction_states,omitempty" jsonschema:"States of a minor faction; some faction in the system must be in one of them. Each is matched against Spansh's faction states, ignoring case, spaces and punctuation, for example Boom or Civil War. None is a state too: asking for it finds systems with a faction in no state."`
-	ControllingPower []string            `json:"controlling_power,omitempty" jsonschema:"Powers; one of them must control the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer."`
-	Powers           []string            `json:"powers,omitempty" jsonschema:"Powers; the system's list of Powers must hold one of them, whoever controls the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer. Spansh's list has been seen to leave out the Power that controls a system, so controlling_power is the way to ask for a Power's own systems."`
-	PowerState       []search.PowerState `json:"power_state,omitempty" jsonschema:"Powerplay states of the system; it must be in one of them. Not a faction's state."`
-	MinPopulation    int64               `json:"min_population,omitempty" jsonschema:"Least population. No limit when absent."`
-	// StationService is one service: what several mean in one entry of
-	// Spansh's filter is not settled. search.SystemQuery's MatchesStation
-	// holds the rule a station counts by.
-	StationService search.StationService `json:"station_service,omitempty" jsonschema:"A service one of the system's stations must offer. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station, the nearest such station to the arrival star, and matching_stations, how many there are; find_stations with reference_system_only lists them all."`
+	Government     []search.Government `json:"government,omitempty" jsonschema:"Governments; the system must have one of them. Each is Spansh's name for the government in lower case with _ for a space, but criminal, which Spansh and the game's symbol still call Anarchy and the game has shown as Criminal since its update 4.5.0.0. anarchy is no government here: it is a level of security, that of a system with no police. none is Spansh's None, seen on systems with no population; a system for which Spansh gives no government is found by no value here. A row shows Spansh's own word, such as Anarchy."`
+	PrimaryEconomy []search.Economy    `json:"primary_economy,omitempty" jsonschema:"Primary economies; the system must have one of them. Each is Spansh's name for the economy in lower case with _ for a space, for example high_tech for High Tech. none is Spansh's None, seen on systems with no population; a system for which Spansh gives no primary economy is found by no value here. A row shows Spansh's own word."`
+	FactionStates  []string            `json:"faction_states,omitempty" jsonschema:"States of a minor faction, any of these. Each is matched against Spansh's faction states, ignoring case, spaces and punctuation, for example Boom or Civil War. One and the same faction must meet faction_states, faction_government, faction_allegiance and the influence limits, as far as they are given: with factions_present one of those it names, else with controlling_faction that one, else any faction of the system. None is a state too: asking for it finds systems with a faction in no state."`
+	// These four describe, with FactionStates, one minor faction: the rule is
+	// search.SystemQuery's MatchesFaction. The five texts hold one sentence of
+	// it word for word (TestRowFilterTexts). The limits are pointers, so that
+	// a given 0 is one.
+	FactionGovernment          []search.Government `json:"faction_government,omitempty" jsonschema:"Governments of a minor faction, any of these. Each is Spansh's name for the government in lower case with _ for a space, but criminal, which Spansh and the game's symbol still call Anarchy and the game has shown as Criminal since its update 4.5.0.0. One and the same faction must meet faction_states, faction_government, faction_allegiance and the influence limits, as far as they are given: with factions_present one of those it names, else with controlling_faction that one, else any faction of the system. A row's factions show Spansh's own word, such as Anarchy."`
+	FactionAllegiance          []search.Allegiance `json:"faction_allegiance,omitempty" jsonschema:"Allegiances of a minor faction, any of these; independent finds the factions Spansh calls Independent. One and the same faction must meet faction_states, faction_government, faction_allegiance and the influence limits, as far as they are given: with factions_present one of those it names, else with controlling_faction that one, else any faction of the system."`
+	MinFactionInfluencePercent *float64            `json:"min_faction_influence_percent,omitempty" jsonschema:"Least influence of a minor faction in the system, in percent. One and the same faction must meet faction_states, faction_government, faction_allegiance and the influence limits, as far as they are given: with factions_present one of those it names, else with controlling_faction that one, else any faction of the system. No limit when absent."`
+	MaxFactionInfluencePercent *float64            `json:"max_faction_influence_percent,omitempty" jsonschema:"Greatest influence of a minor faction in the system, in percent. One and the same faction must meet faction_states, faction_government, faction_allegiance and the influence limits, as far as they are given: with factions_present one of those it names, else with controlling_faction that one, else any faction of the system. No limit when absent."`
+	ControllingPower           []string            `json:"controlling_power,omitempty" jsonschema:"Powers; one of them must control the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer."`
+	Powers                     []string            `json:"powers,omitempty" jsonschema:"Powers; the system's list of Powers must hold one of them, whoever controls the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer. Spansh's list has been seen to leave out the Power that controls a system, so controlling_power is the way to ask for a Power's own systems."`
+	PowerState                 []search.PowerState `json:"power_state,omitempty" jsonschema:"Powerplay states of the system; it must be in one of them. Not a faction's state."`
+	// The limits on the three control figures a row shows. Pointers, so that a
+	// given 0 is one: the systems nobody undermines are asked for with a most
+	// of 0. No text says what a figure means beyond the row's.
+	MinPowerControlPercent *float64 `json:"min_power_control_percent,omitempty" jsonschema:"Least control progress of the system, in percent, the figure a row gives as power_control_percent. The figure can be below 0 and above 100. A system no Power controls has no such figure and is never found by this. No limit when absent."`
+	MaxPowerControlPercent *float64 `json:"max_power_control_percent,omitempty" jsonschema:"Greatest control progress of the system, in percent, the figure a row gives as power_control_percent. The figure can be below 0 and above 100. A system no Power controls has no such figure and is never found by this. No limit when absent."`
+	MinPowerReinforcement  *int64   `json:"min_power_reinforcement,omitempty" jsonschema:"Least reinforcement figure of the system, the one a row gives as power_reinforcement. A system no Power controls has no such figure and is never found by this. No limit when absent."`
+	MaxPowerReinforcement  *int64   `json:"max_power_reinforcement,omitempty" jsonschema:"Greatest reinforcement figure of the system, the one a row gives as power_reinforcement; 0 is a limit too. A system no Power controls has no such figure and is never found by this. No limit when absent."`
+	MinPowerUndermining    *int64   `json:"min_power_undermining,omitempty" jsonschema:"Least undermining figure of the system, the one a row gives as power_undermining. A system no Power controls has no such figure and is never found by this. No limit when absent."`
+	MaxPowerUndermining    *int64   `json:"max_power_undermining,omitempty" jsonschema:"Greatest undermining figure of the system, the one a row gives as power_undermining; 0 is a limit too. A system no Power controls has no such figure and is never found by this. No limit when absent."`
+	MinPopulation          int64    `json:"min_population,omitempty" jsonschema:"Least population. No limit when absent."`
+	// The four filters on one station of the system. search.SystemQuery's
+	// MatchesStation holds the rule a station counts by; the four texts hold
+	// one run of words on it (TestRowFilterTexts). StationService is one
+	// service: what several mean in one entry of Spansh's filter is not
+	// settled. StationName is resolved by the service.
+	StationService      search.StationService `json:"station_service,omitempty" jsonschema:"A service one of the system's stations must offer. One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station, the nearest such station to the arrival star, and matching_stations, how many there are; find_stations with reference_system_only lists them all."`
+	StationName         string                `json:"station_name,omitempty" jsonschema:"The name of one of the system's stations, for example Abraham Lincoln. Matched against Spansh's station names ignoring case; when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back. One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station and matching_stations, as station_service says."`
+	MaxStationArrivalLS float64               `json:"max_station_arrival_ls,omitempty" jsonschema:"Greatest distance of one of the system's stations from the arrival star, in light seconds. One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station and matching_stations, as station_service says. No limit when absent."`
+	StationLargePadOnly bool                  `json:"station_large_pad_only,omitempty" jsonschema:"Only systems with a station that has a large landing pad. One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station and matching_stations, as station_service says."`
 	// PledgeRole and RolePower: the rule of a role is search.SystemInfo's
 	// RoleFor, and the texts say it in words. A RolePower that is blank once
 	// trimmed is none: with a role, the Power is then the pledged one.
 	PledgeRole      search.PledgeRole `json:"pledge_role,omitempty" jsonschema:"Only systems of this role for a pilot pledged to role_power. The server works the role out from Spansh's row by one rule; no data it reads gives the role. reinforcement: a system role_power controls. undermining: a system another Power controls. acquisition: a system in the unoccupied state whose list of Powers holds role_power. A system in the unoccupied state is never of the first two, whatever controlling Power Spansh names for it, as it does for some. Frontier's in-game manual, as players quote it, lets a Power acquire an unoccupied system only inside the control range of one of its Fortified or Stronghold systems, and gives no distance; on 2026-12-11 Spansh's lists fitted the community's figures for that range, 20 ly from a Fortified system and 30 ly from a Stronghold, in every case checked; that is what was seen that day, not a rule the server holds. pledge_role cannot be given with controlling_power, since the role says who controls the system; acquisition cannot be given with power_state or powers; reinforcement and undermining cannot be given with the unoccupied power_state, and power_state and powers narrow them. Without role_power, the Power is the one the game's journal says the player is pledged to."`
 	RolePower       string            `json:"role_power,omitempty" jsonschema:"The Power each row's role is for, by its name. The name is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer. With pledge_role and no role_power, it is the Power the game's journal says the player is pledged to, and that Power's name is then sent to Spansh: for undermining, as the one Power the search leaves out of the Powers it asks for. Given without pledge_role, it marks every row with its role for the Power and leaves no row out."`
-	FactionsPresent []string          `json:"factions_present,omitempty" jsonschema:"Minor factions that must all be present in the system, each by its name, for example Mother Gaia. With controlling_faction they may name at most 2 different factions together. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
+	FactionsPresent []string          `json:"factions_present,omitempty" jsonschema:"Minor factions that must all be present in the system, each by its name, for example Mother Gaia. With controlling_faction they may name at most 2 different factions together. At least one of them must meet faction_states, faction_government, faction_allegiance and the influence limits that are given. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
 	// ControllingFaction is blank or absent for none, as Normalize reads it.
-	ControllingFaction string `json:"controlling_faction,omitempty" jsonschema:"The minor faction that must control the system, by its name. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
+	ControllingFaction string `json:"controlling_faction,omitempty" jsonschema:"The minor faction that must control the system, by its name. Without factions_present, it must meet them itself: faction_states, faction_government, faction_allegiance and the influence limits that are given. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
 	// FactionsAbsent is never handed to Spansh as a filter: search.Service
 	// leaves the systems that hold one out of each page itself.
 	FactionsAbsent []string `json:"factions_absent,omitempty" jsonschema:"Minor factions none of which may be present in the system, each by its name. Spansh has no filter for this, so the server leaves such systems out itself, from each page of Spansh's answer: a page can then hold fewer rows than limit, or none, while next_page says the search goes on, and total counts the systems before any was left out. A faction named here may not be named in factions_present or controlling_faction too. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
@@ -145,8 +167,8 @@ type systemRow struct {
 	PrimaryEconomy     string            `json:"primary_economy,omitempty" jsonschema:"Spansh's name for the system's primary economy. Absent when Spansh gives none."`
 	Population         int64             `json:"population"`
 	ControllingFaction string            `json:"controlling_faction,omitempty" jsonschema:"The minor faction that controls the system. Absent when Spansh gives none."`
-	Factions           []factionOut      `json:"factions,omitempty" jsonschema:"The system's factions the search asked about: each one named in factions_present, the controlling faction when controlling_faction was given, and factions in a state asked for; the named ones are always shown. When more factions are in a state asked for than fit, those whose main state was asked for are kept before those in it only as an active state, then those of more influence. Absent when the search asked about no faction."`
-	FactionsOmitted    int               `json:"factions_omitted,omitempty" jsonschema:"How many more of the system's factions are in a state asked for, left out to keep the answer short. Absent when none was left out."`
+	Factions           []factionOut      `json:"factions,omitempty" jsonschema:"The system's factions the search asked about: each one named in factions_present and the one controlling_faction names. When the call names neither, those that meet the faction filters; when it names one, no other faction is listed, though others may meet them, and system_factions lists them all. When more meet them than fit, those whose main state was asked for are kept before those in it only as an active state, then those of more influence. Absent when the search asked about no faction."`
+	FactionsOmitted    int               `json:"factions_omitted,omitempty" jsonschema:"How many more of the system's factions meet the faction filters, left out to keep the answer short. Absent when none was left out, and when the call names a faction as present or in control: the others are then not counted."`
 	ControllingPower   string            `json:"controlling_power,omitempty" jsonschema:"Spansh's name for the Power that controls the system. Absent when no Power controls it."`
 	Powers             []string          `json:"powers,omitempty" jsonschema:"Spansh's names for the Powers its record lists for the system, whoever controls it, in Spansh's order; Spansh's list has been seen to leave out the Power that controls a system. At most 12, none with a name of more than 24 characters: when Spansh lists more, the controlling Power and those of the input's powers are kept first, and powers_omitted counts the rest. Absent when Spansh lists none, as for a system without Powerplay."`
 	PowersOmitted      int               `json:"powers_omitted,omitempty" jsonschema:"How many more Powers Spansh lists for the system, left out to keep the answer short. Absent when none was left out."`
@@ -161,9 +183,9 @@ type systemRow struct {
 	// seen to do for a system in the unoccupied state alone.
 	ConflictProgress        []conflictProgressOut `json:"conflict_progress,omitempty" jsonschema:"Spansh's conflict progress of the system's Powers, which it has been seen to give for a system in the unoccupied state alone; at most 5 entries: those of the Powers of the input's powers first, then those of the highest progress, ordered highest first. Absent when Spansh gives none."`
 	ConflictProgressOmitted int                   `json:"conflict_progress_omitted,omitempty" jsonschema:"How many more Powers have an entry of conflict progress, left out to keep the answer short. Absent when none was left out."`
-	// The matching station is shown only for a search with station_service.
-	MatchingStation  *matchingStationOut `json:"matching_station,omitempty" jsonschema:"The station nearest the arrival star of the system's stations that offer the input's station_service, fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted, as Spansh's record of the system embeds them. Absent when the search did not give station_service."`
-	MatchingStations int                 `json:"matching_stations,omitempty" jsonschema:"How many of the system's stations offer the input's station_service, fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted; find_stations with reference_system_only lists them. Absent when the search did not give station_service."`
+	// The matching station is shown only for a search that asks about one.
+	MatchingStation  *matchingStationOut `json:"matching_station,omitempty" jsonschema:"The station nearest the arrival star of the system's stations that meet every one given of the input's station_service, station_name, max_station_arrival_ls and station_large_pad_only, fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted, as Spansh's record of the system embeds them. Absent when the search gave none of the four."`
+	MatchingStations int                 `json:"matching_stations,omitempty" jsonschema:"How many of the system's stations meet every one given of the input's station_service, station_name, max_station_arrival_ls and station_large_pad_only, fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted; find_stations with reference_system_only lists them. Absent when the search gave none of the four."`
 	PledgeRole       search.PledgeRole   `json:"pledge_role,omitempty" jsonschema:"The system's role for a pilot pledged to the answer's role_power, worked out by the server from Spansh's row by the rule the input's pledge_role gives: reinforcement, undermining or acquisition. Absent when the system has none of the three for that Power, and when the answer has no role_power."`
 	UpdatedAt        string              `json:"updated_at" jsonschema:"When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone."`
 	AgeHours         *int64              `json:"age_hours,omitempty" jsonschema:"Whole hours since updated_at. Absent when updated_at lies more than five minutes in the future: the age is then unknown."`
@@ -176,8 +198,8 @@ type conflictProgressOut struct {
 	Percent float64 `json:"percent" jsonschema:"The Power's conflict progress, in percent, to one decimal: Spansh's figure times 100. This and the other Powerplay figures are Spansh's, from the game, and Frontier documents none of them. Community tools read the figure, before it is made a percentage, as a fraction of what taking the system needs."`
 }
 
-// matchingStationOut is the station of a system row that answers the
-// search's station_service, nearest the arrival star.
+// matchingStationOut is the station of a system row that answers all the
+// search asks of one station, nearest the arrival star.
 type matchingStationOut struct {
 	Name       string         `json:"name"`
 	ArrivalLS  int64          `json:"arrival_ls" jsonschema:"Distance from the arrival star, in light seconds."`
@@ -198,21 +220,34 @@ type factionOut struct {
 // systemQueryFields maps each SystemQuery field find_systems sets, by its
 // Go name, to the property that sets it, for error wording.
 var systemQueryFields = with(originArgFields, pageArgFields, updatedAfterFields, map[string]string{
-	"Allegiances":        "allegiance",
-	"Securities":         "security",
-	"Governments":        "government",
-	"PrimaryEconomies":   "primary_economy",
-	"FactionStates":      "faction_states",
-	"ControllingPowers":  "controlling_power",
-	"Powers":             "powers",
-	"PowerStates":        "power_state",
-	"PledgeRole":         "pledge_role",
-	"RolePower":          rolePowerArg,
-	"MinPopulation":      "min_population",
-	"StationService":     "station_service",
-	"FactionsPresent":    "factions_present",
-	"ControllingFaction": "controlling_faction",
-	"FactionsAbsent":     "factions_absent",
+	"Allegiances":                "allegiance",
+	"Securities":                 "security",
+	"Governments":                "government",
+	"PrimaryEconomies":           "primary_economy",
+	"FactionStates":              "faction_states",
+	"ControllingPowers":          "controlling_power",
+	"Powers":                     "powers",
+	"PowerStates":                "power_state",
+	"PledgeRole":                 "pledge_role",
+	"RolePower":                  rolePowerArg,
+	"MinPopulation":              "min_population",
+	"StationService":             "station_service",
+	"StationName":                "station_name",
+	"MaxStationArrivalLS":        "max_station_arrival_ls",
+	"StationLargePadOnly":        "station_large_pad_only",
+	"FactionGovernments":         "faction_government",
+	"FactionAllegiances":         "faction_allegiance",
+	"MinFactionInfluencePercent": "min_faction_influence_percent",
+	"MaxFactionInfluencePercent": "max_faction_influence_percent",
+	"MinPowerControlPercent":     "min_power_control_percent",
+	"MaxPowerControlPercent":     "max_power_control_percent",
+	"MinPowerReinforcement":      "min_power_reinforcement",
+	"MaxPowerReinforcement":      "max_power_reinforcement",
+	"MinPowerUndermining":        "min_power_undermining",
+	"MaxPowerUndermining":        "max_power_undermining",
+	"FactionsPresent":            "factions_present",
+	"ControllingFaction":         "controlling_faction",
+	"FactionsAbsent":             "factions_absent",
 })
 
 // systemWarnings is what find_systems' warnings say that is its own. A note
@@ -244,24 +279,51 @@ var maxFactionsAbsent = search.MaxFactionsAbsent
 // limit and rejects a negative, so the least limit worth giving is 1.
 var floorPopulation = 1.0
 
+// The ends of the limits on a faction's influence and on the control figures,
+// from package search. Normalize refuses a value outside them, so the schema
+// and the domain cannot disagree. None has a default: absent is no limit, and
+// a given 0 is one.
+var (
+	minInfluence     = 0.0
+	maxInfluence     = float64(search.MaxInfluencePercent)
+	minControl       = -float64(search.MaxControlFigure)
+	minControlPoints = 0.0
+	maxControlFigure = float64(search.MaxControlFigure)
+)
+
 // findSystemsDef returns the tool's Def. Every enum list, limit and default
 // comes from package search.
 func findSystemsDef() toolkit.Def {
+	influence := toolkit.Prop{Min: &minInfluence, Max: &maxInfluence}
+	control := toolkit.Prop{Min: &minControl, Max: &maxControlFigure}
+	points := toolkit.Prop{Min: &minControlPoints, Max: &maxControlFigure}
 	return toolkit.Def{
 		Name:        findSystemsName,
 		Description: findSystemsDescription,
 		OpenWorld:   true,
 		Props: with(originArgProps(), pageArgProps(), map[string]toolkit.Prop{
-			"allegiance":       {Enum: strs(search.AllAllegiances())},
-			"security":         {Enum: strs(search.AllSecurities())},
-			"government":       {Enum: strs(search.AllSystemGovernments())},
-			"primary_economy":  {Enum: strs(search.AllEconomies())},
-			"power_state":      {Enum: strs(search.AllPowerStates())},
-			"pledge_role":      {Enum: strs(search.AllPledgeRoles())},
-			"station_service":  {Enum: strs(search.AllStationServices())},
-			"min_population":   {Min: &floorPopulation},
-			"factions_present": {MaxItems: &maxFactionsPresent},
-			"factions_absent":  {MaxItems: &maxFactionsAbsent},
+			"allegiance":                    {Enum: strs(search.AllAllegiances())},
+			"security":                      {Enum: strs(search.AllSecurities())},
+			"government":                    {Enum: strs(search.AllSystemGovernments())},
+			"primary_economy":               {Enum: strs(search.AllEconomies())},
+			"power_state":                   {Enum: strs(search.AllPowerStates())},
+			"pledge_role":                   {Enum: strs(search.AllPledgeRoles())},
+			"station_service":               {Enum: strs(search.AllStationServices())},
+			"max_station_arrival_ls":        {ExclusiveMin: &floorAboveZero},
+			"station_large_pad_only":        {Default: search.SystemQuery{}.StationLargePadOnly},
+			"faction_government":            {Enum: strs(search.AllFactionGovernments())},
+			"faction_allegiance":            {Enum: strs(search.AllFactionAllegiances())},
+			"min_faction_influence_percent": influence,
+			"max_faction_influence_percent": influence,
+			"min_power_control_percent":     control,
+			"max_power_control_percent":     control,
+			"min_power_reinforcement":       points,
+			"max_power_reinforcement":       points,
+			"min_power_undermining":         points,
+			"max_power_undermining":         points,
+			"min_population":                {Min: &floorPopulation},
+			"factions_present":              {MaxItems: &maxFactionsPresent},
+			"factions_absent":               {MaxItems: &maxFactionsAbsent},
 		}),
 	}
 }
@@ -330,14 +392,29 @@ func systemQuery(in findSystemsInput, updatedAfter time.Time) search.SystemQuery
 		PowerStates:         slices.Clone(in.PowerState),
 		MinPopulation:       in.MinPopulation,
 		StationService:      in.StationService,
+		StationName:         in.StationName,
+		MaxStationArrivalLS: in.MaxStationArrivalLS,
+		StationLargePadOnly: in.StationLargePadOnly,
 		PledgeRole:          in.PledgeRole,
 		RolePower:           in.RolePower,
 		FactionsPresent:     slices.Clone(in.FactionsPresent),
 		ControllingFaction:  in.ControllingFaction,
 		FactionsAbsent:      slices.Clone(in.FactionsAbsent),
 		UpdatedAfter:        updatedAfter,
-		Limit:               in.Limit,
-		Page:                in.Page,
+
+		FactionGovernments:         slices.Clone(in.FactionGovernment),
+		FactionAllegiances:         slices.Clone(in.FactionAllegiance),
+		MinFactionInfluencePercent: clonePtr(in.MinFactionInfluencePercent),
+		MaxFactionInfluencePercent: clonePtr(in.MaxFactionInfluencePercent),
+		MinPowerControlPercent:     clonePtr(in.MinPowerControlPercent),
+		MaxPowerControlPercent:     clonePtr(in.MaxPowerControlPercent),
+		MinPowerReinforcement:      clonePtr(in.MinPowerReinforcement),
+		MaxPowerReinforcement:      clonePtr(in.MaxPowerReinforcement),
+		MinPowerUndermining:        clonePtr(in.MinPowerUndermining),
+		MaxPowerUndermining:        clonePtr(in.MaxPowerUndermining),
+
+		Limit: in.Limit,
+		Page:  in.Page,
 	}
 }
 
@@ -372,7 +449,7 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 		if mustHave && len(s.Factions) == 0 {
 			return findSystemsOutput{}, fmt.Errorf("searchtools: row %d (%q) of a faction search has no faction", i, s.Name)
 		}
-		out.Systems = append(out.Systems, systemRowOf(s, factions, now))
+		out.Systems = append(out.Systems, systemRowOf(s, in, factions, now))
 	}
 	return out, nil
 }
@@ -383,9 +460,10 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 // domain's to say. Each Powerplay property is shown by its own presence; the
 // three figures only when a Power controls the system, and the conflict
 // progress only when the source gives it. The matching station and its count
-// are shown only for a search with station_service, which alone gives a row
-// one.
-func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
+// are shown only for a search that asks about a station, which alone gives a
+// row one. in are the call's arguments, read only for its limits: a figure is
+// never rounded across one of them.
+func systemRowOf(s search.SystemInfo, in findSystemsInput, factions bool, now time.Time) systemRow {
 	row := systemRow{
 		Name:               s.Name,
 		DistanceLY:         round2(s.DistanceLY),
@@ -404,7 +482,7 @@ func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
 		AgeHours:           ageHours(s.UpdatedAt, now),
 	}
 	if s.ControllingPower != "" {
-		percent := round1(s.PowerControlProgress * 100)
+		percent := percentBeside(s.PowerControlProgress*100, in.MinPowerControlPercent, in.MaxPowerControlPercent)
 		reinforcement, undermining := s.PowerReinforcement, s.PowerUndermining
 		row.PowerControlPercent, row.PowerReinforcement, row.PowerUndermining = &percent, &reinforcement, &undermining
 	}
@@ -413,7 +491,7 @@ func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
 	}
 	row.ConflictProgressOmitted = s.ConflictProgressOmitted
 	if st := s.MatchingStation; st != nil {
-		row.MatchingStation = &matchingStationOut{Name: st.Name, ArrivalLS: int64(math.Round(st.ArrivalLS)), LargestPad: st.LargestPad}
+		row.MatchingStation = &matchingStationOut{Name: st.Name, ArrivalLS: arrivalWithin(st.ArrivalLS, in.MaxStationArrivalLS), LargestPad: st.LargestPad}
 		row.MatchingStations = s.MatchingStations
 	}
 	if factions {
@@ -422,7 +500,7 @@ func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
 				Name:             f.Name,
 				State:            f.State,
 				ActiveStates:     slices.Clone(f.ActiveStates),
-				InfluencePercent: round1(f.Influence * 100),
+				InfluencePercent: percentBeside(f.Influence*100, in.MinFactionInfluencePercent, in.MaxFactionInfluencePercent),
 				factionTraits:    factionTraitsOf(f, s.ControlledBy(f)),
 			})
 		}
@@ -434,6 +512,42 @@ func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
 // round1 rounds v to one decimal, as an answer shows a percentage.
 func round1(v float64) float64 {
 	return math.Round(v*10) / 10
+}
+
+// limitNoise is the part of a percentage that is the noise of multiplying a
+// fraction by 100: 0.57 times 100 is a little under 57.
+const limitNoise = 1e-9
+
+// maxShownDecimals is the most decimals percentBeside tries before it shows a
+// percentage as it is.
+const maxShownDecimals = 9
+
+// percentBeside is how a percentage is shown beside the limits a call gave on
+// it, least and most, each nil for none: to one decimal, or to as many as keep
+// it on its own side of each limit. So 69.96 percent is shown as 69.96 where 70
+// is the least, whether the row was found by the limit or, as another faction
+// of the row, does not meet it, and never as 70.
+func percentBeside(v float64, least, most *float64) float64 {
+	noise := limitNoise * max(1, math.Abs(v))
+	for decimals := 1; decimals <= maxShownDecimals; decimals++ {
+		scale := math.Pow10(decimals)
+		shown := math.Round(v*scale) / scale
+		if (least == nil || (shown >= *least) == (v >= *least-noise)) &&
+			(most == nil || (shown <= *most) == (v <= *most+noise)) {
+			return shown
+		}
+	}
+	return v
+}
+
+// arrivalWithin is how the distance of a matching station from the arrival star
+// is shown: in whole light seconds, and never above most, the limit asked for,
+// 0 for none, which the station meets.
+func arrivalWithin(ls, most float64) int64 {
+	if shown := math.Round(ls); most <= 0 || shown <= most {
+		return int64(shown)
+	}
+	return int64(math.Floor(min(ls, most)))
 }
 
 // widenSystems lists what to change to widen a find_systems search that
@@ -458,6 +572,10 @@ func widenSystems(in findSystemsInput) []string {
 	if len(in.FactionStates) > 0 {
 		widen = append(widen, "allow more faction_states or leave them out")
 	}
+	widen = append(widen, widenList("faction_government", in.FactionGovernment, search.AllFactionGovernments())...)
+	widen = append(widen, widenList("faction_allegiance", in.FactionAllegiance, search.AllFactionAllegiances())...)
+	widen = append(widen, widenLimit("lower", "min_faction_influence_percent", in.MinFactionInfluencePercent, minInfluence)...)
+	widen = append(widen, widenLimit("raise", "max_faction_influence_percent", in.MaxFactionInfluencePercent, maxInfluence)...)
 	if len(in.FactionsPresent) > 0 {
 		widen = append(widen, "leave factions_present out")
 	}
@@ -473,11 +591,27 @@ func widenSystems(in findSystemsInput) []string {
 	if narrows(in.PowerState, search.AllPowerStates()) {
 		widen = append(widen, "allow more power_state values")
 	}
+	const highest = search.MaxControlFigure
+	widen = append(widen, widenLimit("lower", "min_power_control_percent", in.MinPowerControlPercent, -highest)...)
+	widen = append(widen, widenLimit("raise", "max_power_control_percent", in.MaxPowerControlPercent, highest)...)
+	widen = append(widen, widenLimit("lower", "min_power_reinforcement", in.MinPowerReinforcement, 0)...)
+	widen = append(widen, widenLimit("raise", "max_power_reinforcement", in.MaxPowerReinforcement, highest)...)
+	widen = append(widen, widenLimit("lower", "min_power_undermining", in.MinPowerUndermining, 0)...)
+	widen = append(widen, widenLimit("raise", "max_power_undermining", in.MaxPowerUndermining, highest)...)
 	if in.PledgeRole != "" {
 		widen = append(widen, "ask for another pledge_role or leave it out")
 	}
 	if in.StationService != "" {
 		widen = append(widen, "ask for another station_service or leave it out")
+	}
+	if strings.TrimSpace(in.StationName) != "" {
+		widen = append(widen, "leave station_name out")
+	}
+	if in.MaxStationArrivalLS > 0 {
+		widen = append(widen, "raise max_station_arrival_ls or leave it out")
+	}
+	if in.StationLargePadOnly {
+		widen = append(widen, "set station_large_pad_only to false, if a smaller ship will do")
 	}
 	return append(widen, widenUpdatedAfter(in.UpdatedAfter)...)
 }

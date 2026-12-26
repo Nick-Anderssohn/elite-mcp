@@ -629,6 +629,7 @@ func TestBodiesErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", MaxDistanceLY: -1},
 		{ReferenceSystem: "Sol", MaxGravityG: math.NaN()},
 		{ReferenceSystem: "Sol", MaxArrivalLS: -1},
+		{ReferenceSystem: "Sol", BodyType: "x"},
 		{ReferenceSystem: "Sol", Subtypes: []string{""}},
 		{ReferenceSystem: "Sol", Materials: many(search.MaxMaterials + 1)},
 		{ReferenceSystem: "Sol", Materials: []search.MaterialFilter{{Name: ""}}},
@@ -777,11 +778,17 @@ func testBodiesSchemaComesFromDomain(t *testing.T) {
 	if ps := props["system_power_state"]; ps.Items == nil || !reflect.DeepEqual(ps.Items.Enum, anyStrings(search.AllPowerStates())) {
 		t.Errorf("system_power_state items = %+v, want enum %v", ps.Items, search.AllPowerStates())
 	}
+	if b := props["body_type"]; b.Type != "string" || !reflect.DeepEqual(b.Enum, anyStrings(search.AllBodyTypes())) || b.Default != nil {
+		t.Errorf("body_type = %+v, want a string of the enum %v with no default", b, search.AllBodyTypes())
+	}
+	if b := props["body_name"]; b.Type != "string" || b.Enum != nil || b.Default != nil {
+		t.Errorf("body_name = %+v, want a free string with no default", b)
+	}
 	if cp := props["system_controlling_power"]; cp.Items == nil || cp.Items.Type != "string" || cp.Items.Enum != nil {
 		t.Errorf("system_controlling_power items = %+v, want free strings", cp.Items)
 	}
 	wantProps := append(shared, "landable", "subtypes", "materials", "signals", "genera", "ring_hotspots", "ring_types",
-		"max_gravity_g", "max_arrival_ls", "volcanism", "atmospheres", "system_power_state", "system_controlling_power", "updated_after")
+		"max_gravity_g", "max_arrival_ls", "volcanism", "atmospheres", "system_power_state", "system_controlling_power", "updated_after", "body_name", "body_type")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -814,7 +821,7 @@ func testBodiesDescriptionRules(t *testing.T) {
 	for _, want := range []string{
 		"only bodies that players have scanned", "no one has scanned", // an empty answer can mean "not scanned yet"
 		"only bodies that can be landed on have material shares", // where shares exist
-		"stars are bodies too", "leaves stars out", "a moon is a planet", // that stars come back, and what leaves them out
+		"stars are bodies too", "leaves stars out", "a moon is a planet", "body_name finds one body by its name", // that stars come back, and what leaves them out
 		"hotspots belong to a body's rings", "must be met in one ring", "not added together", // the hotspot rule
 		fmt.Sprintf("at most %d materials", search.MaxMaterials), fmt.Sprintf("at most %d ring hotspot", search.MaxHotspots), // the input caps
 		fmt.Sprintf("at most %d rings", search.MaxRings), "rings_omitted", // the trim

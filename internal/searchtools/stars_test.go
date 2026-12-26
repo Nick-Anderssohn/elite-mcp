@@ -394,6 +394,8 @@ func TestStarsErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", MaxArrivalLS: -1},
 		{ReferenceSystem: "Sol", MaxArrivalLS: math.Inf(1)},
 		{ReferenceSystem: "Sol", Kinds: []search.StarKind{"x"}},
+		{ReferenceSystem: "Sol", SpectralClasses: []string{" "}},
+		{ReferenceSystem: "Sol", LuminosityClasses: make([]string, search.MaxStarClasses+1)},
 		{ReferenceSystem: "Sol", Limit: search.MaxLimit + 1},
 		{ReferenceSystem: "Sol", Page: -1},
 	} {
@@ -434,6 +436,18 @@ func testStarsSchemaComesFromDomain(t *testing.T) {
 	if m := props["main_star_only"]; m.Type != "boolean" || m.Default != n.MainStarOnly {
 		t.Errorf("main_star_only = %+v, want a boolean with the default %t", m, n.MainStarOnly)
 	}
+	if n := props["star_name"]; n.Type != "string" || n.Enum != nil || n.Default != nil {
+		t.Errorf("star_name = %+v, want a free string with no default", n)
+	}
+	for _, name := range []string{"spectral_class", "luminosity_class"} {
+		c := props[name]
+		if c.Items == nil || c.Items.Type != "string" || c.Items.Enum != nil {
+			t.Errorf("%s items = %+v, want free strings", name, c.Items)
+		}
+		if c.MaxItems == nil || *c.MaxItems != search.MaxStarClasses {
+			t.Errorf("%s maxItems = %v, want %d", name, c.MaxItems, search.MaxStarClasses)
+		}
+	}
 	for _, name := range []string{"max_distance_ly", "max_arrival_ls"} {
 		if m := props[name].ExclusiveMinimum; m == nil || *m != 0 {
 			t.Errorf("%s exclusiveMinimum = %v, want 0", name, m)
@@ -449,7 +463,7 @@ func testStarsSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
 		}
 	}
-	wantProps := append(shared, "kinds", "main_star_only", "max_arrival_ls", "updated_after")
+	wantProps := append(shared, "kinds", "main_star_only", "max_arrival_ls", "updated_after", "star_name", "spectral_class", "luminosity_class")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -489,6 +503,7 @@ func testStarsDescriptionRules(t *testing.T) {
 		"scoop fuel from a star whose kind is " + scoopList + ", so asking for those kinds finds scoopable stars",
 		"carbon holds MS-type and S-type stars as well as C, CJ and CN stars", "a row's subtype tells them apart",
 		"main_star_only keeps only the star a ship arrives at", "tens of thousands of light seconds", // what main_star_only means and why
+		"star_name finds one star by its name", "a star's exact class, as a row gives it", // the filters by name and class
 		"rings and ring hotspots are not searched here", "find_bodies searches them", "include stars", // where rings are searched
 		"only stars that players have scanned", "no one has scanned",
 		"several kinds mean a star of any of them",

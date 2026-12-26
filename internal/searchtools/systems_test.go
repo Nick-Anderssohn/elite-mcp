@@ -361,7 +361,7 @@ func TestFindSystemsBuildsOutput(t *testing.T) {
 	})
 
 	// A row with no faction cannot come from search.Service for a search of
-	// faction states or factions present, whose every row it verifies to
+	// factions present or with a condition one faction must meet, whose every row it verifies to
 	// list one: the tool does not guess. A search for a controlling faction
 	// alone checks the row's controlling faction, not its list, so such a
 	// row is shown, with no factions.
@@ -374,6 +374,8 @@ func TestFindSystemsBuildsOutput(t *testing.T) {
 			{"faction_states", map[string]any{"faction_states": []string{"Boom"}}, true},
 			{"factions_present", map[string]any{"factions_present": []string{"Test Faction Two"}}, true},
 			{"controlling_faction", map[string]any{"controlling_faction": "Test Faction Two"}, false},
+			{"influence", map[string]any{"min_faction_influence_percent": 1}, true},
+			{"controlling_faction_of_a_government", map[string]any{"controlling_faction": "Test Faction Two", "faction_government": []string{"democracy"}}, true},
 		} {
 			t.Run(c.name, func(t *testing.T) {
 				p := systemsPage()
@@ -686,6 +688,21 @@ func TestSystemsErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", Powers: []string{""}},
 		{ReferenceSystem: "Sol", PowerStates: []search.PowerState{"x"}},
 		{ReferenceSystem: "Sol", StationService: "x"},
+		{ReferenceSystem: "Sol", MaxStationArrivalLS: -1},
+		{ReferenceSystem: "Sol", FactionGovernments: []search.Government{"x"}},
+		{ReferenceSystem: "Sol", FactionAllegiances: []search.Allegiance{"x"}},
+		{ReferenceSystem: "Sol", MinFactionInfluencePercent: ptr(-1.0)},
+		{ReferenceSystem: "Sol", MaxFactionInfluencePercent: ptr(101.0)},
+		{ReferenceSystem: "Sol", MinFactionInfluencePercent: ptr(2.0), MaxFactionInfluencePercent: ptr(1.0)},
+		{ReferenceSystem: "Sol", MinPowerControlPercent: ptr(math.NaN())},
+		{ReferenceSystem: "Sol", MaxPowerControlPercent: ptr(math.Inf(1))},
+		{ReferenceSystem: "Sol", MinPowerControlPercent: ptr(2.0), MaxPowerControlPercent: ptr(1.0)},
+		{ReferenceSystem: "Sol", MinPowerReinforcement: ptr(int64(-1))},
+		{ReferenceSystem: "Sol", MaxPowerReinforcement: ptr(int64(-1))},
+		{ReferenceSystem: "Sol", MinPowerReinforcement: ptr(int64(2)), MaxPowerReinforcement: ptr(int64(1))},
+		{ReferenceSystem: "Sol", MinPowerUndermining: ptr(int64(-1))},
+		{ReferenceSystem: "Sol", MaxPowerUndermining: ptr(int64(-1))},
+		{ReferenceSystem: "Sol", MinPowerUndermining: ptr(int64(2)), MaxPowerUndermining: ptr(int64(1))},
 		{ReferenceSystem: "Sol", PledgeRole: "x", RolePower: "A"},
 		{ReferenceSystem: "Sol", PledgeRole: search.RoleReinforcement},
 		{ReferenceSystem: "Sol", PledgeRole: search.RoleReinforcement, RolePower: "A", ControllingPowers: []string{"A"}},
@@ -706,6 +723,9 @@ func TestSystemsErrorWording(t *testing.T) {
 		field := err.(*search.InvalidQueryError).Field
 		if !strings.HasPrefix(text, "The argument ") || strings.Contains(text, "argument "+field+" ") {
 			t.Errorf("the wording of %v names the Go field: %s", err, text)
+		}
+		if other := err.(*search.InvalidQueryError).Other; other != "" && strings.Contains(text, other) {
+			t.Errorf("the wording of %v names the Go field %s: %s", err, other, text)
 		}
 	}
 }
@@ -728,6 +748,9 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 		"government":      anyStrings(search.AllSystemGovernments()),
 		"primary_economy": anyStrings(search.AllEconomies()),
 		"power_state":     anyStrings(search.AllPowerStates()),
+
+		"faction_government": anyStrings(search.AllFactionGovernments()),
+		"faction_allegiance": anyStrings(search.AllFactionAllegiances()),
 	} {
 		if p := props[name]; p.Items == nil || !reflect.DeepEqual(p.Items.Enum, want) {
 			t.Errorf("%s items = %+v, want enum %v", name, p.Items, want)
@@ -762,6 +785,35 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 	if c := props["controlling_faction"]; c.Type != "string" || c.Enum != nil || c.Default != nil {
 		t.Errorf("controlling_faction = %+v, want a free string with no default", c)
 	}
+	// Each end of a pair may be 0, so none has a default and each may be
+	// absent.
+	for name, ends := range map[string][2]float64{
+		"faction_influence_percent": {0, search.MaxInfluencePercent},
+		"power_control_percent":     {-search.MaxControlFigure, search.MaxControlFigure},
+		"power_reinforcement":       {0, search.MaxControlFigure},
+		"power_undermining":         {0, search.MaxControlFigure},
+	} {
+		kind := "number"
+		if !strings.HasSuffix(name, "_percent") {
+			kind = "integer"
+		}
+		for _, end := range []string{"min_", "max_"} {
+			p := props[end+name]
+			if !reflect.DeepEqual(p.Type, []any{"null", kind}) || p.Default != nil ||
+				p.Minimum == nil || *p.Minimum != ends[0] || p.Maximum == nil || *p.Maximum != ends[1] {
+				t.Errorf("%s%s = %+v, want %s from %v to %v that may be absent, with no default", end, name, p, kind, ends[0], ends[1])
+			}
+		}
+	}
+	if p := props["station_name"]; p.Type != "string" || p.Enum != nil || p.Default != nil {
+		t.Errorf("station_name = %+v, want a free string with no default", p)
+	}
+	if p := props["max_station_arrival_ls"]; p.Type != "number" || p.ExclusiveMinimum == nil || *p.ExclusiveMinimum != 0 {
+		t.Errorf("max_station_arrival_ls = %+v, want a number above 0", p)
+	}
+	if p := props["station_large_pad_only"]; p.Type != "boolean" || p.Default != false {
+		t.Errorf("station_large_pad_only = %+v, want a boolean with the default false", p)
+	}
 	pop := props["min_population"]
 	if pop.Type != "integer" || pop.Minimum == nil || *pop.Minimum != 1 || pop.Default != nil {
 		t.Errorf("min_population = %+v, want an integer from 1 with no default", pop)
@@ -780,7 +832,10 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 		}
 	}
 	wantProps := append(shared, "allegiance", "security", "government", "primary_economy", "faction_states", "controlling_power", "powers", "power_state", "min_population",
-		"pledge_role", "role_power", "station_service", "factions_present", "controlling_faction", "factions_absent", "updated_after")
+		"pledge_role", "role_power", "station_service", "factions_present", "controlling_faction", "factions_absent", "updated_after",
+		"faction_government", "faction_allegiance", "min_faction_influence_percent", "max_faction_influence_percent",
+		"min_power_control_percent", "max_power_control_percent", "min_power_reinforcement", "max_power_reinforcement",
+		"min_power_undermining", "max_power_undermining", "station_name", "max_station_arrival_ls", "station_large_pad_only")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -816,7 +871,9 @@ func testSystemsDescriptionRules(t *testing.T) {
 		"systems of a given allegiance, security level, government or primary economy", // the filters on a system's own facts
 		"systems that list a given Power",                                              // the filter on a system's Powers
 		"systems by their role for a Powerplay pledge",                                 // the role
-		"systems with a station that offers a given service",                           // the station's service
+		"such as Boom or Civil War or has a given influence",                           // the filters on one faction
+		"one faction, one asked for by name if any, must meet every faction filter",    // which faction must meet them
+		"systems with a given station, or one that offers a given service",             // the station
 		"pledge_role finds the systems of one role for a pledge to role_power",         // what the role finds
 		"the server works the role out from the row",                                   // whose working it is
 		"power_state is the system's Powerplay state", "not a faction's state",         // the two kinds of state
@@ -945,8 +1002,8 @@ func TestSystemTextsAfterTheUpdate(t *testing.T) {
 // TestFindSystemsDescriptionExplainsOneSystem checks that the find_systems
 // description says what reference_system_only gives on this tool: the
 // reference system's own row, the way to ask about one system, and what
-// that row does not hold: no list of stations, since with station_service it
-// holds the matching station.
+// that row does not hold: no list of stations, since with a filter on
+// a station it holds the matching station alone.
 func TestFindSystemsDescriptionExplainsOneSystem(t *testing.T) {
 	cs, _ := connect(t, &fakeSearcher{systemPage: emptySystemPage()}, fixedNow)
 	d := listedToolNamed(t, cs, findSystems).Description

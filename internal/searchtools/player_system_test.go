@@ -198,9 +198,10 @@ func TestToSystemIsStillRequired(t *testing.T) {
 // system is asked for, with and without a starting system, for each search
 // that has a rule its schema cannot hold: a name of only spaces, a docking
 // access in a search that leaves every fleet carrier out, a price limit of the
-// other intent or with no ship to hold for, or independent beside another
-// allegiance. A call the searches' own rules of updated_after refuse is
-// refused as early; TestUpdatedAfterInEveryTool holds it in all six.
+// other intent or with no ship to hold for, independent beside another
+// allegiance, a class of a star of only spaces, or a least above the most of
+// its pair. A call the searches' own rules of updated_after refuse is refused
+// as early; TestUpdatedAfterInEveryTool holds it in all six.
 // find_commodity_markets and find_systems have their own tests of their other
 // rules.
 func TestRefusedArgumentsReadNoJournal(t *testing.T) {
@@ -243,6 +244,10 @@ func TestRefusedArgumentsReadNoJournal(t *testing.T) {
 		{"independent_with_another", findStations,
 			map[string]any{"allegiance": []string{"federation", "independent"}}, independentRefusal},
 		{"a_system_updated_after_in_the_future", findSystems, map[string]any{"updated_after": "3311-03-15"}, updatedAfterLater("3311-03-15")},
+		{"a_spectral_class_of_only_spaces", findStars, map[string]any{"spectral_class": []string{"  "}}, empty("spectral_class")},
+		{"a_least_above_a_most", findSystems,
+			map[string]any{"min_faction_influence_percent": 70, "max_faction_influence_percent": 10},
+			leastAboveMostRefusal("min_faction_influence_percent", "70", "max_faction_influence_percent")},
 	} {
 		for label, named := range map[string]string{"naming_no_system": "", "naming_a_system": "Sol"} {
 			t.Run(c.name+"/"+label, func(t *testing.T) {

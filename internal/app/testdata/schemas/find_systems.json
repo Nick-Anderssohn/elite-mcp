@@ -1,6 +1,6 @@
 {
   "name": "find_systems",
-  "description": "Finds Elite Dangerous star systems near a reference system, nearest first: systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance, security level, government or primary economy, systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, systems by their role for a Powerplay pledge, systems with a station that offers a given service, and systems with at least a given population. Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. anarchy is the security level of a system with no police, which the game calls un-policed since its update 4.5.0.0 of December 2026. That update gave inhabited anarchy systems one of the three criminal levels, low_criminal, medium_criminal and high_criminal; Spansh's data gives a system its new level when a player next visits it, so an inhabited system nobody has visited since may still be listed as anarchy. A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. power_state is the system's Powerplay state, which is not a faction's state. controlling_power alone finds the systems a Power controls in any Powerplay state; power_state narrows them. Faction states and Power names are matched against Spansh's lists, ignoring case, spaces and punctuation; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. A row lists at most 2 factions: those named in factions_present, the one controlling_faction names, then those in an asked state, each with at most 2 of its active states, the asked ones kept; factions_omitted counts the factions in an asked state left out. powers lists the Powers Spansh lists for the system, at most 12. pledge_role finds the systems of one role for a pledge to role_power; the server works the role out from the row, and no data it reads says what a role allows in a system. With pledge_role and no role_power, the Power is the one the game's journal says the player is pledged to: the answer says so, and its name is sent to Spansh. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, government, primary economy, population and Powerplay. That row holds no list of stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch; system_factions lists all the factions of one system. The data comes from Spansh and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 30, \"faction_states\": [\"Boom\"]}\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 40, \"controlling_power\": [\"Jerome Archer\"], \"power_state\": [\"fortified\", \"stronghold\"]}",
+  "description": "Finds Elite Dangerous star systems near a reference system, nearest first: systems where a minor faction is in a given state such as Boom or Civil War or has a given influence, systems a named minor faction is in, is absent from or controls, systems of a given allegiance, security level, government or primary economy, systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, systems by their role for a Powerplay pledge, systems with a given station, or one that offers a given service, and systems with at least a given population. Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. anarchy is the security level of a system with no police, which the game calls un-policed since its update 4.5.0.0 of December 2026. That update gave inhabited anarchy systems one of the three criminal levels, low_criminal, medium_criminal and high_criminal; Spansh's data gives a system its new level when a player next visits it, so an inhabited system nobody has visited since may still be listed as anarchy. A faction state is matched against each faction's main state, and one faction, one asked for by name if any, must meet every faction filter but the names. power_state is the system's Powerplay state, which is not a faction's state. controlling_power alone finds the systems a Power controls in any Powerplay state; power_state narrows them. Faction states and Power names are matched against Spansh's lists, ignoring case, spaces and punctuation; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. A row lists at most 2 factions: those named in factions_present, the one controlling_faction names, or, with none named, those that meet the faction filters, each with at most 2 of its active states, the asked ones kept; factions_omitted counts the rest of those. powers lists the Powers Spansh lists for the system, at most 12. pledge_role finds the systems of one role for a pledge to role_power; the server works the role out from the row, and no data it reads says what a role allows in a system. With pledge_role and no role_power, the Power is the one the game's journal says the player is pledged to: the answer says so, and its name is sent to Spansh. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, government, primary economy, population and Powerplay. That row holds no list of stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch; system_factions lists all the factions of one system. The data comes from Spansh and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 30, \"faction_states\": [\"Boom\"]}\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 40, \"controlling_power\": [\"Jerome Archer\"], \"power_state\": [\"fortified\", \"stronghold\"]}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -24,7 +24,7 @@
         ]
       },
       "controlling_faction": {
-        "description": "The minor faction that must control the system, by its name. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh.",
+        "description": "The minor faction that must control the system, by its name. Without factions_present, it must meet them itself: faction_states, faction_government, faction_allegiance and the influence limits that are given. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh.",
         "type": "string"
       },
       "controlling_power": {
@@ -37,8 +37,48 @@
           "array"
         ]
       },
+      "faction_allegiance": {
+        "description": "Allegiances of a minor faction, any of these; independent finds the factions Spansh calls Independent. One and the same faction must meet faction_states, faction_government, faction_allegiance and the influence limits, as far as they are given: with factions_present one of those it names, else with controlling_faction that one, else any faction of the system.",
+        "items": {
+          "enum": [
+            "alliance",
+            "empire",
+            "federation",
+            "independent",
+            "pilots_federation"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "faction_government": {
+        "description": "Governments of a minor faction, any of these. Each is Spansh's name for the government in lower case with _ for a space, but criminal, which Spansh and the game's symbol still call Anarchy and the game has shown as Criminal since its update 4.5.0.0. One and the same faction must meet faction_states, faction_government, faction_allegiance and the influence limits, as far as they are given: with factions_present one of those it names, else with controlling_faction that one, else any faction of the system. A row's factions show Spansh's own word, such as Anarchy.",
+        "items": {
+          "enum": [
+            "communism",
+            "confederacy",
+            "cooperative",
+            "corporate",
+            "criminal",
+            "democracy",
+            "dictatorship",
+            "feudal",
+            "patronage",
+            "prison_colony",
+            "theocracy"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
       "faction_states": {
-        "description": "States of a minor faction; some faction in the system must be in one of them. Each is matched against Spansh's faction states, ignoring case, spaces and punctuation, for example Boom or Civil War. None is a state too: asking for it finds systems with a faction in no state.",
+        "description": "States of a minor faction, any of these. Each is matched against Spansh's faction states, ignoring case, spaces and punctuation, for example Boom or Civil War. One and the same faction must meet faction_states, faction_government, faction_allegiance and the influence limits, as far as they are given: with factions_present one of those it names, else with controlling_faction that one, else any faction of the system. None is a state too: asking for it finds systems with a faction in no state.",
         "items": {
           "type": "string"
         },
@@ -59,7 +99,7 @@
         ]
       },
       "factions_present": {
-        "description": "Minor factions that must all be present in the system, each by its name, for example Mother Gaia. With controlling_faction they may name at most 2 different factions together. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh.",
+        "description": "Minor factions that must all be present in the system, each by its name, for example Mother Gaia. With controlling_faction they may name at most 2 different factions together. At least one of them must meet faction_states, faction_government, faction_allegiance and the influence limits that are given. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh.",
         "items": {
           "type": "string"
         },
@@ -106,10 +146,87 @@
         "exclusiveMinimum": 0,
         "type": "number"
       },
+      "max_faction_influence_percent": {
+        "description": "Greatest influence of a minor faction in the system, in percent. One and the same faction must meet faction_states, faction_government, faction_allegiance and the influence limits, as far as they are given: with factions_present one of those it names, else with controlling_faction that one, else any faction of the system. No limit when absent.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "max_power_control_percent": {
+        "description": "Greatest control progress of the system, in percent, the figure a row gives as power_control_percent. The figure can be below 0 and above 100. A system no Power controls has no such figure and is never found by this. No limit when absent.",
+        "maximum": 999999999,
+        "minimum": -999999999,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "max_power_reinforcement": {
+        "description": "Greatest reinforcement figure of the system, the one a row gives as power_reinforcement; 0 is a limit too. A system no Power controls has no such figure and is never found by this. No limit when absent.",
+        "maximum": 999999999,
+        "minimum": 0,
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "max_power_undermining": {
+        "description": "Greatest undermining figure of the system, the one a row gives as power_undermining; 0 is a limit too. A system no Power controls has no such figure and is never found by this. No limit when absent.",
+        "maximum": 999999999,
+        "minimum": 0,
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "max_station_arrival_ls": {
+        "description": "Greatest distance of one of the system's stations from the arrival star, in light seconds. One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station and matching_stations, as station_service says. No limit when absent.",
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "min_faction_influence_percent": {
+        "description": "Least influence of a minor faction in the system, in percent. One and the same faction must meet faction_states, faction_government, faction_allegiance and the influence limits, as far as they are given: with factions_present one of those it names, else with controlling_faction that one, else any faction of the system. No limit when absent.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
       "min_population": {
         "description": "Least population. No limit when absent.",
         "minimum": 1,
         "type": "integer"
+      },
+      "min_power_control_percent": {
+        "description": "Least control progress of the system, in percent, the figure a row gives as power_control_percent. The figure can be below 0 and above 100. A system no Power controls has no such figure and is never found by this. No limit when absent.",
+        "maximum": 999999999,
+        "minimum": -999999999,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "min_power_reinforcement": {
+        "description": "Least reinforcement figure of the system, the one a row gives as power_reinforcement. A system no Power controls has no such figure and is never found by this. No limit when absent.",
+        "maximum": 999999999,
+        "minimum": 0,
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "min_power_undermining": {
+        "description": "Least undermining figure of the system, the one a row gives as power_undermining. A system no Power controls has no such figure and is never found by this. No limit when absent.",
+        "maximum": 999999999,
+        "minimum": 0,
+        "type": [
+          "null",
+          "integer"
+        ]
       },
       "page": {
         "default": 0,
@@ -207,8 +324,17 @@
           "array"
         ]
       },
+      "station_large_pad_only": {
+        "default": false,
+        "description": "Only systems with a station that has a large landing pad. One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station and matching_stations, as station_service says.",
+        "type": "boolean"
+      },
+      "station_name": {
+        "description": "The name of one of the system's stations, for example Abraham Lincoln. Matched against Spansh's station names ignoring case; when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back. One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station and matching_stations, as station_service says.",
+        "type": "string"
+      },
       "station_service": {
-        "description": "A service one of the system's stations must offer. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station, the nearest such station to the arrival star, and matching_stations, how many there are; find_stations with reference_system_only lists them all.",
+        "description": "A service one of the system's stations must offer. One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station, the nearest such station to the arrival star, and matching_stations, how many there are; find_stations with reference_system_only lists them all.",
         "enum": [
           "apex_interstellar",
           "bartender",
@@ -349,7 +475,7 @@
               "type": "number"
             },
             "factions": {
-              "description": "The system's factions the search asked about: each one named in factions_present, the controlling faction when controlling_faction was given, and factions in a state asked for; the named ones are always shown. When more factions are in a state asked for than fit, those whose main state was asked for are kept before those in it only as an active state, then those of more influence. Absent when the search asked about no faction.",
+              "description": "The system's factions the search asked about: each one named in factions_present and the one controlling_faction names. When the call names neither, those that meet the faction filters; when it names one, no other faction is listed, though others may meet them, and system_factions lists them all. When more meet them than fit, those whose main state was asked for are kept before those in it only as an active state, then those of more influence. Absent when the search asked about no faction.",
               "items": {
                 "additionalProperties": false,
                 "properties": {
@@ -400,7 +526,7 @@
               ]
             },
             "factions_omitted": {
-              "description": "How many more of the system's factions are in a state asked for, left out to keep the answer short. Absent when none was left out.",
+              "description": "How many more of the system's factions meet the faction filters, left out to keep the answer short. Absent when none was left out, and when the call names a faction as present or in control: the others are then not counted.",
               "type": "integer"
             },
             "government": {
@@ -409,7 +535,7 @@
             },
             "matching_station": {
               "additionalProperties": false,
-              "description": "The station nearest the arrival star of the system's stations that offer the input's station_service, fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted, as Spansh's record of the system embeds them. Absent when the search did not give station_service.",
+              "description": "The station nearest the arrival star of the system's stations that meet every one given of the input's station_service, station_name, max_station_arrival_ls and station_large_pad_only, fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted, as Spansh's record of the system embeds them. Absent when the search gave none of the four.",
               "properties": {
                 "arrival_ls": {
                   "description": "Distance from the arrival star, in light seconds.",
@@ -434,7 +560,7 @@
               ]
             },
             "matching_stations": {
-              "description": "How many of the system's stations offer the input's station_service, fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted; find_stations with reference_system_only lists them. Absent when the search did not give station_service.",
+              "description": "How many of the system's stations meet every one given of the input's station_service, station_name, max_station_arrival_ls and station_large_pad_only, fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted; find_stations with reference_system_only lists them. Absent when the search gave none of the four.",
               "type": "integer"
             },
             "name": {

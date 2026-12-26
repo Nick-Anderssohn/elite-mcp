@@ -51,6 +51,11 @@ var problemText = map[search.Problem]struct{ what, try string }{
 		"is a limit of the other intent: buying takes max_price_cr, the most to pay, and selling min_price_cr, the least to be paid",
 		"Give {other} instead, or correct intent, and call again.",
 	},
+	// Only find_systems reports it, for the least of a pair of limits.
+	search.ProblemLeastAboveMost: {
+		"is above {other}, so nothing can meet both",
+		"Lower it, raise {other}, or leave one of the two out, and call again.",
+	},
 	// Only find_ships_and_modules reports it, for max_ship_price_cr without
 	// ships.
 	search.ProblemNeedsOther: {

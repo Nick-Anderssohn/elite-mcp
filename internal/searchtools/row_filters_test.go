@@ -3,6 +3,7 @@ package searchtools_test
 import (
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,9 +35,9 @@ type rowFilterSearch struct {
 // rowFilterQuery is a call from Sol, over noSystemArgs, and its query.
 type rowFilterQuery struct {
 	name string
-	args map[string]any // a nil value removes the argument
-	page func() search.StationPage
-	want any // before it is normalised
+	args map[string]any            // a nil value removes the argument
+	page func() search.StationPage // nil for a search that is not of stations
+	want any                       // before it is normalised
 }
 
 // rowFilterRefusal is a call that is refused: by the tool's schema when want
@@ -69,6 +70,13 @@ func wrongPriceRefusal(arg, value, right string) string {
 func shipPriceRefusal(value string) string {
 	return `The argument max_ship_price_cr has the value "` + value + `", which narrows ships, and the call gives no ships. ` +
 		"Give ships too, or leave this argument out, and call again."
+}
+
+// leastAboveMostRefusal is the refusal of least, with value, above most, the
+// other limit of its pair.
+func leastAboveMostRefusal(least, value, most string) string {
+	return "The argument " + least + ` has the value "` + value + `", which is above ` + most + ", so nothing can meet both. " +
+		"Lower it, raise " + most + ", or leave one of the two out, and call again."
 }
 
 // independentRefusal is the refusal of independent beside another allegiance.
@@ -251,6 +259,206 @@ var rowFilterSearches = []rowFilterSearch{
 			"a price Spansh does not give is left out, and an offer without one meets no price limit. ",
 		},
 	},
+	{
+		tool: findBodies,
+		last: func(t *testing.T, f *fakeSearcher) any { return normalised(t, f.lastBodyQuery(t)) },
+		queries: []rowFilterQuery{
+			{"a_body", map[string]any{"body_name": "shinrarta dezhra a 1", "body_type": "planet"}, nil,
+				search.BodyQuery{BodyName: "shinrarta dezhra a 1", BodyType: search.BodyTypePlanet}},
+			{"stars", map[string]any{"body_type": "star", "subtypes": []string{"G (White-Yellow) Star"}}, nil,
+				search.BodyQuery{BodyType: search.BodyTypeStar, Subtypes: []string{"G (White-Yellow) Star"}}},
+			{"a_blank_name", map[string]any{"body_name": "  "}, nil, search.BodyQuery{}},
+			{"none", nil, nil, search.BodyQuery{}},
+		},
+		refusals: append([]rowFilterRefusal{
+			{"body_type_not_in_the_list", map[string]any{"body_type": "moon"}, nil, ""},
+			{"body_type_in_spanshs_words", map[string]any{"body_type": "Planet"}, nil, ""},
+			{"body_type_a_list", map[string]any{"body_type": []string{"planet"}}, nil, ""},
+			{"body_name_not_a_string", map[string]any{"body_name": 5}, nil, ""},
+		}, unknownBodyRefusals...),
+		hints: []rowFilterHint{
+			{"a_name", map[string]any{"body_name": "Mercury"}, []string{"leave body_name out"}, []string{"body_type"}},
+			// A filter that leaves stars out finds nothing beside star.
+			{"a_type", map[string]any{"body_type": "star", "landable": true}, []string{"leave body_type out", "leave landable out"}, []string{"body_name"}},
+			{"a_blank_name", map[string]any{"body_name": " "}, nil, []string{"body_name", "body_type"}},
+		},
+		texts: map[string]string{
+			"body_name": "The full name of one body, a planet, a moon or a star, for example Shinrarta Dezhra A 1. " + bodyNameRead,
+			"body_type": "The type of body. A moon is a planet here, as Spansh has it.",
+		},
+		says: []string{"A moon is a Planet. body_name finds one body by its name. "},
+	},
+	{
+		tool: findStars,
+		last: func(t *testing.T, f *fakeSearcher) any { return normalised(t, f.lastStarQuery(t)) },
+		queries: []rowFilterQuery{
+			{"a_star", map[string]any{"star_name": "lawd 13 b"}, nil, search.StarQuery{StarName: "lawd 13 b"}},
+			{"classes", map[string]any{"spectral_class": []string{"m5", " G2 "}, "luminosity_class": []string{"Va", "V"}, "kinds": []string{"m", "g"}}, nil,
+				search.StarQuery{SpectralClasses: []string{"m5", "G2"}, LuminosityClasses: []string{"Va", "V"}, Kinds: []search.StarKind{search.StarM, search.StarG}}},
+			{"none", map[string]any{"star_name": " "}, nil, search.StarQuery{}},
+		},
+		refusals: append([]rowFilterRefusal{
+			{"too_many_spectral_classes", map[string]any{"spectral_class": elevenClasses}, nil, ""},
+			{"too_many_luminosity_classes", map[string]any{"luminosity_class": elevenClasses}, nil, ""},
+			{"a_class_not_in_a_list", map[string]any{"spectral_class": "M5"}, nil, ""},
+			{"a_blank_class", map[string]any{"luminosity_class": []string{" "}}, nil,
+				`The argument luminosity_class has the value " ", which is empty, and a value is required. Give it a value and call again.`},
+			{"an_unknown_class", map[string]any{"luminosity_class": []string{"Vx"}},
+				refused(&search.UnknownNameError{Vocabulary: search.VocabLuminosityClass, Name: "Vx", Suggestions: []string{"V"}, Listed: []string{"V", "Va"}, ListSize: 2}),
+				`No luminosity class is named "Vx". Its closest names are: "V". ` + closeMeansText +
+					` Every luminosity class Spansh lists, 2 names: "V", "Va". ` + refusalEndOne},
+		}, unknownStarRefusals()...),
+		hints: []rowFilterHint{
+			{"a_name", map[string]any{"star_name": "Mercury"},
+				[]string{"leave star_name out, or, if it is the name of a planet or a moon, give it to find_bodies as body_name"}, []string{"_class"}},
+			{"classes", map[string]any{"spectral_class": []string{"M5"}, "luminosity_class": []string{"Va"}}, []string{
+				"allow more spectral_class values or leave spectral_class out", "allow more luminosity_class values or leave luminosity_class out",
+			}, []string{"star_name"}},
+			// A call with as many as it may give can give no more.
+			{"every_class_it_may_give", map[string]any{"spectral_class": elevenClasses[1:]}, []string{"leave spectral_class out"}, []string{"allow more", "luminosity"}},
+			{"none", map[string]any{"star_name": " "}, nil, []string{"star_name", "_class"}},
+		},
+		texts: map[string]string{
+			"star_name": "The full name of one star, for example LAWD 13 B. " + bodyNameRead +
+				" The name of a planet or a moon finds nothing here: find_bodies finds those.",
+			"spectral_class": "Spectral classes, as a row's spectral_class gives them; the star must be of one of them. " +
+				"M alone finds only the few stars Spansh gives no digit for: ask kinds for every star of a letter from O to M, and name each class wanted here, such as M4 and M5. " +
+				"Each is matched against Spansh's spectral classes, " + classRead,
+			"luminosity_class": "Luminosity classes, as a row's luminosity_class gives them; the star must be of one of them. " +
+				"V does not take in Va, Vab, Vb and Vz: name each one wanted. " +
+				"Each is matched against Spansh's luminosity classes, " + classRead,
+		},
+		says: []string{"star_name finds one star by its name, and spectral_class and luminosity_class narrow the search to a star's exact class, as a row gives it. " +
+			"Rings and ring hotspots are not searched here"},
+	},
+	{
+		tool: findSystems,
+		last: func(t *testing.T, f *fakeSearcher) any { return normalised(t, f.lastSystemQuery(t)) },
+		queries: []rowFilterQuery{
+			{"one_faction", map[string]any{"faction_states": []string{"Boom"}, "faction_government": []string{"criminal", "corporate"},
+				"faction_allegiance": []string{"independent"}, "min_faction_influence_percent": 12.5, "max_faction_influence_percent": 70}, nil,
+				search.SystemQuery{FactionStates: []string{"Boom"}, FactionGovernments: []search.Government{search.GovernmentCriminal, search.GovernmentCorporate},
+					FactionAllegiances:         []search.Allegiance{search.AllegianceIndependent},
+					MinFactionInfluencePercent: ptr(12.5), MaxFactionInfluencePercent: ptr(70.0)}},
+			{"control_figures", map[string]any{"min_power_control_percent": -5.5, "max_power_control_percent": 120, "min_power_reinforcement": 1,
+				"max_power_reinforcement": 2, "min_power_undermining": 3, "max_power_undermining": 4}, nil,
+				search.SystemQuery{MinPowerControlPercent: ptr(-5.5), MaxPowerControlPercent: ptr(120.0), MinPowerReinforcement: ptr(int64(1)),
+					MaxPowerReinforcement: ptr(int64(2)), MinPowerUndermining: ptr(int64(3)), MaxPowerUndermining: ptr(int64(4))}},
+			// A given 0 is a limit, at either end.
+			{"zero_is_a_limit", map[string]any{"max_power_undermining": 0, "min_power_reinforcement": 0, "max_power_control_percent": 0, "max_faction_influence_percent": 0}, nil,
+				search.SystemQuery{MaxPowerUndermining: ptr(int64(0)), MinPowerReinforcement: ptr(int64(0)), MaxPowerControlPercent: ptr(0.0), MaxFactionInfluencePercent: ptr(0.0)}},
+			{"one_station", map[string]any{"station_service": "shipyard", "station_name": "abraham lincoln", "max_station_arrival_ls": 99.5, "station_large_pad_only": true}, nil,
+				search.SystemQuery{StationService: search.ServiceShipyard, StationName: "abraham lincoln", MaxStationArrivalLS: 99.5, StationLargePadOnly: true}},
+			{"none", map[string]any{"station_name": " "}, nil, search.SystemQuery{}},
+		},
+		refusals: []rowFilterRefusal{
+			{"influence_least_above_most", map[string]any{"min_faction_influence_percent": 70.5, "max_faction_influence_percent": 0}, nil,
+				leastAboveMostRefusal("min_faction_influence_percent", "70.5", "max_faction_influence_percent")},
+			{"control_least_above_most", map[string]any{"min_power_control_percent": 0, "max_power_control_percent": -1}, nil,
+				leastAboveMostRefusal("min_power_control_percent", "0", "max_power_control_percent")},
+			{"reinforcement_least_above_most", map[string]any{"min_power_reinforcement": 2, "max_power_reinforcement": 1}, nil,
+				leastAboveMostRefusal("min_power_reinforcement", "2", "max_power_reinforcement")},
+			{"undermining_least_above_most", map[string]any{"min_power_undermining": 1, "max_power_undermining": 0}, nil,
+				leastAboveMostRefusal("min_power_undermining", "1", "max_power_undermining")},
+			{"influence_above_100", map[string]any{"min_faction_influence_percent": 100.1}, nil, ""},
+			{"influence_below_0", map[string]any{"max_faction_influence_percent": -1}, nil, ""},
+			{"control_above_the_most", map[string]any{"max_power_control_percent": search.MaxControlFigure + 1}, nil, ""},
+			{"control_below_the_least", map[string]any{"min_power_control_percent": -search.MaxControlFigure - 1}, nil, ""},
+			{"reinforcement_below_0", map[string]any{"min_power_reinforcement": -1}, nil, ""},
+			{"undermining_in_parts", map[string]any{"max_power_undermining": 1.5}, nil, ""},
+			// A security level, governments no faction has and Spansh's word.
+			{"faction_government_anarchy", map[string]any{"faction_government": []string{"anarchy"}}, nil, ""},
+			{"faction_government_none", map[string]any{"faction_government": []string{"none"}}, nil, ""},
+			{"faction_allegiance_thargoid", map[string]any{"faction_allegiance": []string{"thargoid"}}, nil, ""},
+			{"faction_allegiance_in_spanshs_words", map[string]any{"faction_allegiance": []string{"Independent"}}, nil, ""},
+			{"station_arrival_0", map[string]any{"max_station_arrival_ls": 0}, nil, ""},
+			{"large_pad_not_a_boolean", map[string]any{"station_large_pad_only": "yes"}, nil, ""},
+			{"unknown_station", map[string]any{"station_name": "Exmple Port"},
+				&search.UnknownNameError{Vocabulary: search.VocabStation, Name: "Exmple Port", Suggestions: []string{"Example Port"}},
+				`No station is named "Exmple Port". The closest names Spansh lists are: "Example Port". ` +
+					"If one of them is what the user meant, call again with that name; otherwise check the name with the user."},
+		},
+		hints: []rowFilterHint{
+			{"one_faction", map[string]any{"faction_government": []string{"corporate"}, "faction_allegiance": []string{"empire"},
+				"min_faction_influence_percent": 40, "max_faction_influence_percent": 70}, []string{
+				"allow more faction_government values or leave faction_government out", "allow more faction_allegiance values or leave faction_allegiance out",
+				"lower min_faction_influence_percent or leave it out", "raise max_faction_influence_percent or leave it out",
+			}, []string{"faction_states", "power_", "station"}},
+			{"control_figures", map[string]any{"min_power_control_percent": 1, "max_power_control_percent": 2, "min_power_reinforcement": 1,
+				"max_power_reinforcement": 2, "min_power_undermining": 1, "max_power_undermining": 2}, []string{
+				"lower min_power_control_percent or leave it out", "raise max_power_control_percent or leave it out",
+				"lower min_power_reinforcement or leave it out", "raise max_power_reinforcement or leave it out",
+				"lower min_power_undermining or leave it out", "raise max_power_undermining or leave it out",
+			}, []string{"faction", "station"}},
+			// A limit at the end of its range cannot be moved, and a list of
+			// every value takes no more; leaving either out still widens.
+			{"at_the_end", map[string]any{"min_faction_influence_percent": 0, "max_faction_influence_percent": 100, "min_power_undermining": 0,
+				"faction_allegiance": strs(search.AllFactionAllegiances())}, []string{
+				"leave min_faction_influence_percent out", "leave max_faction_influence_percent out", "leave min_power_undermining out", "leave faction_allegiance out",
+			}, []string{"lower", "raise", "allow more"}},
+			{"one_station", map[string]any{"station_name": "Example Port", "max_station_arrival_ls": 100, "station_large_pad_only": true}, []string{
+				"leave station_name out", "raise max_station_arrival_ls or leave it out", "set station_large_pad_only to false, if a smaller ship will do",
+			}, []string{"station_service", "faction"}},
+			{"none", map[string]any{"station_name": " ", "station_large_pad_only": false, "faction_government": []string{}}, nil, []string{"station", "faction", "power_"}},
+		},
+		texts: map[string]string{
+			"faction_states": "States of a minor faction, any of these. Each is matched against Spansh's faction states, ignoring case, spaces and punctuation, " +
+				"for example Boom or Civil War. " + oneFactionText + " None is a state too: asking for it finds systems with a faction in no state.",
+			"faction_government": "Governments of a minor faction, any of these. Each is Spansh's name for the government in lower case with _ for a space, but criminal, " +
+				"which Spansh and the game's symbol still call Anarchy and the game has shown as Criminal since its update 4.5.0.0. " + oneFactionText +
+				" A row's factions show Spansh's own word, such as Anarchy.",
+			"faction_allegiance":            "Allegiances of a minor faction, any of these; independent finds the factions Spansh calls Independent. " + oneFactionText,
+			"min_faction_influence_percent": "Least influence of a minor faction in the system, in percent. " + oneFactionText + " No limit when absent.",
+			"max_faction_influence_percent": "Greatest influence of a minor faction in the system, in percent. " + oneFactionText + " No limit when absent.",
+			"min_power_control_percent": "Least control progress of the system, in percent, the figure a row gives as power_control_percent. " +
+				"The figure can be below 0 and above 100. " + noFigureText,
+			"max_power_control_percent": "Greatest control progress of the system, in percent, the figure a row gives as power_control_percent. " +
+				"The figure can be below 0 and above 100. " + noFigureText,
+			"min_power_reinforcement": "Least reinforcement figure of the system, the one a row gives as power_reinforcement. " + noFigureText,
+			"max_power_reinforcement": "Greatest reinforcement figure of the system, the one a row gives as power_reinforcement; 0 is a limit too. " + noFigureText,
+			"min_power_undermining":   "Least undermining figure of the system, the one a row gives as power_undermining. " + noFigureText,
+			"max_power_undermining":   "Greatest undermining figure of the system, the one a row gives as power_undermining; 0 is a limit too. " + noFigureText,
+			"station_service": "A service one of the system's stations must offer. " + oneStationText +
+				" Each row then gives matching_station, the nearest such station to the arrival star, and matching_stations, how many there are; " +
+				"find_stations with reference_system_only lists them all.",
+			"station_name": "The name of one of the system's stations, for example Abraham Lincoln. Matched against Spansh's station names ignoring case; " +
+				"when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back. " + oneStationRowText,
+			"max_station_arrival_ls": "Greatest distance of one of the system's stations from the arrival star, in light seconds. " + oneStationRowText + " No limit when absent.",
+			"station_large_pad_only": "Only systems with a station that has a large landing pad. " + oneStationRowText,
+		},
+		// The other changed sentences are findSystemsFactionSentences.
+		says: []string{"systems with a given station, or one that offers a given service, and systems with at least a given population. "},
+	},
+}
+
+// elevenClasses are one class more than a call may give.
+var elevenClasses = []string{"M", "M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9"}
+
+// ptr returns a pointer to v, for a limit whose 0 is one.
+func ptr[T any](v T) *T { return &v }
+
+// The runs of words the texts of find_systems share: which faction must meet
+// the filters on one, which station those on one, and which systems the
+// control figures leave out. A struct tag takes no constant, so the texts are
+// held to these copies.
+const (
+	oneFactionText = "One and the same faction must meet faction_states, faction_government, faction_allegiance and the influence limits, as far as they are given: " +
+		"with factions_present one of those it names, else with controlling_faction that one, else any faction of the system."
+	oneStationText = "One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. " +
+		"Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give."
+	oneStationRowText = oneStationText + " Each row then gives matching_station and matching_stations, as station_service says."
+	noFigureText      = "A system no Power controls has no such figure and is never found by this. No limit when absent."
+	bodyNameRead      = "Matched against Spansh's body names ignoring case; an unknown name gets the closest names back."
+	classRead         = "ignoring case, spaces and punctuation; a name the list lacks is refused with names to choose from."
+)
+
+// unknownStarRefusals are unknownBodyRefusals for star_name.
+func unknownStarRefusals() []rowFilterRefusal {
+	out := slices.Clone(unknownBodyRefusals)
+	for i := range out {
+		out[i].args = map[string]any{"star_name": out[i].args["body_name"]}
+	}
+	return out
 }
 
 // namedRareGoodPage is a page of a rare goods search that names Example Tea.
@@ -277,6 +485,15 @@ func fromSol(t *testing.T, q any) any {
 	case search.StationQuery:
 		q.ReferenceSystem = "Sol"
 		return normalised(t, q)
+	case search.BodyQuery:
+		q.ReferenceSystem = "Sol"
+		return normalised(t, q)
+	case search.StarQuery:
+		q.ReferenceSystem = "Sol"
+		return normalised(t, q)
+	case search.SystemQuery:
+		q.ReferenceSystem = "Sol"
+		return normalised(t, q)
 	}
 	t.Fatalf("the test knows no query of the type %T", q)
 	return nil
@@ -292,7 +509,9 @@ func TestRowFilters(t *testing.T) {
 			for _, c := range s.queries {
 				t.Run(c.name, func(t *testing.T) {
 					f := answering("Sol")
-					f.page = c.page()
+					if c.page != nil {
+						f.page = c.page()
+					}
 					cs, _ := connect(t, f, fixedNow)
 					mcptest.Answer(t, callTool(t, cs, s.tool, overArgs(s.tool, c.args)))
 					if got, want := s.last(t, f), fromSol(t, c.want); !reflect.DeepEqual(got, want) {
@@ -381,4 +600,72 @@ func TestRowFilterTexts(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestSystemFiguresKeepTheirSideOfALimit checks that a row of find_systems never
+// shows a figure on the other side of a limit the call gave: an influence, of
+// the faction that meets the limit and of another the row lists, a control
+// progress, and the matching station's distance.
+func TestSystemFiguresKeepTheirSideOfALimit(t *testing.T) {
+	answer := func(t *testing.T, influence, control, arrival float64, args map[string]any) map[string]any {
+		t.Helper()
+		p := emptySystemPage()
+		p.Total = 1
+		p.Systems = []search.SystemInfo{{
+			Name: "Test System", UpdatedAt: fixedNow, ControllingPower: "Made Up Power", PowerControlProgress: control,
+			Factions:        []search.FactionPresence{{Name: "Test Faction", State: "None", Influence: influence}},
+			MatchingStation: &search.SystemStation{Name: "Example Terminal", ArrivalLS: arrival, LargestPad: search.PadLarge}, MatchingStations: 1,
+		}}
+		cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
+		_, got := mcptest.Answer(t, callTool(t, cs, findSystems, overArgs(findSystems, args)))
+		return got["systems"].([]any)[0].(map[string]any)
+	}
+	for _, c := range []struct {
+		name        string
+		fraction    float64
+		least, most any
+		want        float64
+	}{
+		{"no_limit", 0.6996, nil, nil, 70},
+		{"below_the_least", 0.6996, 70, nil, 69.96},
+		{"just_below_the_least", 0.69998, 70, nil, 69.998},
+		{"meets_the_least", 0.7, 70, nil, 70},
+		{"meets_an_odd_least", 0.6996, 69.96, nil, 70},
+		{"meets_an_odd_most", 0.6996, nil, 69.96, 69.96},
+		{"above_the_most", 0.70004, nil, 70, 70.004},
+		{"between", 0.45551, 45.55, 45.56, 45.55},
+		// 0.57 times 100 is a little under 57, and is 57.
+		{"noise_at_the_least", 0.57, 57, nil, 57},
+		{"noise_at_the_most", 0.14, nil, 14, 14},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			row := answer(t, c.fraction, c.fraction, 1, map[string]any{
+				"factions_present":              []string{"Test Faction"},
+				"min_faction_influence_percent": c.least, "max_faction_influence_percent": c.most,
+				"min_power_control_percent": c.least, "max_power_control_percent": c.most,
+			})
+			if got := row["factions"].([]any)[0].(map[string]any)["influence_percent"]; got != c.want {
+				t.Errorf("influence_percent = %v, want %v", got, c.want)
+			}
+			if got := row["power_control_percent"]; got != c.want {
+				t.Errorf("power_control_percent = %v, want %v", got, c.want)
+			}
+		})
+	}
+	t.Run("below_0", func(t *testing.T) {
+		row := answer(t, 0.5, -0.00049, 1, map[string]any{"max_power_control_percent": -0.01})
+		if got := row["power_control_percent"]; got != -0.05 {
+			t.Errorf("power_control_percent = %v, want -0.05", got)
+		}
+	})
+	t.Run("matching_station", func(t *testing.T) {
+		for _, c := range []struct{ arrival, most, want float64 }{
+			{99.6, 100, 100}, {99.6, 99.7, 99}, {0.4, 0.5, 0}, {6.5, 1000, 7},
+		} {
+			row := answer(t, 0.5, 0.5, c.arrival, map[string]any{"max_station_arrival_ls": c.most})
+			if got := row["matching_station"].(map[string]any)["arrival_ls"]; got != c.want {
+				t.Errorf("a station %v ls away within %v is shown at %v, want %v", c.arrival, c.most, got, c.want)
+			}
+		}
+	})
 }

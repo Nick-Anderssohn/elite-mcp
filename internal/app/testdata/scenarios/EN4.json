@@ -1,0 +1,71 @@
+{
+  "age_seconds": 600,
+  "as_of": "2026-12-06T10:20:00Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "engineers": [
+    {
+      "base": "The Jackrabbit",
+      "body": "Orishis 4",
+      "how_to_find": "Every pilot knows of this engineer from the start.",
+      "how_to_get_invited": "Travel at least 100 light years aboard Apex shuttles.",
+      "how_to_raise_rank": "Not known: the source the server's table is read from says nothing of it for an engineer on foot.",
+      "how_to_unlock": "Earning the invitation opens every modification here; nothing more is asked. Bringing 5 doses of Push is the referral task that makes Kit Fowler known.",
+      "name": "Domino Green",
+      "on_foot": true,
+      "status": "not_met",
+      "system": "Orishis"
+    },
+    {
+      "base": "Farseer Inc",
+      "body": "Deciat 6 a",
+      "how_to_find": "Every pilot knows of this engineer from the start.",
+      "how_to_get_invited": "Reach the exploration rank of Scout or above.",
+      "how_to_raise_rank": "Engineering modules at the workshop, and selling exploration data at the base.",
+      "how_to_unlock": "Hand over 1 unit of Meta-Alloys at the workshop.",
+      "name": "Felicity Farseer",
+      "offers": [
+        {
+          "max_grade": 1,
+          "module_group": "Power Plant"
+        },
+        {
+          "max_grade": 3,
+          "module_group": "Thrusters"
+        },
+        {
+          "max_grade": 5,
+          "module_group": "Frame Shift Drive"
+        },
+        {
+          "max_grade": 3,
+          "module_group": "Sensors"
+        },
+        {
+          "max_grade": 1,
+          "module_group": "Frame Shift Drive Interdictor"
+        },
+        {
+          "max_grade": 3,
+          "module_group": "Detailed Surface Scanner"
+        },
+        {
+          "max_grade": 1,
+          "module_group": "Shield Booster"
+        }
+      ],
+      "on_foot": false,
+      "rank": 3,
+      "rank_progress_as_of": "2026-12-06T10:00:06Z",
+      "rank_progress_percent": 62,
+      "status": "unlocked",
+      "status_as_of": "2026-12-06T10:00:06Z",
+      "system": "Deciat"
+    }
+  ],
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "progress_as_of": "2026-12-06T10:00:06Z",
+  "total": 2,
+  "warnings": []
+}

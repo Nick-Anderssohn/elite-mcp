@@ -34,8 +34,9 @@ type Entry struct {
 
 // Fitted is a fitted module's engineering as the server holds it.
 type Fitted struct {
-	// Slot is the slot the module is fitted in. The planner does not read
-	// it.
+	// Slot is the slot the module is fitted in. Two entries of one slot are
+	// on the same module, and neither is named as the one to do before the
+	// other.
 	Slot string
 	// BlueprintKey is the key of the module's blueprint in gamedata's table,
 	// as Blueprint.Key gives it; empty when the module is not engineered.
@@ -58,8 +59,8 @@ type Fitted struct {
 // Standing is the player's standing with one engineer.
 type Standing struct {
 	Unlocked bool
-	// Rank is 1 to MaxRank for an unlocked engineer. A rank outside that is
-	// kept within 0 to MaxRank.
+	// Rank is 1 to MaxRank for an unlocked engineer, and 0 when it is not
+	// known. A rank outside 0 to MaxRank is kept within it.
 	Rank int
 }
 
@@ -85,18 +86,18 @@ type Start struct {
 // GradeStep is one grade an entry still has to do.
 type GradeStep struct {
 	Grade int
-	// Rolls is how many rolls the grade still takes: RollsLeft for the
-	// grade the entry starts at, RollsForGrade for each one after.
+	// Rolls is how many rolls the grade still takes, each counted at the
+	// rank held just before it: the rank can rise in the middle of a grade.
 	Rolls int
 	// GradeRolls is how many rolls the whole grade takes at Rank.
 	GradeRolls int
-	// Rank is the rank the grade is counted at: the player's rank with the
-	// engineer, or the grade's own number when the grade is above it.
+	// Rank is the rank the grade's first roll is counted at.
 	Rank int
-	// RankMustRiseFirst is true when the grade is above the player's rank
-	// with the engineer, so the engineer does not offer it yet. How many
-	// rolls raise a rank is not known; the grade is counted at the lowest
-	// rank that allows it.
+	// RankMustRiseFirst is true when the plan's rolls before this grade leave
+	// the rank with the engineer below it, so the engineer does not offer it
+	// yet. The count goes on as if the rank had just risen to the grade, with
+	// no roll made at it; the entry's DoFirst or ExtraRolls says what raises
+	// it.
 	RankMustRiseFirst bool
 	// Materials are what all of the grade's rolls spend: each roll spends
 	// the grade's recipe once. Empty when RecipeNotKnown.
@@ -128,6 +129,16 @@ type EffectStep struct {
 	RecipeNotKnown bool
 }
 
+// ExtraRolls are rolls that raise a rank by one and that the plan's entries do
+// not give.
+type ExtraRolls struct {
+	// Grade is the grade to roll, equal to the rank it raises.
+	Grade int
+	// Rolls is how many rolls of it the rank still wants, 1 to
+	// RankRiseRolls.
+	Rolls int
+}
+
 // EntryResult is the plan of one entry.
 type EntryResult struct {
 	// Engineer is the engineer the entry is counted with: the one it named,
@@ -140,13 +151,14 @@ type EntryResult struct {
 	EngineerAssumed bool
 	// EngineerUnlocked says whether the player has unlocked Engineer.
 	EngineerUnlocked bool
-	// EngineerRank is the player's rank with Engineer, 0 when it is not
-	// unlocked or there is none.
+	// EngineerRank is the player's rank with Engineer now, 0 when it is not
+	// unlocked, its rank is not known or there is none: the count then starts
+	// at rank 1.
 	EngineerRank int
 	// ToUnlock are, when the entry named no engineer and none who offers the
 	// module group to the target grade is unlocked, every engineer who does,
-	// by name: what is still to unlock. Every grade is then counted at the
-	// lowest rank that allows it.
+	// by name: what is still to unlock. The entry is then counted from rank 1
+	// and apart from the others.
 	ToUnlock []gamedata.Engineer
 	// Start is where the entry starts.
 	Start Start
@@ -164,8 +176,23 @@ type EntryResult struct {
 	Grades []GradeStep
 	// Effect is the experimental effect; nil when none is asked for.
 	Effect *EffectStep
-	// Rolls is every roll of the entry, the effect's included.
+	// Rolls is every roll of the entry, the effect's included and those of
+	// ExtraRolls not.
 	Rolls int
+	// Estimate is true when a rise of the rank, or a rank that is not known,
+	// affects the count of a grade still to do; the entry's counts are exact
+	// otherwise. See estimated.
+	Estimate bool
+	// DoFirst is the place, from 0, of the entry to do just before this one:
+	// the first later one with the same engineer, on another module, after
+	// which no grade of this one is marked RankMustRiseFirst, and which has
+	// none marked itself when done there. It is 0 when there is none, since
+	// the first entry is never a later one, and when no grade is marked.
+	DoFirst int
+	// ExtraRolls are, when a grade is marked and there is no DoFirst, the
+	// rolls to make first on another module, the lowest grade first. No total
+	// and no material counts them.
+	ExtraRolls []ExtraRolls
 }
 
 // MaterialNeed is what a plan needs of one material.
@@ -254,12 +281,13 @@ type Result struct {
 	// rolls or more: the game may let the player move up one roll early on
 	// such a grade.
 	EarlyMoveNote bool
-	// GradesAboveRank is how many grades of the plan are counted above the
-	// player's rank with their engineer: the GradeSteps of every entry with
-	// RankMustRiseFirst. RollsTotal and the materials leave out the rolls
-	// that raise the rank to them. A grade that takes no roll is no GradeStep
-	// and is not counted. Needs gives the same count.
-	GradesAboveRank int
+	// Estimate is true when the Estimate of an entry is: the totals are then
+	// an estimate, and exact otherwise. Needs gives the same.
+	Estimate bool
+	// GradesMarked is how many grades of the plan are marked
+	// RankMustRiseFirst, over every entry. A grade that takes no roll is no
+	// GradeStep and is not counted. Needs gives the same count.
+	GradesMarked int
 	// NoRecipe are the grades and effects with no agreed recipe, in the
 	// order of the entries; the totals leave them out.
 	NoRecipe []MissingRecipe
@@ -273,6 +301,9 @@ type Result struct {
 // the whole plan, each material's need, what the player holds, the shortfall
 // and the cap, the rolls, the Merc Coin, and what the totals leave out.
 //
+// The player's rank with an engineer rises along the plan by RankRiseRolls: the
+// rolls with one engineer count together over the entries, in the order given.
+//
 // standings are the player's standings with the engineers, by id; an engineer
 // not in it is not unlocked. holdings are the materials the player holds, by
 // symbol; nil means they are not known.
@@ -285,7 +316,8 @@ func Plan(entries []Entry, standings map[gamedata.EngineerID]Standing, holdings 
 	if err != nil {
 		return Result{}, err
 	}
-	r := Result{Entries: make([]EntryResult, len(planned)), HoldingsKnown: holdings != nil, GradesAboveRank: gradesAboveRank(planned)}
+	r := Result{Entries: make([]EntryResult, len(planned)), HoldingsKnown: holdings != nil}
+	r.Estimate, r.GradesMarked = certainty(planned)
 	var doubts doubtList
 	for i, p := range planned {
 		r.Entries[i] = p.result
@@ -321,36 +353,36 @@ func Plan(entries []Entry, standings map[gamedata.EngineerID]Standing, holdings 
 
 // Needs returns how many of each material the entries take in all, by
 // symbol: the needs of Plan's result, without the holdings. A grade or an
-// effect with no agreed recipe adds nothing. It also returns how many grades
-// of the plan are counted above the player's rank, Plan's
-// Result.GradesAboveRank: the needs leave out the materials of the rolls
-// that raise the rank to them. The error is Plan's. Needs changes none of
-// its arguments.
-func Needs(entries []Entry, standings map[gamedata.EngineerID]Standing) (needs map[string]int, aboveRank int, err error) {
+// effect with no agreed recipe adds nothing. It also returns whether the plan
+// is an estimate and how many of its grades are marked RankMustRiseFirst,
+// Plan's Result.Estimate and Result.GradesMarked: the needs leave out the
+// materials of the ExtraRolls. The error is Plan's, and with it Needs returns
+// nothing else. Needs changes none of its arguments.
+func Needs(entries []Entry, standings map[gamedata.EngineerID]Standing) (needs map[string]int, estimate bool, marked int, err error) {
 	planned, err := planEntries(entries, standings)
 	if err != nil {
-		return nil, 0, err
+		return nil, false, 0, err
 	}
 	needs = map[string]int{}
 	for _, u := range gather(planned) {
 		needs[u.symbol] = u.need
 	}
-	return needs, gradesAboveRank(planned), nil
+	estimate, marked = certainty(planned)
+	return needs, estimate, marked, nil
 }
 
-// gradesAboveRank counts the grades of the planned entries that are counted
-// above the player's rank with their engineer. It is the one count both Plan
-// and Needs give.
-func gradesAboveRank(entries []planned) int {
-	n := 0
+// certainty says whether a plan is an estimate, and counts its grades marked
+// RankMustRiseFirst. It is the one place both Plan and Needs take them from.
+func certainty(entries []planned) (estimate bool, marked int) {
 	for _, p := range entries {
+		estimate = estimate || p.result.Estimate
 		for _, g := range p.result.Grades {
 			if g.RankMustRiseFirst {
-				n++
+				marked++
 			}
 		}
 	}
-	return n
+	return estimate, marked
 }
 
 // planned is one entry's plan, with the rows in doubt it used.
@@ -360,7 +392,7 @@ type planned struct {
 }
 
 // planEntries plans each entry, in order, and stops at the first that cannot
-// be planned.
+// be planned; then it counts the rolls of them all together.
 func planEntries(entries []Entry, standings map[gamedata.EngineerID]Standing) ([]planned, error) {
 	if len(entries) == 0 || len(entries) > MaxPlanEntries {
 		return nil, &PlanSizeError{Entries: len(entries), Max: MaxPlanEntries}
@@ -373,10 +405,12 @@ func planEntries(entries []Entry, standings map[gamedata.EngineerID]Standing) ([
 		}
 		out[i] = p
 	}
+	planRolls(entries, out)
 	return out, nil
 }
 
-// planEntry plans one entry.
+// planEntry plans what one entry has on its own: its engineer, its start, its
+// effect and its rows in doubt. planRolls adds the grades.
 func planEntry(i int, e Entry, standings map[gamedata.EngineerID]Standing) (planned, error) {
 	if err := checkEntry(i, e); err != nil {
 		return planned{}, err
@@ -393,14 +427,8 @@ func planEntry(i int, e Entry, standings map[gamedata.EngineerID]Standing) (plan
 		ToUnlock:         who.toUnlock,
 	}
 	keeps := startOf(e, &r)
-	r.Grades = gradeSteps(e, r.Start, who.rank)
-	r.AlreadyDone = len(r.Grades) == 0
-	for _, g := range r.Grades {
-		r.Rolls += g.Rolls
-	}
 	if e.Effect != nil {
 		r.Effect = effectStep(e, keeps)
-		r.Rolls += r.Effect.Rolls
 	}
 
 	var doubts []Doubt
@@ -513,8 +541,8 @@ func chooseEngineer(i int, e Entry, standings map[gamedata.EngineerID]Standing) 
 	return *best, nil
 }
 
-// rankOf is the rank a standing counts at: 0 when the engineer is not
-// unlocked, else the rank kept within 0 to MaxRank.
+// rankOf is the rank a standing gives: 0 when the engineer is not unlocked or
+// the rank is not known, else the rank kept within 0 to MaxRank.
 func rankOf(st Standing) int {
 	if !st.Unlocked {
 		return 0
@@ -570,27 +598,190 @@ func startOf(e Entry, r *EntryResult) (keeps bool) {
 	return false
 }
 
-// gradeSteps works out each grade an entry still has to do, from its start to
-// its target, at the player's rank with the engineer.
-func gradeSteps(e Entry, start Start, rank int) []GradeStep {
-	var steps []GradeStep
-	for g := start.Grade; g <= e.TargetGrade; g++ {
-		counted, rise := rank, false
-		if g > rank {
-			counted, rise = g, true
+// planRolls counts the rolls of the entries together and adds to each what
+// comes of the count: its grades with their materials, its rolls, whether it is
+// an estimate, and what to do first.
+func planRolls(entries []Entry, ps []planned) {
+	jobs := make([]job, len(entries))
+	for i, e := range entries {
+		r := ps[i].result
+		jobs[i] = job{start: r.Start, target: e.TargetGrade, rank: r.EngineerRank}
+		if r.Engineer != nil {
+			jobs[i].engineer = &r.Engineer.ID
 		}
-		full, _ := RollsForGrade(counted, g)
-		n := full
-		if g == start.Grade {
-			n, _ = RollsLeft(counted, g, start.Progress)
+		if e.Fitted != nil {
+			jobs[i].slot = &e.Fitted.Slot
 		}
-		if n == 0 {
+	}
+	counts := countJobs(jobs, 0)
+	soonest := countJobs(jobs, RankRiseRolls-1)
+	for i, c := range counts {
+		r := &ps[i].result
+		r.Grades = gradeSteps(entries[i].Blueprint, c.grades)
+		r.AlreadyDone = len(r.Grades) == 0
+		for _, g := range r.Grades {
+			r.Rolls += g.Rolls
+		}
+		if r.Effect != nil {
+			r.Rolls += r.Effect.Rolls
+		}
+		r.Estimate = estimated(jobs[i], c, soonest[i])
+		if c.marked() {
+			if r.DoFirst = doFirst(jobs, i, c.before); r.DoFirst == 0 {
+				r.ExtraRolls = c.extra
+			}
+		}
+	}
+}
+
+// job is what the count of the rolls reads of one entry.
+type job struct {
+	start  Start
+	target int
+	// engineer is the engineer the entry is counted with, nil when there is
+	// none to name.
+	engineer *gamedata.EngineerID
+	// rank is the player's rank with engineer now, 0 when there is none to
+	// start from.
+	rank int
+	// slot is the slot of the fitted module, nil for a kind of module.
+	slot *string
+}
+
+// progress is what a grade of the job stands at before its first roll.
+func (j job) progress(grade int) float64 {
+	if grade == j.start.Grade {
+		return j.start.Progress
+	}
+	return 0
+}
+
+// jobCount is the count of one job.
+type jobCount struct {
+	// before is the count of the job's engineer just before the job.
+	before rankCount
+	// grades are the grades still to do, lowest first.
+	grades []gradeCount
+	// extra are the rolls the marked grades wait for that the job does not
+	// give itself.
+	extra []ExtraRolls
+}
+
+// gradeCount is the count of one grade with a roll left.
+type gradeCount struct {
+	grade, rolls int
+	// rank is the rank the first roll is counted at.
+	rank int
+	// marked is GradeStep's RankMustRiseFirst.
+	marked bool
+}
+
+// marked says whether a grade of the job is marked.
+func (c jobCount) marked() bool {
+	return slices.ContainsFunc(c.grades, func(g gradeCount) bool { return g.marked })
+}
+
+// countJobs counts the rolls of the jobs in order. The count of an engineer
+// starts at the player's rank, or at rank 1 when there is none, with made
+// rolls of the grade equal to it made before the plan, and is carried from job
+// to job. A job with no engineer is counted alone.
+func countJobs(jobs []job, made int) []jobCount {
+	reached := map[gamedata.EngineerID]rankCount{}
+	out := make([]jobCount, len(jobs))
+	for i, j := range jobs {
+		at := rankCount{rank: max(j.rank, 1), made: made}
+		if j.engineer != nil {
+			if c, ok := reached[*j.engineer]; ok {
+				at = c
+			}
+		}
+		count, after := countJob(j, at)
+		if j.engineer != nil {
+			reached[*j.engineer] = after
+		}
+		out[i] = count
+	}
+	return out
+}
+
+// countJob counts the rolls of one job from a count of its engineer, and
+// returns the count after it. A grade with rolls left above the rank reached
+// is marked, and the count goes on as if the rank had just risen to it.
+func countJob(j job, at rankCount) (c jobCount, after rankCount) {
+	c.before = at
+	for g := j.start.Grade; g <= j.target; g++ {
+		if j.progress(g) >= 1-ProgressTolerance {
 			continue
 		}
-		s := GradeStep{Grade: g, Rolls: n, GradeRolls: full, Rank: counted, RankMustRiseFirst: rise}
-		if recipe, ok := e.Blueprint.Recipe(g); ok {
-			s.Materials = scaled(recipe.Ingredients, n)
-			s.MercCoin = recipe.MercCoin * n
+		marked := g > at.rank
+		for at.rank < g {
+			c.extra = append(c.extra, ExtraRolls{Grade: at.rank, Rolls: RankRiseRolls - at.made})
+			at = rankCount{rank: at.rank + 1}
+		}
+		step := gradeCount{grade: g, rank: at.rank, marked: marked}
+		step.rolls, at = rollsRising(at, g, j.progress(g))
+		c.grades = append(c.grades, step)
+	}
+	return c, at
+}
+
+// estimated says whether the count of a job is an estimate. It is, when the
+// job has a grade to do and the count started from rank 1 for want of a rank,
+// or a grade is above the rank the player has now, or a grade would take
+// another number of rolls if the rank stayed as it is now or if it had already
+// had all but one of the rolls that raise it when the plan began, which is
+// soonest. The journals do not say how many it has had, and a rise can only
+// lower a count, so those two cover every case between them.
+func estimated(j job, c, soonest jobCount) bool {
+	for i, g := range c.grades {
+		if j.rank == 0 || g.grade > j.rank {
+			return true
+		}
+		stays, _ := RollsLeft(j.rank, g.grade, j.progress(g.grade))
+		if g.rolls != stays || g.rolls != soonest.grades[i].rolls {
+			return true
+		}
+	}
+	return false
+}
+
+// doFirst finds the entry to do just before the marked entry i, whose engineer
+// stands at a count before it: see EntryResult.DoFirst. It returns 0 when
+// there is none.
+func doFirst(jobs []job, i int, before rankCount) int {
+	this := jobs[i]
+	if this.engineer == nil {
+		return 0
+	}
+	for k := i + 1; k < len(jobs); k++ {
+		other := jobs[k]
+		if other.engineer == nil || *other.engineer != *this.engineer {
+			continue
+		}
+		if this.slot != nil && other.slot != nil && *this.slot == *other.slot {
+			continue
+		}
+		first, after := countJob(other, before)
+		if first.marked() {
+			continue
+		}
+		if then, _ := countJob(this, after); !then.marked() {
+			return k
+		}
+	}
+	return 0
+}
+
+// gradeSteps gives each grade counted its materials and Merc Coin, from the
+// blueprint's recipes.
+func gradeSteps(b gamedata.Blueprint, grades []gradeCount) []GradeStep {
+	var steps []GradeStep
+	for _, g := range grades {
+		full, _ := RollsForGrade(g.rank, g.grade)
+		s := GradeStep{Grade: g.grade, Rolls: g.rolls, GradeRolls: full, Rank: g.rank, RankMustRiseFirst: g.marked}
+		if recipe, ok := b.Recipe(g.grade); ok {
+			s.Materials = scaled(recipe.Ingredients, g.rolls)
+			s.MercCoin = recipe.MercCoin * g.rolls
 		} else {
 			s.RecipeNotKnown = true
 		}

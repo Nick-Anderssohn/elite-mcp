@@ -261,7 +261,7 @@ func TestMaterialTradeBuildsOutput(t *testing.T) {
 		}
 
 		// With the progress with the engineers not known, the plan is counted
-		// as if none were unlocked, and not_known says so.
+		// from rank 1, and not_known names the progress.
 		v := tradeInputsView()
 		v.Engineers = commander.Engineers{Known: commander.NotInJournals}
 		_, got = answerTo(t, &fakeTracker{inputs: v}, materialTrade, withPlan(tr1Args(), rangeEntry()))
@@ -271,41 +271,65 @@ func TestMaterialTradeBuildsOutput(t *testing.T) {
 	})
 
 	// atRank3 is the trade's inputs with Felicity Farseer alone unlocked, at
-	// rank 3, so a frame shift drive's grades 4 and 5 are above the rank.
-	atRank3 := func() commander.EngineeringInputsView {
-		v := tradeInputsView()
-		v.Engineers.Named = []commander.EngineerStanding{ranked(standing(felicityFarseer, commander.StageUnlocked, engineersListedAt), 3, engineersListedAt)}
-		return v
-	}
+	// rank 3, so the count of a frame shift drive lets the rank rise.
+	atRank3 := func() commander.EngineeringInputsView { return withFarseer(tradeInputsView(), 3) }
+
+	t.Run("kept_for_plan_is_the_plans_need", func(t *testing.T) {
+		// Whatever the ranks, the trade keeps what engineering_plan says the
+		// same plan needs: with a rank that rises over two entries, with a grade
+		// marked, whose extra rolls neither counts, and with no rank known.
+		notKnown := tradeInputsView()
+		notKnown.Engineers = commander.Engineers{Known: commander.NotInJournals}
+		for name, c := range map[string]struct {
+			v    commander.EngineeringInputsView
+			plan []any
+			need int // of Eccentric Hyperspace Trajectories, one for each roll of grade 4
+		}{
+			"two entries, the rank rising": {atRank3(), []any{rangeEntry(), rangeEntry()}, 9},
+			"a grade marked":               {withDrive(atRank3(), 3, 1), []any{driveTo(4)}, 5},
+			"the progress not known":       {notKnown, []any{rangeEntry()}, 5},
+		} {
+			_, plan := planAnswer(t, c.v, c.plan...)
+			reserved := map[string]int{}
+			for _, m := range rowsOf(t, plan, "materials") {
+				reserved[m["symbol"].(string)] = int(m["need"].(float64))
+			}
+			if reserved["hyperspacetrajectories"] != c.need {
+				t.Errorf("%s: the plan needs %d trajectories, want %d", name, reserved["hyperspacetrajectories"], c.need)
+			}
+			_, got := answerTo(t, &fakeTracker{inputs: c.v}, materialTrade, withPlan(tr1Args(), c.plan...))
+			checkTradeMapped(t, got, engineering.Trade(engineering.TradeRequest{Target: wake, Count: 10, Holdings: countsOf(tradeHoldings()), Reserved: reserved}))
+			if row := rowWith(t, rowsOf(t, got, "options"), "held", 60.0); row["kept_for_plan"] != float64(c.need) {
+				t.Errorf("%s: kept_for_plan = %v, want the plan's need of %d", name, row["kept_for_plan"], c.need)
+			}
+		}
+	})
 
 	t.Run("kept_for_plan_note", func(t *testing.T) {
-		// Increased Range to grade 5 at rank 3: engineering_plan marks two
-		// grades, and the trade's note counts the same two.
-		entry := rangeEntry()
-		entry["target_grade"] = 5
-		_, plan := planAnswer(t, atRank3(), entry)
-		if plan["rank_rise_note"] != rankRiseNoteOf(2) {
-			t.Fatalf("engineering_plan's note = %v, want that of 2 grades", plan["rank_rise_note"])
-		}
-		_, got := answerTo(t, &fakeTracker{inputs: atRank3()}, materialTrade, withPlan(tr1Args(), entry))
-		if got["kept_for_plan_note"] != keptForPlanNoteOf(2) {
-			t.Errorf("kept_for_plan_note = %q, want the note of 2 grades", got["kept_for_plan_note"])
-		}
-		if len(rowsOf(t, got, "options")) == 0 {
-			t.Errorf("the answer = %v, want a trade beside the note", got)
-		}
-		// One grade above the rank: grade 4 alone.
-		_, got = answerTo(t, &fakeTracker{inputs: atRank3()}, materialTrade, withPlan(tr1Args(), rangeEntry()))
-		if got["kept_for_plan_note"] != keptForPlanNoteOf(1) {
-			t.Errorf("kept_for_plan_note = %q, want the note of 1 grade", got["kept_for_plan_note"])
-		}
-		// With the progress with the engineers not known, every grade is
-		// marked, and the note counts them all.
-		v := tradeInputsView()
-		v.Engineers = commander.Engineers{Known: commander.NotInJournals}
-		_, got = answerTo(t, &fakeTracker{inputs: v}, materialTrade, withPlan(tr1Args(), rangeEntry()))
-		if got["kept_for_plan_note"] != keptForPlanNoteOf(4) {
-			t.Errorf("kept_for_plan_note = %q, want the note of 4 grades", got["kept_for_plan_note"])
+		notKnown := tradeInputsView()
+		notKnown.Engineers = commander.Engineers{Known: commander.NotInJournals}
+		for name, c := range map[string]struct {
+			v      commander.EngineeringInputsView
+			entry  map[string]any
+			marked int
+		}{
+			"the rank rises, nothing marked": {atRank3(), kindTo(5), 0},
+			"one grade marked":               {withDrive(atRank3(), 3, 1), driveTo(5), 1},
+			"two grades marked":              {withDrive(withFarseer(tradeInputsView(), 1), 3, 0.8), driveTo(4), 2},
+			"the progress not known":         {notKnown, rangeEntry(), 0},
+		} {
+			// The trade counts the grades engineering_plan marks.
+			_, plan := planAnswer(t, c.v, c.entry)
+			if n := markedGrades(t, plan); n != c.marked || plan["estimate"] != true {
+				t.Errorf("%s: engineering_plan marks %d grades, estimate %v; want %d and true", name, n, plan["estimate"], c.marked)
+			}
+			_, got := answerTo(t, &fakeTracker{inputs: c.v}, materialTrade, withPlan(tr1Args(), c.entry))
+			if got["kept_for_plan_note"] != keptForPlanNoteOf(c.marked) {
+				t.Errorf("%s: kept_for_plan_note = %q, want the note of %d grades marked", name, got["kept_for_plan_note"], c.marked)
+			}
+			if len(rowsOf(t, got, "options")) == 0 {
+				t.Errorf("%s: the answer = %v, want a trade beside the note", name, got)
+			}
 		}
 	})
 
@@ -324,21 +348,25 @@ func TestMaterialTradeBuildsOutput(t *testing.T) {
 		}
 	})
 
-	t.Run("no_note_when_no_grade_is_above_the_rank", func(t *testing.T) {
-		// Every engineer at rank 5.
-		_, got := answerTo(t, &fakeTracker{inputs: tradeInputsView()}, materialTrade, withPlan(tr1Args(), rangeEntry()))
-		if note, ok := got["kept_for_plan_note"]; ok {
-			t.Errorf("kept_for_plan_note = %q with every grade at the rank", note)
+	t.Run("no_note_when_the_count_is_exact", func(t *testing.T) {
+		done := withDrive(tradeInputsView(), 5, 1)
+		done.Engineers = commander.Engineers{Known: commander.NotInJournals}
+		for name, c := range map[string]struct {
+			v     commander.EngineeringInputsView
+			entry map[string]any
+		}{
+			"every engineer at rank 5":         {tradeInputsView(), rangeEntry()},
+			"a rise that changes no count":     {atRank3(), kindTo(3)},
+			"finished, the progress not known": {done, driveTo(5)},
+		} {
+			_, got := answerTo(t, &fakeTracker{inputs: c.v}, materialTrade, withPlan(tr1Args(), c.entry))
+			if note, ok := got["kept_for_plan_note"]; ok {
+				t.Errorf("%s: kept_for_plan_note = %q for an exact count", name, note)
+			}
 		}
+		_, got := answerTo(t, &fakeTracker{inputs: tradeInputsView()}, materialTrade, withPlan(tr1Args(), rangeEntry()))
 		if !strings.Contains(fmt.Sprint(got["options"]), "kept_for_plan") {
 			t.Errorf("the answer = %v, want options that keep for the plan", got)
-		}
-		// Grades at or below rank 3.
-		entry := rangeEntry()
-		entry["target_grade"] = 3
-		_, got = answerTo(t, &fakeTracker{inputs: atRank3()}, materialTrade, withPlan(tr1Args(), entry))
-		if note, ok := got["kept_for_plan_note"]; ok {
-			t.Errorf("kept_for_plan_note = %q with every grade at or below the rank", note)
 		}
 	})
 
@@ -668,9 +696,9 @@ func onlyListedMaterialTrade(t *testing.T) {
 			Known: commander.KnownYes, TypeCode: "M-shiptypecode", TypeName: "M-shiptypename",
 			ID: commander.Some(commander.ShipID(9301)), Name: commander.Some("M-shipname"), Ident: commander.Some("M-shipident"),
 		}
-		// At rank 3 with the one engineer, grade 4 is above the rank, so the
-		// answer has its note.
-		v.Engineers.Named = []commander.EngineerStanding{ranked(standing(felicityFarseer, commander.StageUnlocked, engineersListedAt), 3, engineersListedAt)}
+		// At rank 3 with the one engineer, the rank rises on the way to grade
+		// 4, so the answer has its note.
+		v = withFarseer(v, 3)
 		for i := range v.Engineers.Named {
 			v.Engineers.Named[i].Name = commander.Some("M-journalname")
 		}

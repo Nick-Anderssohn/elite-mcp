@@ -1,4 +1,5 @@
 [
+  "career_statistics",
   "commander_ranks",
   "commander_status",
   "current_market",
@@ -7,6 +8,7 @@
   "engineering_plan",
   "engineers",
   "exobiology_log",
+  "faction_reputation",
   "find_bodies",
   "find_commodity_markets",
   "find_ships_and_modules",

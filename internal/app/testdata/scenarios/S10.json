@@ -1,0 +1,117 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "hint": "This page looked at 10 stations of Spansh's answer and left out 5 fleet carriers whose docking access is not among those carrier_docking_access names. total counts the stations before any was left out. The scan stopped at the end of this page and says nothing of the stations after it: ask for next_page to go on.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Colonia",
+  "stations": [
+    {
+      "age_hours": 3,
+      "allegiance": "independent",
+      "arrival_ls": 413,
+      "controlling_faction": "Example Union",
+      "distance_ly": 0,
+      "government": "cooperative",
+      "kind": "station",
+      "largest_pad": "large",
+      "name": "Example Starport",
+      "planetary": false,
+      "services": [
+        "market",
+        "refuel",
+        "repair",
+        "restock",
+        "outfitting",
+        "shipyard"
+      ],
+      "system": "Colonia",
+      "type": "Coriolis Starport",
+      "updated_at": "2026-12-20T08:12:40Z"
+    },
+    {
+      "age_hours": 4,
+      "arrival_ls": 415,
+      "carrier_docking_access": "all",
+      "carrier_record_updated_at": "2026-12-20T07:30:11Z",
+      "controlling_faction": "FleetCarrier",
+      "distance_ly": 0,
+      "government": "private_ownership",
+      "kind": "fleet_carrier",
+      "largest_pad": "large",
+      "name": "Example Carrier One",
+      "planetary": false,
+      "services": [
+        "refuel",
+        "repair"
+      ],
+      "system": "Colonia",
+      "type": "Drake-Class Carrier",
+      "updated_at": "2026-12-20T07:30:11Z"
+    },
+    {
+      "age_hours": 104,
+      "arrival_ls": 55,
+      "carrier_docking_access": "all",
+      "carrier_record_updated_at": "2026-12-16T03:21:35Z",
+      "controlling_faction": "FleetCarrier",
+      "distance_ly": 4.75,
+      "government": "private_ownership",
+      "kind": "fleet_carrier",
+      "largest_pad": "large",
+      "name": "Example Carrier Four",
+      "planetary": false,
+      "services": [
+        "refuel",
+        "repair",
+        "restock"
+      ],
+      "system": "Example System One",
+      "type": "Drake-Class Carrier",
+      "updated_at": "2026-12-16T03:21:35Z"
+    },
+    {
+      "age_hours": 64,
+      "allegiance": "independent",
+      "arrival_ls": 310,
+      "body": "Example System One 2 a",
+      "controlling_faction": "Example Union",
+      "distance_ly": 4.75,
+      "government": "cooperative",
+      "kind": "station",
+      "largest_pad": "medium",
+      "name": "Example Outpost",
+      "planetary": true,
+      "services": [
+        "refuel",
+        "repair"
+      ],
+      "system": "Example System One",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-17T19:02:27Z"
+    },
+    {
+      "age_hours": 135,
+      "arrival_ls": 28,
+      "carrier_docking_access": "all",
+      "carrier_record_updated_at": "2026-12-14T20:33:01Z",
+      "controlling_faction": "FleetCarrier",
+      "distance_ly": 11.25,
+      "government": "private_ownership",
+      "kind": "fleet_carrier",
+      "largest_pad": "large",
+      "name": "Example Carrier Eight",
+      "planetary": false,
+      "services": [
+        "refuel",
+        "repair"
+      ],
+      "system": "Example System Two",
+      "type": "Drake-Class Carrier",
+      "updated_at": "2026-12-14T20:33:01Z"
+    }
+  ],
+  "stations_dropped": 5,
+  "stations_scanned": 10,
+  "total": 23,
+  "total_is_capped": false
+}

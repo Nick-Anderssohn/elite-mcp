@@ -167,3 +167,46 @@ func FuzzRollsLeft(f *testing.F) {
 		}
 	})
 }
+
+// TestRolled holds the rank rule itself: the third roll of the grade equal to
+// the rank raises it, and no other roll does.
+func TestRolled(t *testing.T) {
+	for rank := 1; rank <= MaxRank; rank++ {
+		for grade := 1; grade <= MaxGrade; grade++ {
+			c := rankCount{rank: rank}
+			for roll := 1; roll <= 3; roll++ {
+				c = c.rolled(grade)
+				want := rankCount{rank: rank}
+				if grade == rank && rank < MaxRank {
+					want.made = roll
+					if roll == 3 {
+						want = rankCount{rank: rank + 1}
+					}
+				}
+				if c != want {
+					t.Errorf("rank %d after %d rolls of grade %d = %+v; want %+v", rank, roll, grade, c, want)
+				}
+			}
+		}
+	}
+}
+
+// TestRollsRisingAgreesWithRollsLeft checks that a count in which the rank does
+// not rise is RollsLeft's, for every progress near a boundary as well.
+func TestRollsRisingAgreesWithRollsLeft(t *testing.T) {
+	for grade := 1; grade <= MaxGrade; grade++ {
+		for rank := grade; rank <= MaxRank; rank++ {
+			if rank == grade && rank < MaxRank {
+				continue // the rank rises on the way
+			}
+			for p := 0; p <= 1000; p++ {
+				progress := float64(p) / 1000
+				want, _ := RollsLeft(rank, grade, progress)
+				got, after := rollsRising(rankCount{rank: rank}, grade, progress)
+				if got != want || after != (rankCount{rank: rank}) {
+					t.Errorf("rank %d, grade %d at %v: %d rolls, then %+v; want %d and the rank unchanged", rank, grade, progress, got, after, want)
+				}
+			}
+		}
+	}
+}

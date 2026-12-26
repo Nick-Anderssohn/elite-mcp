@@ -149,7 +149,7 @@ func TestShipAndModuleFilterBuilders(t *testing.T) {
 	})
 	t.Run("EntryKeepsItsOwnClass", func(t *testing.T) {
 		class := 5
-		e := sellsModule("Frame Shift Drive", &class, "A")
+		e := sellsModule("Frame Shift Drive", &class, "A", nil)
 		class = 6
 		data, err := json.Marshal(e)
 		if err != nil {

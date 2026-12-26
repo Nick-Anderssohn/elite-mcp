@@ -165,6 +165,41 @@ func (f pageFacts) nav(k searchKind, widen []string) pageNav {
 	return nav
 }
 
+// scanNav is nav for a search whose filter the server applies itself, after
+// the source has answered. scan is what the page looked at and left out, or
+// nil when the search has no such filter: the page then has f's own nav and
+// no counts. With it the envelope follows the rows the source returned, not
+// the rows shown: next_page is given when the source's answer goes on,
+// however many rows were left out, widen is used only when the page looked at
+// no row, and any other page has the hint of scanHint, which leftOut is
+// for. The counts are scan's, as pointers, so that an answer shows a true 0.
+func (f pageFacts) scanNav(k searchKind, widen []string, scan *search.AbsentScan, leftOut string) (nav pageNav, scanned, dropped *int) {
+	if scan == nil {
+		return f.nav(k, widen), nil, nil
+	}
+	counts := *scan
+	f.rows = counts.Scanned
+	nav = f.nav(k, widen)
+	if counts.Scanned > 0 {
+		nav.Hint = scanHint(k, counts, leftOut, nav.NextPage != nil)
+	}
+	return nav, &counts.Scanned, &counts.Dropped
+}
+
+// scanHint is the hint of a page that looked at rows of the source's answer
+// and left some out: what it looked at and left out, what total counts, and
+// whether the source's answer goes on after the page, which more says.
+// leftOut follows the number left out and says what they are. The hint claims
+// nothing of a row the page did not look at.
+func scanHint(k searchKind, scan search.AbsentScan, leftOut string, more bool) string {
+	hint := fmt.Sprintf("This page looked at %d %s of %s's answer and left out %d %s. "+
+		"total counts the %s before any was left out. ", scan.Scanned, k.many, sourceName, scan.Dropped, leftOut, k.many)
+	if more {
+		return hint + "The scan stopped at the end of this page and says nothing of the " + k.many + " after it: ask for next_page to go on."
+	}
+	return hint + "The scan reached the end of " + sourceName + "'s answer for this search."
+}
+
 // hasMore reports whether a page after f holds results. When Spansh stopped
 // counting, a full page may be followed by more even where the total says
 // not.
@@ -203,6 +238,34 @@ func narrows[T comparable](asked, all []T) bool {
 		distinct[v] = struct{}{}
 	}
 	return len(distinct) > 0 && len(distinct) < len(all)
+}
+
+// widenList is what a hint suggests for asked, the values given of the list
+// argument arg, whose closed list is all: to allow more of them while there are
+// more, and else only to leave the argument out, which widens the search still,
+// since a value the source gives none for meets no list. Nothing for none.
+func widenList[T comparable](arg string, asked, all []T) []string {
+	switch {
+	case len(asked) == 0:
+		return nil
+	case narrows(asked, all):
+		return []string{fmt.Sprintf("allow more %s values or leave %s out", arg, arg)}
+	}
+	return []string{"leave " + arg + " out"}
+}
+
+// widenLimit is what a hint suggests for limit, the value given of the
+// argument arg: to move it, how being "raise" or "lower", or to leave it out,
+// and only the latter when it stands at end, the farthest its schema allows.
+// Nothing for nil, a limit not given.
+func widenLimit[T int64 | float64](how, arg string, limit *T, end T) []string {
+	switch {
+	case limit == nil:
+		return nil
+	case *limit == end:
+		return []string{"leave " + arg + " out"}
+	}
+	return []string{fmt.Sprintf("%s %s or leave it out", how, arg)}
 }
 
 // round2 rounds v to two decimals, as an answer shows a distance.
@@ -268,52 +331,69 @@ func strs[T ~string](vs []T) []string {
 	return out
 }
 
-// unmappedWarnings is the part of an answer of find_stations, find_systems
-// and find_bodies that says a list of the source's, for a filter the search
-// used, holds values this server does not map: one warning for each of the
-// page's notes, in the page's order (warningsOf). The schema text is one
-// text in the three tools, since the three embed this one type.
+// unmappedWarnings is the part of an answer of the five tools with a covered
+// filter, find_stations, find_commodity_markets, find_ships_and_modules,
+// find_systems and find_bodies, that says a list of the source's, for a filter
+// the search used, holds values this server does not map: one warning for each
+// of the page's notes, in the page's order (warningsOf). The schema text is
+// one text in the five tools, since the five embed this one type; it says
+// nothing of what a row shows, which differs from tool to tool.
 type unmappedWarnings struct {
-	Warnings []string `json:"warnings,omitempty" jsonschema:"Present only when Spansh's list for a filter this search used holds a value this server does not map. Each warning names the list and the values, says that what has such a value is not found by that filter and shows no value for it, and that the server needs an update to read such a value."`
+	Warnings []string `json:"warnings,omitempty" jsonschema:"Present only when Spansh's list for a filter this search used holds a value this server does not map. Each warning names the list and the values, says that what has such a value is not found by that filter, and that the server needs an update to read such a value."`
 }
 
 // warningWords is what a tool's warnings say that is the tool's own.
 type warningWords struct {
-	// subject is what is not found by the filter and shows no value for
-	// it: "stations with such a value".
+	// subject is what is not found by the filter: "stations with such a
+	// value".
 	subject string
 	// args is the tool's map of query fields, which names the argument a
 	// note's field came from.
 	args map[string]string
-	// shows names, for a query field whose row property is not the
-	// argument's own name, the row property its list fills.
-	shows map[string]string
+	// rows says, for the query field of each covered filter the tool takes,
+	// what a warning says of the tool's rows after "are not found by
+	// <argument>": rowsShowNo, rowsNeverHaveIt or rowsShowSpanshsWord. A
+	// field with no entry gives no warning but an error (warningsOf).
+	rows map[string]string
 }
+
+// rowsShowNo is what a warning says of rows whose property prop is left out
+// for a value the server does not map.
+func rowsShowNo(prop string) string {
+	return ", and show no " + prop
+}
+
+// rowsNeverHaveIt is what a warning says of rows that never have the property,
+// whatever the value: nothing.
+func rowsNeverHaveIt(string) string { return "" }
+
+// rowsShowSpanshsWord is what a warning says of rows whose property keeps the
+// source's own word, mapped or not, as the government and the primary economy
+// of a find_systems row do.
+const rowsShowSpanshsWord = ", and a row shows such a value in " + sourceName + "'s own word"
 
 // warningsOf words each of notes, a page's notes of the values its source's
 // lists hold that the mapping lacks, as one warning, in the notes' order, by
 // the one template every tool shares. It returns nil for no notes, so the
 // answer has no warnings. A note that names no value, none shown and none
 // left out, says nothing and gives no warning. A note whose field the tool
-// does not map cannot come from search.Service for this tool's query, and is
-// an error: a warning must name the argument the model gave.
+// does not map, or says nothing of the rows for, cannot come from
+// search.Service for this tool's query, and is an error: a warning must name
+// the argument the model gave and be true of the tool's rows.
 func warningsOf(notes []search.UnmappedNote, w warningWords) ([]string, error) {
 	var out []string
 	for _, n := range notes {
 		if len(n.Values) == 0 && n.Omitted == 0 {
 			continue
 		}
-		arg, ok := w.args[n.Field]
-		if !ok {
-			return nil, fmt.Errorf("searchtools: a note of the values the %s list holds that the mapping lacks names the query field %q, which the tool does not map", n.List, n.Field)
-		}
-		shows := arg
-		if p, ok := w.shows[n.Field]; ok {
-			shows = p
+		arg, mapped := w.args[n.Field]
+		rows, worded := w.rows[n.Field]
+		if !mapped || !worded {
+			return nil, fmt.Errorf("searchtools: a note of the values the %s list holds that the mapping lacks names the query field %q, which the tool does not map or has no words for", n.List, n.Field)
 		}
 		out = append(out, fmt.Sprintf("%s's %s list holds %s, which this server does not map: "+
-			"%s are not found by %s, and show no %s. This server needs an update to read such a value; tell the user.",
-			sourceName, n.List, unmappedValuesText(n), w.subject, arg, shows))
+			"%s are not found by %s%s. This server needs an update to read such a value; tell the user.",
+			sourceName, n.List, unmappedValuesText(n), w.subject, arg, rows))
 	}
 	return out, nil
 }

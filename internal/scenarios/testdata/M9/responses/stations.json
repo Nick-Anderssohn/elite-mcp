@@ -1,0 +1,215 @@
+{
+  "count": 1,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 128106744,
+      "id": "128106744",
+      "name": "Lave Station",
+      "type": "Coriolis Starport",
+      "system_name": "Lave",
+      "system_id64": 633742594786,
+      "distance": 114.543386976289,
+      "distance_to_arrival": 299.681154,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 6,
+      "medium_pads": 14,
+      "small_pads": 11,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Agriculture",
+      "government": "Corporate",
+      "controlling_minor_faction": "Example Radio Network",
+      "updated_at": "2026-12-26T09:23:31Z",
+      "market_updated_at": "2026-12-26T09:23:31Z",
+      "shipyard_updated_at": "2026-12-26T09:22:29Z",
+      "outfitting_updated_at": "2026-12-26T09:22:29Z",
+      "market": [
+        {
+          "buy_price": 1933,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 0,
+          "sell_price": 1913,
+          "supply": 0
+        },
+        {
+          "buy_price": 2039,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2018,
+          "supply": 0
+        },
+        {
+          "buy_price": 3500,
+          "category": "Legal Drugs",
+          "commodity": "Lavian Brandy",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 3500,
+          "supply": 24
+        }
+      ]
+    }
+  ],
+  "search": {
+    "filters": {
+      "market_updated_at": {
+        "comparison": "<=>",
+        "value": [
+          "2026-11-26T11:34:36Z",
+          "2026-12-27T11:34:35Z"
+        ]
+      },
+      "marketplace": [
+        {
+          "commodity": {
+            "value": [
+              "Lavian Brandy"
+            ]
+          },
+          "is_home_station": {
+            "value": true
+          },
+          "is_rare": {
+            "value": true
+          }
+        }
+      ],
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "6F2FAD9E-0120-11F2-8340-E8FBF74D05EE",
+  "size": 10
+}

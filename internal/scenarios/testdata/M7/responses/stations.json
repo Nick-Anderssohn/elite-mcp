@@ -1,0 +1,453 @@
+{
+  "count": 8,
+  "from": 0,
+  "reference": {
+    "id64": 3238296097059,
+    "name": "Colonia",
+    "x": -9530.5,
+    "y": -910.28125,
+    "z": 19808.125
+  },
+  "results": [
+    {
+      "carrier_docking_access": "All",
+      "controlling_minor_faction": "FleetCarrier",
+      "distance": 11.25,
+      "distance_to_arrival": 30.5,
+      "government": "Private Ownership",
+      "has_large_pad": true,
+      "id": "301",
+      "is_planetary": false,
+      "large_pads": 8,
+      "market_id": 301,
+      "medium_pads": 4,
+      "name": "Example Carrier One",
+      "primary_economy": "Private Enterprise",
+      "services": [
+        {"name": "Dock"},
+        {"name": "Autodock"},
+        {"name": "Contacts"},
+        {"name": "Refuel"},
+        {"name": "Repair"},
+        {"name": "Fleet Carrier Management"},
+        {"name": "Market"}
+      ],
+      "small_pads": 4,
+      "system_name": "Example System Two",
+      "type": "Drake-Class Carrier",
+      "updated_at": "2026-12-19T18:20:44Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 640,
+          "sell_price": 2950,
+          "supply": 0
+        },
+        {
+          "buy_price": 40250,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 39750,
+          "supply": 18200
+        },
+        {
+          "buy_price": 295,
+          "category": "Chemicals",
+          "commodity": "Water",
+          "demand": 1,
+          "sell_price": 270,
+          "supply": 1500
+        }
+      ],
+      "market_updated_at": "2026-12-19T18:20:44Z"
+    },
+    {
+      "carrier_docking_access": "Squadron Friends",
+      "controlling_minor_faction": "FleetCarrier",
+      "distance": 4.75,
+      "distance_to_arrival": 57.0,
+      "government": "Private Ownership",
+      "has_large_pad": true,
+      "id": "302",
+      "is_planetary": false,
+      "large_pads": 8,
+      "market_id": 302,
+      "medium_pads": 4,
+      "name": "Example Carrier Two",
+      "primary_economy": "Private Enterprise",
+      "services": [
+        {"name": "Dock"},
+        {"name": "Autodock"},
+        {"name": "Contacts"},
+        {"name": "Refuel"},
+        {"name": "Repair"},
+        {"name": "Fleet Carrier Management"},
+        {"name": "Market"}
+      ],
+      "small_pads": 4,
+      "system_name": "Example System One",
+      "type": "Drake-Class Carrier",
+      "updated_at": "2026-12-18T02:10:31Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 640,
+          "sell_price": 2950,
+          "supply": 0
+        },
+        {
+          "buy_price": 41000,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 40500,
+          "supply": 9100
+        },
+        {
+          "buy_price": 295,
+          "category": "Chemicals",
+          "commodity": "Water",
+          "demand": 1,
+          "sell_price": 270,
+          "supply": 1500
+        }
+      ],
+      "market_updated_at": "2026-12-18T02:10:31Z"
+    },
+    {
+      "controlling_minor_faction": "FleetCarrier",
+      "distance": 63.5,
+      "distance_to_arrival": 12.3,
+      "government": "Private Ownership",
+      "has_large_pad": true,
+      "id": "303",
+      "is_planetary": false,
+      "large_pads": 8,
+      "market_id": 303,
+      "medium_pads": 4,
+      "name": "Example Carrier Three",
+      "primary_economy": "Private Enterprise",
+      "services": [
+        {"name": "Dock"},
+        {"name": "Autodock"},
+        {"name": "Contacts"},
+        {"name": "Refuel"},
+        {"name": "Repair"},
+        {"name": "Fleet Carrier Management"},
+        {"name": "Market"}
+      ],
+      "small_pads": 4,
+      "system_name": "Example System Three",
+      "type": "Drake-Class Carrier",
+      "updated_at": "2026-12-17T21:47:05Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 640,
+          "sell_price": 2950,
+          "supply": 0
+        },
+        {
+          "buy_price": 42375,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 41875,
+          "supply": 2400
+        },
+        {
+          "buy_price": 295,
+          "category": "Chemicals",
+          "commodity": "Water",
+          "demand": 1,
+          "sell_price": 270,
+          "supply": 1500
+        }
+      ],
+      "market_updated_at": "2026-12-09T14:03:58Z"
+    },
+    {
+      "carrier_docking_access": "None",
+      "controlling_minor_faction": "FleetCarrier",
+      "distance": 0.0,
+      "distance_to_arrival": 702.0,
+      "government": "Private Ownership",
+      "has_large_pad": true,
+      "id": "304",
+      "is_planetary": false,
+      "large_pads": 8,
+      "market_id": 304,
+      "medium_pads": 4,
+      "name": "Example Carrier Four",
+      "primary_economy": "Private Enterprise",
+      "services": [
+        {"name": "Dock"},
+        {"name": "Autodock"},
+        {"name": "Contacts"},
+        {"name": "Refuel"},
+        {"name": "Repair"},
+        {"name": "Fleet Carrier Management"},
+        {"name": "Market"}
+      ],
+      "small_pads": 4,
+      "system_name": "Colonia",
+      "type": "Drake-Class Carrier",
+      "updated_at": "2026-12-20T05:55:12Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 640,
+          "sell_price": 2950,
+          "supply": 0
+        },
+        {
+          "buy_price": 43500,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 43000,
+          "supply": 6000
+        },
+        {
+          "buy_price": 295,
+          "category": "Chemicals",
+          "commodity": "Water",
+          "demand": 1,
+          "sell_price": 270,
+          "supply": 1500
+        }
+      ],
+      "market_updated_at": "2026-12-15T11:26:19Z"
+    },
+    {
+      "allegiance": "Independent",
+      "controlling_minor_faction": "Example Union",
+      "distance": 27.0,
+      "distance_to_arrival": 188.2,
+      "government": "Cooperative",
+      "has_large_pad": true,
+      "id": "3001",
+      "is_planetary": false,
+      "large_pads": 8,
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 640,
+          "sell_price": 2950,
+          "supply": 0
+        },
+        {
+          "buy_price": 44120,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 43600,
+          "supply": 3650
+        },
+        {
+          "buy_price": 295,
+          "category": "Chemicals",
+          "commodity": "Water",
+          "demand": 1,
+          "sell_price": 270,
+          "supply": 1500
+        }
+      ],
+      "market_id": 3001,
+      "market_updated_at": "2026-12-19T10:08:36Z",
+      "medium_pads": 8,
+      "name": "Example Refinery",
+      "primary_economy": "Refinery",
+      "services": [
+        {"name": "Dock"},
+        {"name": "Autodock"},
+        {"name": "Market"},
+        {"name": "Contacts"},
+        {"name": "Refuel"},
+        {"name": "Repair"},
+        {"name": "Restock"},
+        {"name": "Outfitting"},
+        {"name": "Shipyard"}
+      ],
+      "small_pads": 8,
+      "system_name": "Example System Four",
+      "type": "Orbis Starport",
+      "updated_at": "2026-12-19T10:08:36Z"
+    },
+    {
+      "carrier_docking_access": "All",
+      "controlling_minor_faction": "FleetCarrier",
+      "distance": 0.0,
+      "distance_to_arrival": 455.0,
+      "government": "Private Ownership",
+      "has_large_pad": true,
+      "id": "305",
+      "is_planetary": false,
+      "large_pads": 8,
+      "market_id": 305,
+      "medium_pads": 4,
+      "name": "Example Carrier Five",
+      "primary_economy": "Private Enterprise",
+      "services": [
+        {"name": "Dock"},
+        {"name": "Autodock"},
+        {"name": "Contacts"},
+        {"name": "Refuel"},
+        {"name": "Repair"},
+        {"name": "Fleet Carrier Management"},
+        {"name": "Market"}
+      ],
+      "small_pads": 4,
+      "system_name": "Colonia",
+      "type": "Drake-Class Carrier",
+      "updated_at": "2026-12-20T10:41:50Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 640,
+          "sell_price": 2950,
+          "supply": 0
+        },
+        {
+          "buy_price": 45000,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 44500,
+          "supply": 1000
+        },
+        {
+          "buy_price": 295,
+          "category": "Chemicals",
+          "commodity": "Water",
+          "demand": 1,
+          "sell_price": 270,
+          "supply": 1500
+        }
+      ],
+      "market_updated_at": "2026-11-27T17:32:08Z"
+    },
+    {
+      "carrier_docking_access": "Squadron",
+      "controlling_minor_faction": "FleetCarrier",
+      "distance": 88.25,
+      "distance_to_arrival": 9.7,
+      "government": "Private Ownership",
+      "has_large_pad": true,
+      "id": "306",
+      "is_planetary": false,
+      "large_pads": 8,
+      "market_id": 306,
+      "medium_pads": 4,
+      "name": "Example Carrier Six",
+      "primary_economy": "Private Enterprise",
+      "services": [
+        {"name": "Dock"},
+        {"name": "Autodock"},
+        {"name": "Contacts"},
+        {"name": "Refuel"},
+        {"name": "Repair"},
+        {"name": "Fleet Carrier Management"},
+        {"name": "Market"}
+      ],
+      "small_pads": 4,
+      "system_name": "Example System Five",
+      "type": "Drake-Class Carrier",
+      "updated_at": "2026-12-12T00:18:27Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 640,
+          "sell_price": 2950,
+          "supply": 0
+        },
+        {
+          "buy_price": 47800,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 47300,
+          "supply": 12750
+        },
+        {
+          "buy_price": 295,
+          "category": "Chemicals",
+          "commodity": "Water",
+          "demand": 1,
+          "sell_price": 270,
+          "supply": 1500
+        }
+      ],
+      "market_updated_at": "2026-12-12T00:18:27Z"
+    },
+    {
+      "controlling_minor_faction": "FleetCarrier",
+      "distance": 88.25,
+      "distance_to_arrival": 14.1,
+      "government": "Private Ownership",
+      "has_large_pad": true,
+      "id": "307",
+      "is_planetary": false,
+      "large_pads": 8,
+      "market_id": 307,
+      "medium_pads": 4,
+      "name": "Example Carrier Seven",
+      "primary_economy": "Private Enterprise",
+      "services": [
+        {"name": "Dock"},
+        {"name": "Autodock"},
+        {"name": "Contacts"},
+        {"name": "Refuel"},
+        {"name": "Repair"},
+        {"name": "Fleet Carrier Management"},
+        {"name": "Market"}
+      ],
+      "small_pads": 4,
+      "system_name": "Example System Five",
+      "type": "Drake-Class Carrier",
+      "updated_at": "2026-12-06T13:59:40Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 640,
+          "sell_price": 2950,
+          "supply": 0
+        },
+        {
+          "buy_price": 51000,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 50500,
+          "supply": 4300
+        },
+        {
+          "buy_price": 295,
+          "category": "Chemicals",
+          "commodity": "Water",
+          "demand": 1,
+          "sell_price": 270,
+          "supply": 1500
+        }
+      ],
+      "market_updated_at": "2026-12-06T13:59:40Z"
+    }
+  ]
+}

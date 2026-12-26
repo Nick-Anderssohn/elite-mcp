@@ -1,0 +1,435 @@
+{
+  "count": 70,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 3930469633,
+      "id": "3930469633",
+      "name": "Stronghold Carrier",
+      "type": "Planetary Outpost",
+      "system_name": "Sirius",
+      "system_id64": 121569805492,
+      "distance": 8.58874854460765,
+      "distance_to_arrival": 960.43024,
+      "is_planetary": true,
+      "body_name": "Waypoint",
+      "has_large_pad": true,
+      "large_pads": 2,
+      "medium_pads": 4,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        }
+      ],
+      "primary_economy": "High Tech",
+      "government": "Corporate",
+      "controlling_minor_faction": "Li Yong-Rui",
+      "updated_at": "2026-12-26T09:59:04Z",
+      "market_updated_at": "2026-12-26T09:41:18Z",
+      "shipyard_updated_at": "2026-12-26T09:58:41Z",
+      "outfitting_updated_at": "2026-12-26T09:59:04Z",
+      "ships": [
+        {
+          "name": "Adder",
+          "price": 74638,
+          "symbol": "Adder"
+        },
+        {
+          "name": "Anaconda",
+          "price": 124924032,
+          "symbol": "Anaconda"
+        },
+        {
+          "name": "Python",
+          "price": 48431453,
+          "symbol": "Python"
+        },
+        {
+          "name": "Python MkII",
+          "price": 57398256,
+          "symbol": "Python_NX"
+        }
+      ]
+    },
+    {
+      "market_id": 128136952,
+      "id": "128136952",
+      "name": "Patterson Enterprise",
+      "type": "Coriolis Starport",
+      "system_name": "Sirius",
+      "system_id64": 121569805492,
+      "distance": 8.58874854460765,
+      "distance_to_arrival": 960.188552,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Material Trader"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "government": "Corporate",
+      "controlling_minor_faction": "Sirius Corporation",
+      "updated_at": "2026-12-26T11:27:09Z",
+      "market_updated_at": "2026-12-26T10:10:52Z",
+      "shipyard_updated_at": "2026-12-26T10:28:30Z",
+      "outfitting_updated_at": "2026-12-26T11:27:09Z",
+      "ships": [
+        {
+          "name": "Adder",
+          "price": 74638,
+          "symbol": "Adder"
+        },
+        {
+          "name": "Anaconda",
+          "price": 124924032,
+          "symbol": "Anaconda"
+        },
+        {
+          "name": "Python",
+          "price": 48431453,
+          "symbol": "Python"
+        },
+        {
+          "name": "Python MkII",
+          "price": 57398256,
+          "symbol": "Python_NX"
+        }
+      ]
+    },
+    {
+      "market_id": 4232232451,
+      "id": "4232232451",
+      "name": "Example Base",
+      "type": "Asteroid base",
+      "system_name": "WISE 0410+1502",
+      "system_id64": 22959284702024,
+      "distance": 14.0120623259034,
+      "distance_to_arrival": 1.904813,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 6,
+      "medium_pads": 8,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Extraction",
+      "government": "Cooperative",
+      "controlling_minor_faction": "Example Truckers",
+      "updated_at": "2026-12-24T23:36:36Z",
+      "market_updated_at": "2026-12-24T20:06:43Z",
+      "shipyard_updated_at": "2026-12-24T20:06:43Z",
+      "outfitting_updated_at": "2026-12-24T20:06:43Z",
+      "ships": [
+        {
+          "name": "Adder",
+          "price": 74638,
+          "symbol": "Adder"
+        },
+        {
+          "name": "Anaconda Mk II",
+          "price": 327215022,
+          "symbol": "AnacondaMkII"
+        },
+        {
+          "name": "Python",
+          "price": 48431453,
+          "symbol": "Python"
+        },
+        {
+          "name": "Python MkII",
+          "price": 57398256,
+          "symbol": "Python_NX"
+        }
+      ]
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 50,
+        "min": 0
+      },
+      "ships": [
+        {
+          "name": {
+            "value": [
+              "Python"
+            ]
+          },
+          "price": {
+            "comparison": "<=>",
+            "value": [
+              1,
+              50000000
+            ]
+          }
+        }
+      ],
+      "shipyard_updated_at": {
+        "comparison": "<=>",
+        "value": [
+          "2026-11-26T11:34:38Z",
+          "2026-12-27T11:34:37Z"
+        ]
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "737233D6-0120-11F2-834A-BF33DC35171A",
+  "size": 10
+}

@@ -1,0 +1,298 @@
+{
+  "count": 6,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "633675453138",
+      "id64": 633675453138,
+      "name": "Crom",
+      "x": 53.0625,
+      "y": -17.34375,
+      "z": 8.46875,
+      "distance": 56.4637432063709,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "Low Criminal",
+      "primary_economy": "Extraction",
+      "secondary_economy": "None",
+      "population": 15000,
+      "body_count": 1,
+      "controlling_minor_faction": "Crom Silver Boys",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.381381,
+          "name": "Crom Silver Boys",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.278278,
+          "name": "Crom Solutions",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.226226,
+          "name": "Crom Stakeholders",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Confederacy",
+          "influence": 0.114114,
+          "name": "Movement for Crom Coalition",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "A. Lavigny-Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.110455,
+      "power_state_reinforcement": 60,
+      "power_state_undermining": 0,
+      "updated_at": "2026-12-24T05:44:34Z"
+    },
+    {
+      "id": "9466778953145",
+      "id64": 9466778953145,
+      "name": "LHS 512",
+      "x": -7.78125,
+      "y": -42.71875,
+      "z": 37.25,
+      "distance": 57.210156031294,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "Low Criminal",
+      "primary_economy": "Refinery",
+      "secondary_economy": "High Tech",
+      "population": 127363,
+      "body_count": 34,
+      "controlling_minor_faction": "Diamond Frogs",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.490414,
+          "name": "Diamond Frogs",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.042381,
+          "name": "Gang of LHS 512",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.029263,
+          "name": "LHS 512 Central Inc",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.080727,
+          "name": "LHS 512 Corp.",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.157417,
+          "name": "Progressive Party of LP 931-40",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.199798,
+          "name": "Social LHS 512 Coalition",
+          "state": "None"
+        }
+      ],
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Archon Delaine",
+        "Denton Patreus",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Unoccupied",
+      "power_conflict_progress": [
+        {
+          "power": "A. Lavigny-Duval",
+          "progress": 0.001033
+        },
+        {
+          "power": "Aisling Duval",
+          "progress": 0.095625
+        },
+        {
+          "power": "Archon Delaine",
+          "progress": 0.042525
+        },
+        {
+          "power": "Denton Patreus",
+          "progress": 0.0
+        },
+        {
+          "power": "Yuri Grom",
+          "progress": 0.194267
+        },
+        {
+          "power": "Zemina Torval",
+          "progress": 0.0
+        },
+        {
+          "power": "Jerome Archer",
+          "progress": 0.159425
+        }
+      ],
+      "updated_at": "2026-12-25T21:17:34Z"
+    },
+    {
+      "id": "110914845952832",
+      "id64": 110914845952832,
+      "name": "Umpilakap",
+      "x": -48.28125,
+      "y": -27.875,
+      "z": -17.8125,
+      "distance": 58.526745021507,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "Low Criminal",
+      "primary_economy": "Refinery",
+      "secondary_economy": "None",
+      "population": 28965,
+      "body_count": 1,
+      "controlling_minor_faction": "Brotherhood of Terra Mater",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.22,
+          "name": "After Dark Initiative",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.513,
+          "name": "Brotherhood of Terra Mater",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.086,
+          "name": "Progressive Party of Inggale",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.066,
+          "name": "Umpilakap Alliance",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.068,
+          "name": "Umpilakap Creative PLC",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.047,
+          "name": "Umpilakap Purple Council",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Li Yong-Rui",
+        "Pranav Antal",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.151426,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 0,
+      "updated_at": "2026-12-25T21:00:09Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 60,
+        "min": 0
+      },
+      "government": {
+        "value": [
+          "Anarchy"
+        ]
+      },
+      "primary_economy": {
+        "value": [
+          "Extraction",
+          "Refinery"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "E594C646-00F2-11F2-ACD6-C9958101599F",
+  "size": 3
+}

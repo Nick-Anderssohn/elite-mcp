@@ -154,6 +154,7 @@ func TestNeeds(t *testing.T) {
 	t.Run("vouchers_since_the_last_death", needVouchersTest)
 	t.Run("stored_module_list", needStoredModuleListTest)
 	t.Run("stored_ship_list", needStoredShipListTest)
+	t.Run("statistics", needStatisticsTest)
 	t.Run("every_journal_file_inside_the_look_back", func(t *testing.T) {
 		// Never met, whatever the state and the batches hold: the walk goes on
 		// to the look-back cap or the oldest file.
@@ -620,7 +621,11 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 		organic(4, "Log", tubus, bodyA), organic(4, "Sample", tubus, bodyA), organic(4, "Sample", tubus, bodyA),
 		organic(4, "Analyse", tubus, bodyA), sale(4, item(tubus, tubusValue, 0), item(stratum, 1, 0)),
 		organic(4, "Log", bacterium, bodyA), organic(4, "Sample", bacterium, bodyA), organic(4, "Sample", bacterium, bodyA),
-		organic(4, "Analyse", bacterium, bodyA))...)
+		organic(4, "Analyse", bacterium, bodyA),
+		// A statistics line, and a place line of the system the player is in
+		// with a faction's figure, so that both records hold every part of one.
+		statsListed(4, section("Exploration", figure("Systems_Visited", 12))),
+		locatedWith(4, "Sol", factionsWith(reputed(gaia, 12.5))))...)
 	f.dropped = 1
 	src := source(f)
 	src.status = SideFile[Status]{State: SidePresent, At: at(5),
@@ -685,6 +690,16 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 		views = append(views, v)
 	} else {
 		t.Fatalf("Exobiology: %+v; want a named body with an analysis sold and one not, and an item matched to none", v.Exobiology)
+	}
+	if v := statisticsFrom(t, tr); len(v.Statistics.Sections) == 1 {
+		views = append(views, v, ChooseStatistics(v.Statistics, []string{"exploration", "unknown"}))
+	} else {
+		t.Fatalf("Statistics: %+v; want one section", v.Statistics)
+	}
+	if v := factionsFrom(t, tr, gaia, "Made Up Party"); len(v.Factions.Records) == 1 && len(v.Factions.NotSeen) == 1 {
+		views = append(views, v)
+	} else {
+		t.Fatalf("FactionReputation: %+v; want one faction and a name not seen", v.Factions)
 	}
 	for _, v := range views {
 		for _, s := range stringsIn(reflect.ValueOf(v)) {

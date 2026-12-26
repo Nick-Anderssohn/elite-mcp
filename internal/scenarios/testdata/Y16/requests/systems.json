@@ -1,0 +1,58 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 50
+    },
+    "stations": [
+      {
+        "type": {
+          "value": [
+            "Outpost",
+            "Planetary Outpost",
+            "Planetary Construction Depot",
+            "Space Construction Depot",
+            "Coriolis Starport",
+            "Orbis Starport",
+            "Dodec Starport",
+            "Asteroid base",
+            "Planetary Port",
+            "Ocellus Starport",
+            "Mega ship",
+            "Dockable Planet Station",
+            "Surface Settlement"
+          ]
+        },
+        "services": {
+          "value": [
+            "Shipyard"
+          ]
+        },
+        "distance_to_arrival": {
+          "comparison": "<=>",
+          "value": [
+            0,
+            100
+          ]
+        },
+        "large_pads": {
+          "comparison": "<=>",
+          "value": [
+            1,
+            1000000
+          ]
+        }
+      }
+    ]
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

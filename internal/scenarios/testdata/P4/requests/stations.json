@@ -1,0 +1,66 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 60
+    },
+    "technology_broker": {
+      "value": [
+        "Human"
+      ]
+    },
+    "modules": [
+      {
+        "name": {
+          "value": [
+            "Frame Shift Drive"
+          ]
+        },
+        "class": {
+          "value": [
+            5
+          ]
+        },
+        "rating": {
+          "value": [
+            "A"
+          ]
+        }
+      }
+    ],
+    "outfitting_updated_at": {
+      "comparison": "<=>",
+      "value": [
+        "2026-11-26T06:39:53Z",
+        "2026-12-27T06:39:52Z"
+      ]
+    },
+    "type": {
+      "value": [
+        "Asteroid base",
+        "Coriolis Starport",
+        "Dockable Planet Station",
+        "Dodec Starport",
+        "Mega ship",
+        "Ocellus Starport",
+        "Orbis Starport",
+        "Outpost",
+        "Planetary Construction Depot",
+        "Planetary Outpost",
+        "Planetary Port",
+        "Space Construction Depot",
+        "Surface Settlement"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

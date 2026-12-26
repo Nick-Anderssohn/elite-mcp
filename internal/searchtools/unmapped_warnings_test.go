@@ -11,14 +11,18 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
 )
 
-// This file holds the tests of the warnings of find_stations, find_systems
-// and find_bodies, which say that a list of Spansh's for a filter the search
-// used holds values this server does not map. Made-up values of a list start
-// with Made Up.
+// This file holds the tests of the warnings of find_stations,
+// find_commodity_markets, find_ships_and_modules, find_systems and
+// find_bodies, which say that a list of Spansh's for a filter the search used
+// holds values this server does not map. Made-up values of a list start with
+// Made Up.
 
-// warningsText is the schema text of warnings, one text in the three tools.
+// warningTools are the five tools whose answers can hold a warning.
+var warningTools = []string{findStations, findCommodityMarkets, findShipsAndModules, findSystems, findBodies}
+
+// warningsText is the schema text of warnings, one text in the five tools.
 const warningsText = "Present only when Spansh's list for a filter this search used holds a value this server does not map. " +
-	"Each warning names the list and the values, says that what has such a value is not found by that filter and shows no value for it, " +
+	"Each warning names the list and the values, says that what has such a value is not found by that filter, " +
 	"and that the server needs an update to read such a value."
 
 // warningEnd ends every warning.
@@ -68,6 +72,46 @@ func TestUnmappedWarnings(t *testing.T) {
 		}
 		if w := warningsOfAnswer(t, got); !slices.Equal(w, want) {
 			t.Errorf("warnings = %q\nwant       %q", w, want)
+		}
+	})
+
+	t.Run("the_offer_searches", func(t *testing.T) {
+		// The market search, in both its answers, and the ship search give
+		// the same warnings, which say nothing of their rows: no row has a
+		// government, a trader or a broker.
+		notes := []search.UnmappedNote{
+			{Field: "Governments", List: "government", Values: []string{"Made Up Government"}},
+			{Field: "MaterialTraders", List: "material_trader", Values: []string{"Made Up Trader"}},
+			{Field: "TechBrokers", List: "technology_broker", Values: []string{"Made Up Broker"}},
+		}
+		want := []string{
+			`Spansh's government list holds "Made Up Government", which this server does not map: ` +
+				"stations with such a value are not found by government." + warningEnd,
+			`Spansh's material_trader list holds "Made Up Trader", which this server does not map: ` +
+				"stations with such a value are not found by material_trader." + warningEnd,
+			`Spansh's technology_broker list holds "Made Up Broker", which this server does not map: ` +
+				"stations with such a value are not found by technology_broker." + warningEnd,
+		}
+		for _, c := range []struct {
+			name, tool string
+			page       search.StationPage
+			args       map[string]any
+		}{
+			{"one_commodity", findCommodityMarkets, marketPage(), marketArgs(nil)},
+			{"rare_goods", findCommodityMarkets, rareGoodsPage(), rareGoodsArgs(nil)},
+			{"ships", findShipsAndModules, shipPage(), shipArgs(nil)},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				c.page.Unmapped = notes
+				cs, _ := connect(t, &fakeSearcher{page: c.page}, fixedNow)
+				_, got := mcptest.Answer(t, callTool(t, cs, c.tool, withCoveredFilters(c.args)))
+				if w := warningsOfAnswer(t, got); !slices.Equal(w, want) {
+					t.Errorf("warnings = %q\nwant       %q", w, want)
+				}
+				if rows, _ := got["stations"].([]any); len(rows) == 0 {
+					t.Error("the answer has no rows beside its warnings")
+				}
+			})
 		}
 	})
 
@@ -129,8 +173,8 @@ func TestUnmappedWarnings(t *testing.T) {
 	t.Run("absent_when_nothing_noted", func(t *testing.T) {
 		f := answering("Sol")
 		cs, _ := connect(t, f, fixedNow)
-		for _, name := range []string{findStations, findSystems, findBodies} {
-			text, got := mcptest.Answer(t, callTool(t, cs, name, map[string]any{"reference_system": "Sol"}))
+		for _, name := range warningTools {
+			text, got := mcptest.Answer(t, callTool(t, cs, name, namedArgs(name, "Sol")))
 			if _, ok := got["warnings"]; ok || strings.Contains(text, `"warnings"`) {
 				t.Errorf("%s's answer with no note has warnings: %s", name, text)
 			}
@@ -191,13 +235,12 @@ func TestUnmappedWarnings(t *testing.T) {
 
 	t.Run("from_the_players_system", func(t *testing.T) {
 		f, player := answering(playerHome), atHome()
-		f.page.Market = nil
 		f.page.Unmapped = []search.UnmappedNote{{Field: "Governments", List: "government", Values: []string{"Made Up Government"}}}
 		f.systemPage.Unmapped = []search.UnmappedNote{{Field: "Securities", List: "security", Values: []string{"Made Up Security"}}}
 		f.bodyPage.Unmapped = []search.UnmappedNote{{Field: "SystemPowerStates", List: "system_power_state", Values: []string{"Made Up State"}}}
 		cs, _ := connectWithPlayer(t, f, fixedNow, player.system)
-		for _, name := range []string{findStations, findSystems, findBodies} {
-			_, got := mcptest.Answer(t, callTool(t, cs, name, map[string]any{}))
+		for _, name := range warningTools {
+			_, got := mcptest.Answer(t, callTool(t, cs, name, argsFor(name, nil)))
 			if got["reference_is_player_location"] != true {
 				t.Errorf("%s did not start from the player's system: %v", name, got)
 			}
@@ -213,25 +256,146 @@ func TestUnmappedWarnings(t *testing.T) {
 		p := solPage()
 		p.Unmapped = []search.UnmappedNote{{Field: "Securities", List: "security", Values: []string{"Made Up Security"}}}
 		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-		if got := errorResultText(t, call(t, cs, map[string]any{"reference_system": "Sol"})); got != toolkit.GenericFailure {
-			t.Errorf("text = %q, want the generic failure", got)
+		for _, c := range []struct {
+			tool string
+			args map[string]any
+		}{
+			{findStations, namedArgs(findStations, "Sol")},
+			{findCommodityMarkets, marketArgs(nil)},
+			{findCommodityMarkets, rareGoodsArgs(nil)},
+			{findShipsAndModules, shipArgs(nil)},
+		} {
+			if got := errorResultText(t, callTool(t, cs, c.tool, c.args)); got != toolkit.GenericFailure {
+				t.Errorf("%s with %v: text = %q, want the generic failure", c.tool, c.args, got)
+			}
 		}
 	})
 
 	t.Run("schema_text", func(t *testing.T) {
 		cs, _ := connect(t, &fakeSearcher{}, fixedNow)
-		for _, name := range []string{findStations, findSystems, findBodies} {
+		for _, name := range warningTools {
 			if got := schemaTexts(t, listedToolNamed(t, cs, name).OutputSchema)["warnings"]; got != warningsText {
 				t.Errorf("%s's text of warnings is\n%q\nwant\n%q", name, got, warningsText)
 			}
 		}
 		// No other tool's answer has warnings of this kind.
-		for _, name := range []string{findCommodityMarkets, findShipsAndModules, findStars, stationMarket, systemDistance, systemFactions} {
+		for _, name := range []string{findStars, stationMarket, systemDistance, systemFactions} {
 			if _, ok := schemaTexts(t, listedToolNamed(t, cs, name).OutputSchema)["warnings"]; ok {
 				t.Errorf("%s's answer has warnings", name)
 			}
 		}
 	})
+}
+
+// TestWarningWordsAreTrue checks the warning of every covered filter of the
+// five tools: the whole text, and that what it says of the tool's rows is what
+// a row shows of such a value. A row's own property tells which words are
+// true: one the rows never have is not spoken of, one left out of the row is
+// said not to be shown, and one that shows the source's own word is said to.
+func TestWarningWordsAreTrue(t *testing.T) {
+	const (
+		station = "stations with such a value"
+		system  = "systems with such a value"
+		body    = "bodies whose system has such a value"
+	)
+	// The words after "are not found by <argument>", by what the rows show.
+	const (
+		neverHad = ""
+		ownWord  = ", and a row shows such a value in Spansh's own word"
+	)
+	notShown := func(prop string) string { return ", and show no " + prop }
+
+	// The rows, each as search.Service gives a row whose value of every
+	// covered list is one the mapping lacks: no value of the domain's, and
+	// the source's own word where the domain keeps it.
+	stations := solPage()
+	market, ship := marketPage(), shipPage()
+	systems := systemsPage()
+	systems.RolePower = "Example Power"
+	systems.Systems = []search.SystemInfo{{Name: "Example One", DistanceLY: 4,
+		Government: "Made Up Government", PrimaryEconomy: "Made Up Economy", UpdatedAt: fixedNow}}
+	bodies := bodiesPage()
+	bodies.Bodies = bodies.Bodies[:1]
+	bodies.Bodies[0].SystemPowerState = ""
+
+	for _, c := range []struct {
+		tool, arg   string
+		field, list string // the note's query field and Spansh's word for the list
+		rowProp     string // the row property the list fills, where the rows have one
+		value       string // a value of arg
+		subject     string
+		rows        string
+	}{
+		{findStations, "government", "Governments", "government", "government", "criminal", station, notShown("government")},
+		{findStations, "material_trader", "MaterialTraders", "material_trader", "material_trader", "raw", station, notShown("material_trader")},
+		{findStations, "technology_broker", "TechBrokers", "technology_broker", "technology_broker", "human", station, notShown("technology_broker")},
+		{findCommodityMarkets, "government", "Governments", "government", "government", "criminal", station, neverHad},
+		{findCommodityMarkets, "material_trader", "MaterialTraders", "material_trader", "material_trader", "raw", station, neverHad},
+		{findCommodityMarkets, "technology_broker", "TechBrokers", "technology_broker", "technology_broker", "human", station, neverHad},
+		{findShipsAndModules, "government", "Governments", "government", "government", "criminal", station, neverHad},
+		{findShipsAndModules, "material_trader", "MaterialTraders", "material_trader", "material_trader", "raw", station, neverHad},
+		{findShipsAndModules, "technology_broker", "TechBrokers", "technology_broker", "technology_broker", "human", station, neverHad},
+		{findSystems, "allegiance", "Allegiances", "allegiance", "allegiance", "empire", system, notShown("allegiance")},
+		{findSystems, "security", "Securities", "security", "security", "high", system, notShown("security")},
+		{findSystems, "government", "Governments", "government", "government", "criminal", system, ownWord},
+		{findSystems, "primary_economy", "PrimaryEconomies", "primary_economy", "primary_economy", "high_tech", system, ownWord},
+		{findSystems, "power_state", "PowerStates", "power_state", "power_state", "fortified", system, notShown("power_state")},
+		{findSystems, "pledge_role", "PledgeRole", "power_state", "power_state", "undermining", system, notShown("power_state")},
+		{findBodies, "system_power_state", "SystemPowerStates", "system_power_state", "system_power_state", "fortified", body, notShown("system_power_state")},
+	} {
+		t.Run(c.tool+"/"+c.arg, func(t *testing.T) {
+			notes := []search.UnmappedNote{{Field: c.field, List: c.list, Values: []string{"Made Up Value"}}}
+			f := &fakeSearcher{systemPage: systems, bodyPage: bodies}
+			switch c.tool {
+			case findStations:
+				f.page = stations
+			case findCommodityMarkets:
+				f.page = market
+			case findShipsAndModules:
+				f.page = ship
+			}
+			f.page.Unmapped, f.systemPage.Unmapped, f.bodyPage.Unmapped = notes, notes, notes
+			cs, _ := connect(t, f, fixedNow)
+
+			args := namedArgs(c.tool, "Sol")
+			args[c.arg] = []string{c.value}
+			if c.arg == "pledge_role" {
+				args[c.arg], args["role_power"] = c.value, "Example Power"
+			}
+			_, got := mcptest.Answer(t, callTool(t, cs, c.tool, args))
+			want := []string{"Spansh's " + c.list + ` list holds "Made Up Value", which this server does not map: ` +
+				c.subject + " are not found by " + c.arg + c.rows + "." + warningEnd}
+			if w := warningsOfAnswer(t, got); !slices.Equal(w, want) {
+				t.Errorf("warnings = %q\nwant       %q", w, want)
+			}
+
+			// What the rows show of such a value.
+			rowsProp := map[string]string{findSystems: "systems", findBodies: "bodies"}[c.tool]
+			if rowsProp == "" {
+				rowsProp = "stations"
+			}
+			rows, _ := got[rowsProp].([]any)
+			if len(rows) != 1 {
+				t.Fatalf("the answer has %d rows, want 1", len(rows))
+			}
+			_, has := rowProperties(t, listedToolNamed(t, cs, c.tool), rowsProp)[c.rowProp]
+			shown, isShown := rows[0].(map[string]any)[c.rowProp]
+			var words string
+			switch {
+			case !has:
+				words = neverHad
+			case !isShown:
+				words = notShown(c.rowProp)
+			case strings.HasPrefix(shown.(string), "Made Up "):
+				words = ownWord
+			default:
+				t.Fatalf("the row's %s is %v, which is no made-up value", c.rowProp, shown)
+			}
+			if c.rows != words {
+				t.Errorf("the warning says %q of the rows, and what a row shows calls for %q", c.rows, words)
+			}
+		})
+	}
 }
 
 // TestLargestAnswersHoldTheWarnings checks that the answers the budget test
@@ -265,9 +429,21 @@ func TestLargestAnswersHoldTheWarnings(t *testing.T) {
 			}
 		}
 	})
+	t.Run("find_commodity_markets", func(t *testing.T) {
+		_, got := largestMarketAnswer(t)
+		check(t, got, 3)
+	})
+	t.Run("find_commodity_markets_rare_goods", func(t *testing.T) {
+		_, got := largestRareGoodsAnswer(t)
+		check(t, got, 3)
+	})
+	t.Run("find_ships_and_modules", func(t *testing.T) {
+		_, got := largestShipsAnswer(t)
+		check(t, got, 3)
+	})
 	t.Run("find_systems", func(t *testing.T) {
 		_, got := largestSystemsAnswer(t)
-		check(t, got, 3)
+		check(t, got, 5)
 	})
 	t.Run("find_bodies", func(t *testing.T) {
 		text, _ := largestBodiesAnswer(t)

@@ -113,12 +113,13 @@ func TestProcess(t *testing.T) {
 
 		// Each of these asks every scenario of its tool, from the folder
 		// they share moved in time, of one child process: SL1 to SL6 each
-		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN3, EP1
-		// and EP2, TR1, SY1 to SY3, MI1, UV1, SS1 and SM1. EP3 is asked
-		// against the folder of EN1 to EN3, and CG3 against its own folder,
-		// powerplay_cargo, so each is asked of a child of its own; SL7,
+		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN4, EP1
+		// and EP2, TR1, SY1 to SY3, MI1, UV1, SS1 and SM1. EP3 and EP5 are
+		// asked against the folder of EN1 to EN4, and CG3 against its own
+		// folder, powerplay_cargo, so each folder has a child of its own; SL7,
 		// EP4 and SS2 are asked against the folder hangar, in
-		// another_ship_answers.
+		// another_ship_answers. EP5 and EN4 are also asked each in a subtest
+		// named for its id.
 		t.Run("ship_loadout_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "ship_loadout", "SL1")
 		})
@@ -136,12 +137,14 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("engineers_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "engineers", "EN1")
+			askEachOfOneFolder(t, p, "EN4")
 		})
 		t.Run("engineering_plan_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "engineering_plan", "EP1")
 			t.Run("EP3", func(t *testing.T) {
 				askEveryScenarioOf(t, p, "engineering_plan", "EP3")
 			})
+			askEachOfOneFolder(t, p, "EP5")
 		})
 		t.Run("material_trade_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "material_trade", "TR1")
@@ -152,7 +155,7 @@ func TestProcess(t *testing.T) {
 		t.Run("missions_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "missions", "MI1")
 		})
-		// The scenarios of these seven tools are asked against several
+		// The scenarios of these ten tools are asked against several
 		// folders: each is asked of a child process of its own, on its own
 		// folder moved in time, in a subtest named for its id.
 		t.Run("commander_ranks_answers", func(t *testing.T) {
@@ -178,6 +181,12 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("exobiology_log_answers", func(t *testing.T) {
 			askEachOnItsFolder(t, p, "exobiology_log", "EX1", "EX2", "EX3", "EX4", "EX5")
+		})
+		t.Run("career_statistics_answers", func(t *testing.T) {
+			askEachOnItsFolder(t, p, "career_statistics", "ST1", "ST2", "ST3")
+		})
+		t.Run("faction_reputation_answers", func(t *testing.T) {
+			askEachOnItsFolder(t, p, "faction_reputation", "FR1", "FR2", "FR3", "FR4")
 		})
 		t.Run("unclaimed_vouchers_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "unclaimed_vouchers", "UV1")

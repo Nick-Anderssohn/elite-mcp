@@ -394,9 +394,9 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 	ppHead := "code\tcapacity_mw\talias\n"
 	starHead := "code\tstar\tkind\tscoopable\n"
 	matHead := "symbol\tname\tcategory\tgrade\ttrader_group\tunsure\n"
-	engHead := "id\tname\tsystem\tbody\tbase\ton_foot\thow_found\thow_invited\thow_unlocked\tunsure\n"
+	engHead := "id\tname\tsystem\tbody\tbase\ton_foot\thow_found\thow_invited\thow_unlocked\thow_rank_raised\tunsure\n"
 	eng := func(id, onFoot string) string {
-		return id + "\tA Name\tA System\tA Body\tA Base\t" + onFoot + "\tFound.\tInvited.\tUnlocked.\t\n"
+		return id + "\tA Name\tA System\tA Body\tA Base\t" + onFoot + "\tFound.\tInvited.\tUnlocked.\tRaised.\t\n"
 	}
 	offHead := "engineer_id\tmodule_group\tmax_grade\tunsure\n"
 	bpHead := "family\tmodule_group\tname\tjournal_names\tids\ttop_grade\tgrade_1\tgrade_2\tgrade_3\tgrade_4\tgrade_5\tmerc_coin\tunsure\n"
@@ -461,7 +461,7 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		{"engineer_id_not_a_number", "engineers", file("engineers.tsv", engHead+eng("three", "no")), "id"},
 		{"engineer_id_negative", "engineers", file("engineers.tsv", engHead+eng("-300000", "no")), "id"},
 		{"bad_on_foot", "engineers", file("engineers.tsv", engHead+eng("300000", "maybe")), "yes or no"},
-		{"engineer_without_text", "engineers", file("engineers.tsv", engHead+"300000\tA\tB\tC\tD\tno\tFound.\t\tUnlocked.\t\n"), "empty"},
+		{"engineer_without_text", "engineers", file("engineers.tsv", engHead+"300000\tA\tB\tC\tD\tno\tFound.\t\tUnlocked.\tRaised.\t\n"), "empty"},
 		{"twice_engineer", "engineers", file("engineers.tsv", engHead+eng("300000", "no")+eng("300000", "no")), "twice"},
 		{"missing_engineer_file", "engineers", fstest.MapFS{}, "engineers"},
 		{"offer_id_not_a_number", "engineer_offers", file("engineer_offers.tsv", offHead+"felicity\tframe_shift_drive\t5\t\n"), "engineer_id"},

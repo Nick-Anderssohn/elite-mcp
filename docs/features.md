@@ -16,13 +16,14 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Feature | What is not built, and why |
 |---|---|
 | The whole market of one named station (`station_market`) | Spansh has such a list for only some stations; it holds no galactic average price and no black market price |
-| Stations by government, type, a prohibited commodity and the time of their record (`find_stations`) | Not built: a filter by allegiance, the body an orbital station orbits, and a station's prohibited goods on a row of `find_stations` (`station_market` lists them) |
+| Stations by government, type, a prohibited commodity and the time of their record (`find_stations`) | Not built: the body an orbital station orbits, and a station's prohibited goods on a row of `find_stations` (`station_market` lists them). In `allegiance`, `independent` finds the stations Spansh gives no allegiance, so construction sites, engineers' bases, prison ships and fleet carriers can be among them, and it is searched alone. |
+| Who may dock at a fleet carrier (`find_stations`, `find_commodity_markets`, `find_ships_and_modules`, `station_market`) | Not built: a docking refusal from the player's journal, since a refusal does not say which access the carrier has; when the access itself was reported, which Spansh does not give; leaving carriers out by default for their access, since only the player knows whether a carrier lets them in; and a search for fleet carriers alone |
 | Find planets and moons (`find_bodies`) | It gives a body's genera, not its species, and a search by genus finds only bodies whose genera players have reported to Spansh, and never a body with no genera reported. A body's row holds no list of the Powers present in its system, so a body cannot be searched by a Power that is present without control. |
-| Find systems by faction state (`find_systems`) | The faction-state filter matches a faction's main state, not its other active states. |
+| Find systems by faction state (`find_systems`) | The faction-state filter matches a faction's main state, not its other active states. With a faction named, in `factions_present` or `controlling_faction`, the state is that faction's own. |
 | Minor factions in the searches | EDSM is not used |
-| Powerplay in the searches (`find_systems`, `find_bodies`) | Not built: the nearest Fortified or Stronghold system of the Power on each acquisition row, which would take one more search for each row; a conflict threshold, "contested" or "near the threshold", as a filter or a judgement, since Spansh cannot filter or sort on conflict progress and every threshold is the community's, two of them disputed; what a role allows in a system and its merit modifiers, which Frontier states only inside the game and has changed in many updates, and which no source the project may copy from holds; rings on `find_systems`, since Spansh's system record holds none and its systems search ignores a ring filter (`find_bodies` with the two new filters is the nearest thing); the extraction sites and Power conflict zones of other systems, which no source the server reads lists; a filter for two Powers both present, for which Spansh has no shape; several services, or a fleet carrier or settlement as the station, which the probes did not settle; and a sort or a range filter on the control figures, which nothing asked for without a threshold |
+| Powerplay in the searches (`find_systems`, `find_bodies`) | Not built: the nearest Fortified or Stronghold system of the Power on each acquisition row, which would take one more search for each row; a conflict threshold, "contested" or "near the threshold", as a filter or a judgement, since Spansh cannot filter or sort on conflict progress and every threshold is the community's, two of them disputed; what a role allows in a system and its merit modifiers, which Frontier states only inside the game and has changed in many updates, and which no source the project may copy from holds; rings on `find_systems`, since Spansh's system record holds none and its systems search ignores a ring filter (`find_bodies` with the two new filters is the nearest thing); the extraction sites and Power conflict zones of other systems, which no source the server reads lists; a filter for two Powers both present, for which Spansh has no shape; several services, or a fleet carrier or settlement as the station, which the probes did not settle; and a sort on the control figures, which nothing asked for |
 | Rare goods (`find_commodity_markets`) | **Not known:** an allocation limit. Frontier has said that each commander has a personal allocation of a rare good; nothing the server reads gives it. |
-| Engineering planner (`engineering_plan`, `material_trade`) | How many rolls raise a rank is not known, so the totals leave out the rolls that raise it, and the answer says so in a note beside them whenever a grade must wait for the rank. |
+| Engineering planner (`engineering_plan`, `material_trade`) | The rank rule, a rise on the third roll of the grade equal to the rank, is the server's own, measured on real journals: the game may raise a rank sooner, and a count that rests on it is marked an estimate. **Not known:** how many rolls the player has already made at a rank, so the count assumes none; and whether a grade that is already full can be rolled again, so no such roll is counted. |
 | Synthesis (`synthesis`) | The list is EDEngineer's of March 2024 and is known to lack recipes; which modules a recipe refills and the ship's ammunition, limpets and cargo room are not shown |
 | Powerplay pledge, rank and merits (`powerplay_status`) | The weekly assignments and what a rank unlocks are not in the journal, and are not shown |
 | The player's credits (`commander_status`) | Once the game has closed, `Status.json` holds no balance, so the credits are the last login's: the purchases, sales, rewards and costs the journal shows since are not added up, and the answer warns that the balance may be out of date. Adding them up would take a decoder for each of about 40 kinds of line that move credits |
@@ -30,6 +31,23 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | A log of the player's market trades (`trade_log`) | Not built: smuggling routes, which goods a station holds illegal, where goods came from, and any black market price but the player's own sales |
 | The market the player last opened (`current_market`) | Not built: which goods a station prohibits, a black market's prices, and a history of the markets opened |
 | The player's exobiology (`exobiology_log`) | Not built: the bonus in the unsold estimate, since what earns it is not settled; where a sample was taken and the least distance between samples of a genus, which no journal line gives; a value for Thargoid and space organisms, which no source confirms; what a fleet carrier pays; and a filter by genus, species or progress |
+| The game's career statistics (`career_statistics`) | Not built: a history of the statistics, and what changed since a login: the answer is the game's last line alone. `MercCoins_Current` is not compared with a plan's cost in Merc Coin, since Frontier does not document it and nothing confirms that it is the balance |
+| The reputation with minor factions (`faction_reputation`) | Not built: a word for a figure, since the game's journal gives the number alone; and a history of a figure: only the last one the game wrote is kept |
+
+## Row fields no argument filters on
+
+Every field that a row of `find_stations`, `find_commodity_markets`, `find_ships_and_modules`, `find_bodies`, `find_stars` or `find_systems` can show has an argument that filters on it, if Spansh can filter on it: the owner's rule of 2026-12-25. That nothing asked for a filter, or that it costs text, is no reason to leave one out. The fields without an argument stand here, each with its reason, and `TestRowFieldsHaveFilters` fails on a field with neither an argument nor a reason. A reason starts with one of two openings: "Spansh cannot", when a live search showed that Spansh ignores such a filter; and "The server's own", when the field is the server's own count of what a row leaves out. A dot parts a field from the list or object it is in.
+
+| Tools | Row fields | Why |
+|---|---|---|
+| `find_ships_and_modules` | `modules.ship`, `modules.mount` | Spansh cannot: a search that names a ship or a mount beside the module gives the same answer as one that does not. |
+| `find_bodies` | `rings.name` | Spansh cannot: a search by a ring's name gives bodies with any ring. |
+| `find_systems` | `factions.active_states` | Spansh cannot: a search by an active state gives the same answer as one without. `faction_states` matches a faction's main state. |
+| `find_systems` | `conflict_progress.percent` | Spansh cannot: a search by conflict progress gives the same answer as one without. |
+| `find_commodity_markets` | `home_rare_goods_omitted` | The server's own: a count of what the row leaves out. |
+| `find_ships_and_modules` | `modules_omitted` | The server's own: a count of what the row leaves out. |
+| `find_bodies` | `rings_omitted` | The server's own: a count of what the row leaves out. |
+| `find_systems` | `factions_omitted`, `powers_omitted`, `conflict_progress_omitted` | The server's own: a count of what the row leaves out. |
 
 ## Not in the game's files
 
@@ -49,7 +67,6 @@ The research found that these can be read from the journal or its companion file
 | Suit and weapon loadouts | Only the current loadout is easy to read. |
 | Passengers aboard | Written at game start. |
 | Squadron name and rank | Written at game start. |
-| Game statistics | Lifetime totals, written at game start. |
 
 ## Not planned
 
@@ -75,5 +92,5 @@ These are in no milestone.
 Compare `docs/tools.md` and this file with the questions that come up during play. Three kinds of gap are worth reporting:
 
 - a question that no tool would answer;
-- a question a tool nearly answers but lacks one filter or one field for (the table "Left out of the features that are built" names the known ones);
+- a question a tool nearly answers but lacks one filter or one field for (the table "Left out of the features that are built" and the section "Row fields no argument filters on" name the known ones);
 - an item under "In the game's files, but in no plan yet" or "Not planned" that is needed often.

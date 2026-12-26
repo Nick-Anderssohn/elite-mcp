@@ -31,19 +31,20 @@ var matchedDescriptions = []string{findCommodityMarkets, findShipsAndModules, fi
 // them: a station's or a faction's name is matched otherwise (see
 // ownMatchProps).
 var matchedNameProps = map[string][]string{
-	findCommodityMarkets: {"commodity"},
+	findCommodityMarkets: {"commodity", "prohibited_commodity"},
 	findStations:         {"prohibited_commodity"},
-	findShipsAndModules:  {"modules.name", "ships"},
+	findShipsAndModules:  {"modules.name", "prohibited_commodity", "ships"},
 	findBodies:           {"atmospheres", "materials.name", "ring_hotspots.mineral", "subtypes", "system_controlling_power", "volcanism"},
+	findStars:            {"luminosity_class", "spectral_class"},
 	findSystems:          {"controlling_power", "faction_states", "powers", "role_power"},
 }
 
 // ownMatchProps are the input properties whose text says how a name is
-// matched without the words of a list: a station's name, and a minor
-// faction's, which are matched against the names a lookup offers, ignoring
-// case. TestStationNameTextSaysEverySpelling and TestFactionNameTexts hold
-// their words.
-var ownMatchProps = []string{"station_name", "factions_present", "controlling_faction", "factions_absent"}
+// matched without the words of a list: a station's name, a body's, a star's
+// among them, and a minor faction's, which are matched against the names a lookup offers, ignoring
+// case. TestStationNameTextSaysEverySpelling, TestSharedStationFilterTexts,
+// TestRowFilterTexts and TestFactionNameTexts hold their words.
+var ownMatchProps = []string{"station_name", "body_name", "star_name", "factions_present", "controlling_faction", "factions_absent"}
 
 // TestSearchTextsSayHowANameIsRead checks that every text of a search tool
 // that says how a name is matched against a list of Spansh's says, in the
@@ -126,10 +127,8 @@ func TestSearchTextsSayHowANameIsRead(t *testing.T) {
 		if !ok {
 			t.Fatal("find_stations has no station_name")
 		}
-		want := "The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; " +
-			"when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back."
-		if d != want {
-			t.Errorf("the text of station_name is %q, want its words kept, %q", d, want)
+		if d != stationNameText {
+			t.Errorf("the text of station_name is %q, want its words kept, %q", d, stationNameText)
 		}
 	})
 }

@@ -1,0 +1,23 @@
+{
+  "recorded_at": "2026-12-26T11:35:59Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 11:34 and 11:36 UTC on 2026-12-26, one request at a time and at least 4 seconds apart, public names only, by sending the search the program builds for scenario Y16, the systems within 50 ly of Sol with one station that has a shipyard, a large pad and a distance of at most 100 ls from the arrival star, all in one stations entry with the types that count, then trimmed by hand. The system search found 288 systems and keeps the first three rows of its page of ten, each with only the fields the adapter reads plus a few it does not (id, x, y, z, secondary_economy, body_count, controlling_minor_faction_state), every faction entry whole; the bodies a row embeds, and every other key, are removed. Of the stations a row embeds it keeps every one that meets the search and one that does not and is nearer the star, each with only the fields the adapter reads plus large_pads; so matching_stations counts all of a system's, and in each row a station that lacks a shipyard is nearer the star than the matching one. Every kept station's name was replaced with a made-up one that starts with Example, and no fleet carrier is kept. Five minor factions named after players' groups or not plainly the game's own were renamed: 'Example Truckers', 'Example Defense Fleet', 'Example Logistics', 'Example Tenth Fleet' and 'Example Squadron'. requests/systems.json is the body the program sent. A system search has no freshness window, so nothing reads its times against the clock. recorded_at is when the system search was answered. responses/station_values.json is the systems search's stations value list, recorded at 11:35 UTC, whole, only reformatted. responses/system_lookup.json is a copy of scenario Y14's system lookup for Sol, which does not change from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/stations",
+      "answers": [{"file": "responses/station_values.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems.json",
+      "answers": [{"file": "responses/systems.json"}]
+    }
+  ]
+}

@@ -23,7 +23,7 @@ func (s lookupSource) FindFactionNames(ctx context.Context, name string) ([]stri
 // TestFactionFilterBuilders checks that each faction filter is built in
 // exactly the shape measured against the live service: one name entry of
 // minor_faction_presences for each faction that must be present, after the
-// state entry, holding every spelling of its name, and a
+// entry of what one of them must meet, holding every spelling of its name, and a
 // controlling_minor_faction filter holding every spelling of the faction in
 // control; and that a query that names no faction writes none of them.
 func TestFactionFilterBuilders(t *testing.T) {
@@ -58,14 +58,15 @@ func TestFactionFilterBuilders(t *testing.T) {
 		b.onlyFilters(t, "minor_faction_presences", "controlling_minor_faction")
 	})
 	t.Run("state_entry_beside_name_entries", func(t *testing.T) {
-		// The state entry comes first, as a search with faction states alone
-		// writes it, and no entry holds both a state and a name.
+		// The entry of the states comes first and holds the names too, so that
+		// one of the two is in one of them; each name then has its own entry.
 		b := buildSystem(t, search.SystemQuery{
 			ReferenceSystem: "Sol", FactionStates: []string{"boom", "None"},
 			FactionsPresent: []string{"Mother Gaia", "Sol Workers' Party"},
 		})
 		sameJSON(t, b.filter(t, "minor_faction_presences"),
-			`[{"state":{"value":["Boom","None"]}},{"name":{"value":["Mother Gaia"]}},{"name":{"value":["Sol Workers' Party"]}}]`)
+			`[{"name":{"value":["Mother Gaia","Sol Workers' Party"]},"state":{"value":["Boom","None"]}},
+				{"name":{"value":["Mother Gaia"]}},{"name":{"value":["Sol Workers' Party"]}}]`)
 		b.onlyFilters(t, "minor_faction_presences")
 	})
 	t.Run("controlling_faction_of_a_system", func(t *testing.T) {

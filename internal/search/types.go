@@ -19,8 +19,9 @@ const (
 	// because the tools and their tests read it from search.
 	MaxSuggestions = match.MaxSuggestions
 	// MaxNamesListed is the most names a list may hold for a refusal to give
-	// it whole, in UnknownNameError.Listed. Ten of the eleven open
-	// vocabularies' lists are so short; the commodity list is not.
+	// it whole, in UnknownNameError.Listed. Eleven of the thirteen open
+	// vocabularies with a list have one so short; the commodity list and the
+	// list of spectral classes, 220 names on 2026-12-26, are longer.
 	MaxNamesListed = 200
 	// MaxWordMatches is the most names a refusal of a longer list offers
 	// instead of the list: the names that fit once a final "s" is dropped or
@@ -52,6 +53,14 @@ const (
 	// of 1, not 0. Every recorded row of a station that exports a commodity
 	// lists it with demand 1.
 	DefaultMinDemand = 2
+
+	// MinPriceCR and MaxPriceCR bound every price limit a query gives, in
+	// credits: for a unit of a commodity, a ship or a module. A most to pay
+	// asks for a price from MinPriceCR, so an offer listed at a price of 0,
+	// as a good out of stock can be, is found by none; a least to be paid
+	// has MaxPriceCR as its open end.
+	MinPriceCR = 1
+	MaxPriceCR = 999999999
 
 	// DefaultMarketEntries is the page size of a station market query
 	// (StationMarketQuery) that gives none, and MaxMarketEntries the largest
@@ -104,6 +113,10 @@ const (
 	// hotspots of the minerals asked for.
 	MaxMaterials = 3
 	MaxHotspots  = 2
+	// MaxStarClasses is the most spectral classes one star query may give,
+	// and the most luminosity classes. It is enough for every digit of one
+	// letter.
+	MaxStarClasses = 10
 	// MaxGenera is the most genera of organic life one body query may give.
 	MaxGenera = 3
 	// MaxRings is the most rings a body row keeps. Service keeps, first, the
@@ -144,14 +157,22 @@ const (
 	// first, and counts the entries it left out in
 	// SystemInfo.ConflictProgressOmitted (see keptConflictProgress).
 	MaxConflictPowers = 5
-	// MaxFactions is the most factions a system row keeps. Service keeps
-	// only the factions in a state the query asked for: those whose main state
-	// was asked for first, then those matched only through an active state,
-	// each by influence, largest first. It counts the matching factions it
-	// left out in SystemInfo.FactionsOmitted. It is also the most different
-	// factions SystemQuery.FactionsPresent and SystemQuery.ControllingFaction
-	// may name together, so that a row can show each.
+	// MaxFactions is the most factions a system row keeps: those the query
+	// names, or, when it names none, those that meet its conditions on one
+	// faction, a main state asked for first and then by influence, largest
+	// first, the ones left out counted in SystemInfo.FactionsOmitted (see
+	// SystemQuery.keptFactions). It is also the most different factions
+	// SystemQuery.FactionsPresent and SystemQuery.ControllingFaction may name
+	// together, so that a row can show each.
 	MaxFactions = 2
+	// MaxInfluencePercent is the greatest influence of a minor faction a
+	// query may give as a limit, in percent.
+	MaxInfluencePercent = 100
+	// MaxControlFigure is the greatest limit a query may give on one of a
+	// system's three Powerplay control figures. The two counts of points
+	// start at 0; the control progress, in percent, starts at
+	// -MaxControlFigure, since it can be below 0 and above 100.
+	MaxControlFigure = 999999999
 	// MaxFactionsAbsent is the most minor factions SystemQuery.FactionsAbsent
 	// names. Each absent faction's name may take a name lookup and a search
 	// of its own before the one search of the call, so the bound keeps a call
@@ -180,12 +201,14 @@ const (
 
 // UnmappedNote says that a source's list for one filter a search sent holds
 // values the source's mapping lacks: a row with such a value is not found by
-// that filter, and shows no value for it. A source makes a note only for a
-// filter of a covered kind that it sent, from the list it already holds, and
-// gives none for a list with no unmapped value. Notes cross on StationPage,
-// SystemPage and BodyPage, in a fixed order the source keeps; Service carries
-// them through verification unchanged and then bounds each (see
-// MaxUnmappedValues).
+// that filter. Such a row has no domain's value for it; a system's government
+// and primary economy alone are also kept in the source's own word, mapped or
+// not (SystemInfo.Government, SystemInfo.PrimaryEconomy). A source makes a
+// note only for a filter of a covered kind that it sent, from the list it
+// already holds, and gives none for a list with no unmapped value. Notes
+// cross on StationPage, SystemPage and BodyPage, in a fixed order the source
+// keeps; Service carries them through verification unchanged and then bounds
+// each (see MaxUnmappedValues).
 type UnmappedNote struct {
 	// Field is the query field the filter came from, by its Go name, as
 	// InvalidQueryError names a field: for example Securities, PledgeRole or
@@ -231,8 +254,34 @@ func (w TimeWindow) Contains(t time.Time) bool {
 	return !t.Before(w.From) && !t.After(w.To)
 }
 
+// recordWindow returns set, the window of a query whose UpdatedAfter is
+// after, and whether the query has one: an UpdatedAfter that did not go
+// through Service has none. Every query type's UpdatedWindow reads it, so
+// that UpdatedAfter means the same in each.
+func recordWindow(after time.Time, set TimeWindow) (TimeWindow, bool) {
+	if after.IsZero() || set.From.IsZero() {
+		return TimeWindow{}, false
+	}
+	return set, true
+}
+
+// paidAtMost reports whether price meets most, the most a player will pay, in
+// credits: any price does without a limit, and with one a price from
+// MinPriceCR to it. It is the one rule of a most to pay, for a commodity, a
+// rare good, a ship and a module alike.
+func paidAtMost(price int, most *int) bool {
+	return most == nil || (price >= MinPriceCR && price <= *most)
+}
+
+// offeredAtMost is paidAtMost for an offer the source may give no price for,
+// price then nil: such an offer meets no limit.
+func offeredAtMost(price, most *int) bool {
+	return most == nil || (price != nil && paidAtMost(*price, most))
+}
+
 // MarketFilter is the market part of a station query: a station must trade
-// one commodity on one side, in at least a given quantity.
+// one commodity on one side, in at least a given quantity and, when given,
+// within a price, all of the one offer it has for the commodity.
 type MarketFilter struct {
 	// Commodity is the commodity's name. A caller writes it as it likes;
 	// Service replaces it with the source's exact spelling before searching.
@@ -243,6 +292,52 @@ type MarketFilter struct {
 	// MinQuantity is the least supply when buying and the least demand when
 	// selling. 0 means Side.DefaultMinQuantity().
 	MinQuantity int
+	// MaxPrice is the most the player pays for one unit, and belongs to
+	// buying; MinPrice is the least the player is paid for one, and belongs
+	// to selling. Each is in credits, from MinPriceCR to MaxPriceCR, and nil
+	// means no limit. Normalize refuses the one of the other side.
+	MaxPrice *int
+	MinPrice *int
+}
+
+// meetsPrice reports whether o's price on m's side, the one of
+// MarketOffer.For, meets m's price limit.
+func (m MarketFilter) meetsPrice(o MarketOffer) bool {
+	price, _ := o.For(m.Side)
+	if m.Side == SideSell {
+		return m.MinPrice == nil || price >= *m.MinPrice
+	}
+	return paidAtMost(price, m.MaxPrice)
+}
+
+// RareGoodFilter narrows a search for the stations rare goods come from
+// (StationQuery.HomeRareGoods): some one rare good that comes from the station
+// must meet everything it gives. A player buys such a good, so its price is
+// what the player pays.
+type RareGoodFilter struct {
+	// Commodity is the rare good's name; empty means any. A caller writes it
+	// as it likes; Service replaces it with the source's exact spelling, from
+	// its list for VocabCommodity, before searching. The source does not say
+	// whether the name is a rare good's: that of another commodity finds
+	// nothing.
+	Commodity string
+	// MinQuantity is the least supply the source has for the good. 0 means no
+	// limit: it has no default, so a station whose good is out of stock is
+	// found.
+	MinQuantity int
+	// MaxPrice is the most to pay for one unit, in credits, from MinPriceCR
+	// to MaxPriceCR; nil means no limit. A good listed at a price of 0 does
+	// not meet one.
+	MaxPrice *int
+}
+
+// matches reports whether o, an offer for a rare good, meets all that f
+// gives.
+func (f RareGoodFilter) matches(o MarketOffer) bool {
+	price, supply := o.For(SideBuy)
+	return (f.Commodity == "" || f.Commodity == o.Commodity) &&
+		supply >= f.MinQuantity &&
+		paidAtMost(price, f.MaxPrice)
 }
 
 // MarketOffer is what one station's market says about one commodity.
@@ -301,9 +396,9 @@ func (o MarketOffer) For(s TradeSide) (price, quantity int) {
 	return o.BuyPrice, o.Supply
 }
 
-// ModuleFilter asks for a station that sells one outfitting module. Class
-// and rating are optional; when given, one offer must match the name, the
-// class and the rating together.
+// ModuleFilter asks for a station that sells one outfitting module. Class,
+// rating and price are optional; when given, one offer must match the name,
+// the class, the rating and the price together.
 type ModuleFilter struct {
 	// Name is the module's name. A caller writes it as it likes; Service
 	// replaces it with the source's exact spelling before searching.
@@ -313,16 +408,21 @@ type ModuleFilter struct {
 	Class *int
 	// Rating is the module's rating. Empty means any rating.
 	Rating ModuleRating
+	// MaxPrice is the most to pay for the module, in credits, from MinPriceCR
+	// to MaxPriceCR. nil means no limit. An offer the source gives no price
+	// for meets no limit.
+	MaxPrice *int
 }
 
-// Matches reports whether o answers f: the same name, and the same class and
-// rating where f gives them, all on the one offer. It is the one place the
-// rule is written; a source keeps the offers it matches, and VerifyStations
-// checks rows with it.
+// Matches reports whether o answers f: the same name, the same class and
+// rating where f gives them, and a price within f's limit, all on the one
+// offer. It is the one place the rule is written; a source keeps the offers
+// it matches, and VerifyStations checks rows with it.
 func (f ModuleFilter) Matches(o ModuleOffer) bool {
 	return o.Name == f.Name &&
 		(f.Class == nil || *f.Class == o.Class) &&
-		(f.Rating == "" || f.Rating == o.Rating)
+		(f.Rating == "" || f.Rating == o.Rating) &&
+		offeredAtMost(o.Price, f.MaxPrice)
 }
 
 // ShipOffer is a ship a station's shipyard sells.
@@ -342,6 +442,31 @@ type ModuleOffer struct {
 	Price  *int   // in credits; nil when the source gives no price
 	Ship   string // the ship an armour offer fits; empty for any other module
 	Mount  string // a weapon's mount, such as Fixed, Gimbal or Turret; empty for any other module
+}
+
+// NamedBody is a body a source's body name lookup found: its name, as the
+// source spells it, and its id, a whole number that can pass 2^53.
+type NamedBody struct {
+	ID   uint64
+	Name string
+}
+
+// spellingsOf returns the names of a body that a search for name is for, each
+// once, in order: those of found, the bodies Service resolved it to, when
+// there are any, and otherwise name alone, as Normalize leaves a query no
+// Service prepared. It returns nil for an empty name.
+func spellingsOf(name string, found []NamedBody) []string {
+	switch {
+	case name == "":
+		return nil
+	case len(found) == 0:
+		return []string{name}
+	}
+	var out []string
+	for _, b := range found {
+		out = appendOnce(out, []string{b.Name})
+	}
+	return out
 }
 
 // StationQuery is a search for stations by the services they offer. A zero
@@ -368,6 +493,10 @@ type StationQuery struct {
 	// A query with ships only runs inside a freshness window on the
 	// shipyard data.
 	Ships []string
+	// MaxShipPrice is the most to pay for each of Ships, in credits, from
+	// MinPriceCR to MaxPriceCR. nil means no limit. An offer the source gives
+	// no price for meets no limit. Normalize refuses it without Ships.
+	MaxShipPrice *int
 	// Modules asks for stations whose outfitting sells a module answering
 	// every one of these filters. A query with modules only runs inside a
 	// freshness window on the outfitting data.
@@ -378,6 +507,11 @@ type StationQuery struct {
 	// be given with a market part, ships or modules, and such a query only
 	// runs inside a freshness window on the market data.
 	HomeRareGoods bool
+	// RareGood narrows HomeRareGoods to a good of one name, a least supply or
+	// a most to pay, all met by one rare good that comes from the station
+	// (MatchesRareGood). nil means any. Normalize refuses it without
+	// HomeRareGoods.
+	RareGood *RareGoodFilter
 	// MaxAgeDays is how old the data the query asks about may be, in days:
 	// the market data with a market part or HomeRareGoods, the shipyard data
 	// with ships, the outfitting data with modules. 0 means
@@ -414,6 +548,22 @@ type StationQuery struct {
 	// Governments asks for stations whose controlling faction has any of
 	// these governments; empty means any.
 	Governments []Government
+	// Allegiances asks for stations whose controlling faction has any of
+	// these allegiances, of AllStationAllegiances; empty means any.
+	// AllegianceIndependent asks for a station the source gives no allegiance
+	// at all (Station.HasNoAllegiance), which a source cannot ask for beside
+	// another, so Normalize refuses it with any other.
+	Allegiances []Allegiance
+	// BodyName asks for stations on the surface of the body of this name. A
+	// caller writes it as it likes; Service replaces it with the first of the
+	// source's spellings before searching. Empty means any station. The
+	// source names no body for a station in space, so none is found by one.
+	BodyName string
+	// NamedBodies holds every body BodyName was resolved to. Service replaces
+	// whatever a query brings with its own (see Service.resolveBody); a
+	// caller leaves it empty. It is exported so that a test of a source can
+	// build a query with one.
+	NamedBodies []NamedBody
 	// StationTypes asks for stations of any of these types; empty means any.
 	// It narrows the stations of the default class, and leaves the fleet
 	// carriers and settlements the two switches add as they are (see
@@ -428,6 +578,13 @@ type StationQuery struct {
 	// or after this time and no later than now; the zero time means any. Only
 	// Service turns it into a window, from its clock (see UpdatedWindow).
 	UpdatedAfter time.Time
+	// CarrierDockingAccesses asks that a fleet carrier have any of these
+	// docking accesses, by Station.DockingAccess; empty means any. It narrows
+	// the fleet carriers alone and leaves every other station, so Normalize
+	// refuses it without IncludeFleetCarriers. No source is ever handed it:
+	// Service leaves the other carriers out itself, once the page is verified
+	// (see StationPage.CarrierScan).
+	CarrierDockingAccesses []CarrierDockingAccess
 
 	// window is the span the data the query asks about must lie in. One is
 	// enough: Normalize refuses a market part or HomeRareGoods with ships or
@@ -475,10 +632,52 @@ func (q StationQuery) ReadsProhibitedCommodities() bool {
 // never one that holds no whole second: such a query that did not come from
 // Service has none, and no source may search with it.
 func (q StationQuery) UpdatedWindow() (TimeWindow, bool) {
-	if q.UpdatedAfter.IsZero() || q.updated.From.IsZero() {
-		return TimeWindow{}, false
+	return recordWindow(q.UpdatedAfter, q.updated)
+}
+
+// MatchesRareGood reports whether o, an entry of a station's market, answers
+// a query for the stations rare goods come from: it is a rare good that comes
+// from the station (MarketOffer.IsHomeRareGood) and meets all that q's
+// RareGood gives. It is the one place the rule is written: VerifyStations
+// checks rows with it, and Service keeps a row's rare goods by it.
+func (q StationQuery) MatchesRareGood(o MarketOffer) bool {
+	return o.IsHomeRareGood() && (q.RareGood == nil || q.RareGood.matches(o))
+}
+
+// matchesShip reports whether o answers q for the ship named name: an offer
+// for that ship at a price within MaxShipPrice.
+func (q StationQuery) matchesShip(name string, o ShipOffer) bool {
+	return o.Name == name && offeredAtMost(o.Price, q.MaxShipPrice)
+}
+
+// AsksForNoAllegiance reports whether q asks for the stations the source
+// gives no allegiance, which is what AllegianceIndependent means among
+// Allegiances. A source asks for them in a way of its own: independent is no
+// word it can be asked for.
+func (q StationQuery) AsksForNoAllegiance() bool {
+	return slices.Contains(q.Allegiances, AllegianceIndependent)
+}
+
+// admitsAllegiance reports whether s meets q's Allegiances: for
+// AllegianceIndependent a station the source gives no allegiance, and for any
+// other the station's own. A station whose word is the source's Independent is
+// given one, so it meets neither.
+func (q StationQuery) admitsAllegiance(s Station) bool {
+	switch {
+	case len(q.Allegiances) == 0:
+		return true
+	case s.HasNoAllegiance():
+		return q.AsksForNoAllegiance()
+	default:
+		return s.Allegiance != "" && s.Allegiance != AllegianceIndependent && slices.Contains(q.Allegiances, s.Allegiance)
 	}
-	return q.updated, true
+}
+
+// SearchedBodyNames returns the spellings of the body name q searches for
+// (see spellingsOf). VerifyStations checks a row's Body against it. A source
+// asks by the ids of NamedBodies.
+func (q StationQuery) SearchedBodyNames() []string {
+	return spellingsOf(q.BodyName, q.NamedBodies)
 }
 
 // holdsAWholeSecond reports whether w holds a time of a whole second: the
@@ -494,19 +693,25 @@ func holdsAWholeSecond(w TimeWindow) bool {
 }
 
 // SearchedStationNames returns the spellings of the station name q searches
-// for, in order: StationSpellings when it holds any, and otherwise
-// StationName alone, as Normalize leaves a query no Service prepared. It
-// returns nil when q asks for any station. This is the one place the rule
-// is written; a source builds its name filter from it and VerifyStations
+// for, in order: StationSpellings when it holds any, and otherwise StationName
+// alone, as Normalize leaves a query no Service prepared. It returns nil when
+// q asks for any station. stationNames holds the rule, for a system query's
+// station too; a source builds its name filter from it and VerifyStations
 // checks rows against it. The caller may change the slice.
 func (q StationQuery) SearchedStationNames() []string {
+	return stationNames(q.StationName, q.StationSpellings)
+}
+
+// stationNames is the rule of SearchedStationNames of a station and a system
+// query, for the station name name and its spellings.
+func stationNames(name string, spellings []string) []string {
 	switch {
-	case q.StationName == "":
+	case name == "":
 		return nil
-	case len(q.StationSpellings) == 0:
-		return []string{q.StationName}
+	case len(spellings) == 0:
+		return []string{name}
 	default:
-		return slices.Clone(q.StationSpellings)
+		return slices.Clone(spellings)
 	}
 }
 
@@ -612,8 +817,12 @@ type Station struct {
 	// Allegiance is the allegiance of what controls the station, as the
 	// domain's value; empty when the source gives none, as it does for nearly
 	// every station of an independent faction, or one the domain does not
-	// know. An empty one never means independent.
+	// know, which UnknownAllegiance then holds. HasNoAllegiance tells the two
+	// apart.
 	Allegiance Allegiance
+	// UnknownAllegiance is the source's own word for an allegiance the domain
+	// does not know, and empty otherwise.
+	UnknownAllegiance string
 	// Body is the source's name for the body a station on a planet's surface
 	// is on; empty when the source gives none.
 	Body string
@@ -621,7 +830,12 @@ type Station struct {
 	// type the domain does not know, the fleet carrier's and the settlement's
 	// among them. Type keeps the source's own name.
 	StationType StationType
-	UpdatedAt   time.Time
+	// CarrierDockingAccess is the source's word for who may dock at a fleet
+	// carrier, as the domain's value; empty when the source gives none, or
+	// one the domain does not know. A source never writes DockingUnknown.
+	// Read it through DockingAccess, which holds the rule.
+	CarrierDockingAccess CarrierDockingAccess
+	UpdatedAt            time.Time
 
 	// Market is the station's offer for the commodity the query asked
 	// about, and nothing else, with the source's marks of a rare good. It is
@@ -677,10 +891,39 @@ type Station struct {
 	OutfittingUpdatedAt time.Time
 }
 
+// HasNoAllegiance reports whether the source gives s no allegiance at all,
+// neither one the domain knows nor another. That is what a search for the
+// stations of AllegianceIndependent finds: nearly every station of an
+// independent faction, and stations of other kinds, such as fleet carriers
+// and construction sites, that have none either.
+func (s Station) HasNoAllegiance() bool {
+	return s.Allegiance == "" && s.UnknownAllegiance == ""
+}
+
+// DockingAccess returns who may dock at s, by the one rule the filter of
+// StationQuery.CarrierDockingAccesses and every tool read. A station of any
+// class but ClassFleetCarrier has none, the empty value, whatever a source
+// gave for it. A fleet carrier has the source's word when that is one of
+// AllCarrierDockingAccesses, and DockingUnknown otherwise, for no word and
+// for one outside the set.
+func (s Station) DockingAccess() CarrierDockingAccess {
+	switch {
+	case s.Class != ClassFleetCarrier:
+		return ""
+	case slices.Contains(AllCarrierDockingAccesses(), s.CarrierDockingAccess):
+		return s.CarrierDockingAccess
+	default:
+		return DockingUnknown
+	}
+}
+
 // StationPage is one page of a station search.
 type StationPage struct {
-	Reference     System
-	Stations      []Station
+	Reference System
+	Stations  []Station
+	// Total is how many stations matched the filters the source applied: with
+	// CarrierDockingAccesses it is counted before Service left any fleet
+	// carrier out.
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int
@@ -689,6 +932,18 @@ type StationPage struct {
 	// source's exact spelling of the commodity. Service fills it in, rows or
 	// none; it is nil for a query with no market part.
 	Market *MarketFilter
+	// RareGood is the query's RareGood as the search ran it, with the
+	// source's exact spelling of the commodity it names. Service fills it in,
+	// rows or none; it is nil for a query with none.
+	RareGood *RareGoodFilter
+	// CarrierScan is set by Service only for a query with
+	// CarrierDockingAccesses, and is nil otherwise, whatever the source set: a
+	// caller reads whether carriers were left out by their docking access from
+	// it, never from the query. Stations holds the Scanned - Dropped rows it
+	// kept. A page that follows this one starts after the rows the source
+	// returned, not after the rows kept. Both counts are 0 on the page of a
+	// call for which no search was made.
+	CarrierScan *AbsentScan
 	// Unmapped are the source's notes of the values its lists for the
 	// filters the search sent hold that its mapping lacks, of the
 	// government, the material trader and the technology broker, in that
@@ -729,15 +984,24 @@ type HotspotFilter struct {
 // Normalize fills in the defaults. Bodies are always sorted by distance, nearest first.
 type BodyQuery struct {
 	ReferenceSystem string
-	MaxDistanceLY   float64          // 0 means no limit
-	Landable        *bool            // nil means either
-	Subtypes        []string         // a body of any of these kinds
-	Materials       []MaterialFilter // every one must be met
-	Signals         []SignalFilter   // every one must be met
-	Hotspots        []HotspotFilter  // every one must be met, each in one of the body's rings
-	RingTypes       []RingType       // the body has a ring of any of these types
-	MaxGravityG     float64          // 0 means no limit
-	MaxArrivalLS    float64          // 0 means no limit
+	MaxDistanceLY   float64 // 0 means no limit
+	// BodyName asks for the body of this name. A caller writes it as it
+	// likes; Service replaces it with the first of the source's spellings
+	// before searching. Empty means any body.
+	BodyName string
+	// NamedBodies holds every body BodyName was resolved to, as
+	// StationQuery.NamedBodies does. Read the names through
+	// SearchedBodyNames.
+	NamedBodies  []NamedBody
+	BodyType     BodyType         // empty means either
+	Landable     *bool            // nil means either
+	Subtypes     []string         // a body of any of these kinds
+	Materials    []MaterialFilter // every one must be met
+	Signals      []SignalFilter   // every one must be met
+	Hotspots     []HotspotFilter  // every one must be met, each in one of the body's rings
+	RingTypes    []RingType       // the body has a ring of any of these types
+	MaxGravityG  float64          // 0 means no limit
+	MaxArrivalLS float64          // 0 means no limit
 	// Genera asks for a body with any of these genera of organic life, up
 	// to MaxGenera of them.
 	Genera []Genus
@@ -759,10 +1023,31 @@ type BodyQuery struct {
 	// a Power that is present without control is asked for with
 	// SystemQuery.Powers, never here.
 	SystemControllingPowers []string
+	// UpdatedAfter asks for bodies whose record the source last updated at or
+	// after this time and no later than now, as StationQuery.UpdatedAfter
+	// does; the zero time means any.
+	UpdatedAfter time.Time
 	// ReferenceSystemOnly asks only for bodies in the reference system
 	// itself. verifyInReference holds the rule.
 	ReferenceSystemOnly bool
 	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
+
+	// updated is the window of UpdatedAfter. Only Service sets it (see
+	// StationQuery). Read it through UpdatedWindow.
+	updated TimeWindow
+}
+
+// UpdatedWindow returns the span the record of q's results must have been
+// updated in, and whether q has one, as StationQuery.UpdatedWindow does.
+func (q BodyQuery) UpdatedWindow() (TimeWindow, bool) {
+	return recordWindow(q.UpdatedAfter, q.updated)
+}
+
+// SearchedBodyNames returns the spellings of the body name q searches for
+// (see spellingsOf). A source builds its name filter from it and VerifyBodies
+// checks rows against it. The caller may change the slice.
+func (q BodyQuery) SearchedBodyNames() []string {
+	return spellingsOf(q.BodyName, q.NamedBodies)
 }
 
 // ReadsGenera reports whether q's rows show the genera the source lists for
@@ -781,6 +1066,9 @@ type Body struct {
 	Name       string
 	SystemName string
 	Type       string // "Planet" or "Star", as the source names it
+	// TypeValue is Type as the domain's value; empty for a type the domain
+	// does not know.
+	TypeValue  BodyType
 	Subtype    string
 	DistanceLY float64
 	ArrivalLS  float64
@@ -880,10 +1168,32 @@ type SystemQuery struct {
 	MaxDistanceLY   float64      // 0 means no limit
 	Allegiances     []Allegiance // any of these
 	Securities      []Security   // any of these
-	// FactionStates asks for a system with some faction in any of these
-	// states. A caller writes each as it likes; Service replaces it with the
-	// source's exact spelling before searching.
+	// Governments and PrimaryEconomies ask for a system with any of these
+	// governments, of AllSystemGovernments, and any of these primary
+	// economies. A system the source gives no government, or no primary
+	// economy, is found by no value: none is a value of the source's own.
+	Governments      []Government
+	PrimaryEconomies []Economy
+	// FactionStates, FactionGovernments, FactionAllegiances and the two limits
+	// of influence describe one minor faction of the system: all that is given
+	// must be met by one and the same faction. Which faction that may be when
+	// the query names some, SearchedConditionFactions says; MatchesFaction is
+	// the whole rule.
+	//
+	// FactionStates asks that the faction be in any of these states. A caller
+	// writes each as it likes; Service replaces it with the source's exact
+	// spelling before searching.
 	FactionStates []string
+	// FactionGovernments and FactionAllegiances ask that the faction have any
+	// of these governments, of AllFactionGovernments, and any of these
+	// allegiances, of AllFactionAllegiances.
+	FactionGovernments []Government
+	FactionAllegiances []Allegiance
+	// MinFactionInfluencePercent and MaxFactionInfluencePercent are the least
+	// and the most influence of the faction, in percent, from 0 to
+	// MaxInfluencePercent. nil means no limit.
+	MinFactionInfluencePercent *float64
+	MaxFactionInfluencePercent *float64
 	// ControllingPowers asks for a system controlled by any of these Powers.
 	// A caller writes each as it likes; Service replaces it with the source's
 	// exact spelling before searching.
@@ -904,16 +1214,50 @@ type SystemQuery struct {
 	// with PowerStateUnoccupied (see Normalize). A source asks for it through
 	// SearchedControllingPowers, SearchedPowers and SearchedPowerStates.
 	PledgeRole PledgeRole
+	// The three pairs of limits below are on the figures the source gives of
+	// the controlling Power's hold on a system, as SystemInfo holds them. nil
+	// means no limit, so a given 0 is one. A system no Power controls has no
+	// such figure and is found by none of them (SystemInfo.HasControlFigures).
+	//
+	// MinPowerControlPercent and MaxPowerControlPercent are on the control
+	// progress, in percent, from -MaxControlFigure to MaxControlFigure: the
+	// figure can be below 0 and above 100.
+	MinPowerControlPercent *float64
+	MaxPowerControlPercent *float64
+	// MinPowerReinforcement to MaxPowerUndermining are on the two counts of
+	// points, from 0 to MaxControlFigure.
+	MinPowerReinforcement *int64
+	MaxPowerReinforcement *int64
+	MinPowerUndermining   *int64
+	MaxPowerUndermining   *int64
 	// RolePower is the Power a role is for. A caller writes it as it likes;
 	// Service replaces it with the source's exact spelling, resolving it with
 	// the call's other names, before searching. Given without PledgeRole it
 	// leaves no row out: Service marks every row with its role for it.
 	RolePower string
-	// StationService asks for a system with a station that offers this
-	// service and is of a class a station search includes by default, by the
-	// rule MatchesStation holds; empty means any. One service, because what
-	// several mean in one entry of the source's filter is not settled.
+	// StationService, StationName, MaxStationArrivalLS and StationLargePadOnly
+	// describe one station of the system, of a class a station search includes
+	// by default: all that is given must be met by one and the same station,
+	// by the rule MatchesStation holds.
+	//
+	// StationService asks that the station offer this service; empty means
+	// any. One service, because what several mean in one entry of the source's
+	// filter is not settled.
 	StationService StationService
+	// StationName asks for a station of this name. A caller writes it as it
+	// likes; Service replaces it with the first of the source's spellings that
+	// match it before searching, and holds every one in StationSpellings, as
+	// it does a station query's. Empty means any.
+	StationName string
+	// StationSpellings holds every spelling of StationName the search is for.
+	// Service replaces whatever a query brings with its own; a caller leaves
+	// it empty. Read it through SearchedStationNames.
+	StationSpellings []string
+	// MaxStationArrivalLS is how far from the arrival star the station may be,
+	// in light seconds; 0 means no limit.
+	MaxStationArrivalLS float64
+	// StationLargePadOnly asks for a station with a large landing pad.
+	StationLargePadOnly bool
 	// FactionsPresent asks for a system where every one of these minor
 	// factions is present, unlike the other lists. ControllingFaction asks
 	// for a system this minor faction controls; empty means any. Together
@@ -934,10 +1278,24 @@ type SystemQuery struct {
 	// is for. Service replaces whatever a query brings with its own; a
 	// caller leaves it empty. Read it through SearchedFactionNames.
 	FactionSpellings FactionSpellings
+	// UpdatedAfter asks for systems whose record the source last updated at
+	// or after this time and no later than now, as StationQuery.UpdatedAfter
+	// does; the zero time means any.
+	UpdatedAfter time.Time
 	// ReferenceSystemOnly asks only for the reference system's own row.
 	// verifyInReference holds the rule.
 	ReferenceSystemOnly bool
 	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
+
+	// updated is the window of UpdatedAfter. Only Service sets it (see
+	// StationQuery). Read it through UpdatedWindow.
+	updated TimeWindow
+}
+
+// UpdatedWindow returns the span the record of q's results must have been
+// updated in, and whether q has one, as StationQuery.UpdatedWindow does.
+func (q SystemQuery) UpdatedWindow() (TimeWindow, bool) {
+	return recordWindow(q.UpdatedAfter, q.updated)
 }
 
 // SearchedFactionNames returns the spellings of name, a faction q names, that
@@ -948,18 +1306,94 @@ func (q SystemQuery) SearchedFactionNames(name string) []string {
 	return q.FactionSpellings.Of(name)
 }
 
+// SearchedConditionFactions returns the names one of which a faction must have
+// to meet q's conditions on one faction: every spelling of each of
+// FactionsPresent, in order, when q names any, whoever controls the system;
+// else those of ControllingFaction; and nil, any faction, when q names none. A
+// source writes them beside the conditions, and MatchesFaction reads them.
+func (q SystemQuery) SearchedConditionFactions() []string {
+	if len(q.FactionsPresent) == 0 {
+		return q.SearchedFactionNames(q.ControllingFaction)
+	}
+	var names []string
+	for _, name := range q.FactionsPresent {
+		names = appendOnce(names, q.SearchedFactionNames(name))
+	}
+	return names
+}
+
+// AsksOfOneFaction reports whether q has a condition that one faction of a
+// system must meet: a state, a government, an allegiance or a limit of
+// influence. A faction's name alone is none.
+func (q SystemQuery) AsksOfOneFaction() bool {
+	return len(q.FactionStates) > 0 || len(q.FactionGovernments) > 0 || len(q.FactionAllegiances) > 0 ||
+		q.MinFactionInfluencePercent != nil || q.MaxFactionInfluencePercent != nil
+}
+
+// MatchesFaction reports whether f, a faction of row, is one of those that may
+// meet q's conditions on one faction (see SearchedConditionFactions), the one
+// that controls row when q names a controlling faction alone, and meets every
+// one of them: a state by InAnyState, and the influence in percent. It is
+// false for a query with no such condition. This is the one place the rule is
+// written: VerifySystems checks rows with it and Service keeps a row's
+// factions by it.
+func (q SystemQuery) MatchesFaction(row SystemInfo, f FactionPresence) bool {
+	if !q.AsksOfOneFaction() {
+		return false
+	}
+	if names := q.SearchedConditionFactions(); names != nil {
+		if !slices.Contains(names, f.Name) || len(q.FactionsPresent) == 0 && !row.ControlledBy(f) {
+			return false
+		}
+	}
+	return (len(q.FactionStates) == 0 || f.InAnyState(q.FactionStates)) &&
+		(len(q.FactionGovernments) == 0 || slices.Contains(q.FactionGovernments, f.GovernmentValue)) &&
+		(len(q.FactionAllegiances) == 0 || slices.Contains(q.FactionAllegiances, f.Allegiance)) &&
+		withinLimits(f.Influence*100, q.MinFactionInfluencePercent, q.MaxFactionInfluencePercent)
+}
+
+// withinLimits reports whether v lies between least and most, each nil for no
+// limit, give or take the tolerance. Both are percentages where v is one, so
+// that the tolerance is a thousandth of a percent and not of the whole.
+func withinLimits(v float64, least, most *float64) bool {
+	return (least == nil || atLeast(v, *least)) && (most == nil || atMost(v, *most))
+}
+
+// SearchedStationNames returns the spellings of the station name q searches
+// for, in order, as StationQuery.SearchedStationNames does; nil when q names no
+// station. A source builds its filter from it and MatchesStation reads it. The
+// caller may change the slice.
+func (q SystemQuery) SearchedStationNames() []string {
+	return stationNames(q.StationName, q.StationSpellings)
+}
+
+// AsksAboutStation reports whether q asks for a system with a station of some
+// kind: one that offers a service, of a name, near the arrival star or with a
+// large pad. Only then does a source return a row's Stations, and only then
+// does a row have a matching one.
+func (q SystemQuery) AsksAboutStation() bool {
+	return q.StationService != "" || q.StationName != "" || q.MaxStationArrivalLS > 0 || q.StationLargePadOnly
+}
+
 // MatchesStation reports whether st, a station a system row embeds, answers
-// q's StationService: q asks for a service, st has a type, is of a class a
-// station search includes by default (StationQuery.IncludesClass of a query
-// that includes neither fleet carriers nor settlements), and offers the
-// service. A station with no type never answers: the source's filter on a
-// station's type cannot match it. This is the one place the rule is written:
-// VerifySystems checks rows with it, Service keeps a row's matching station
-// by it, and a source builds its request from the same class rule.
+// what q asks of one station: q asks about a station (AsksAboutStation), st
+// has a type, is of a class a station search includes by default
+// (StationQuery.IncludesClass of a query that includes neither fleet carriers
+// nor settlements), and meets every one of StationService, StationName,
+// MaxStationArrivalLS and StationLargePadOnly that is given. A station with no
+// type never answers: the source's filter on a station's type cannot match
+// it. This is the one place the rule is written: VerifySystems checks rows
+// with it, Service keeps a row's matching station by it, and a source builds
+// its request from the same class rule and the same fields.
 func (q SystemQuery) MatchesStation(st SystemStation) bool {
-	return q.StationService != "" && st.Type != "" &&
-		StationQuery{}.IncludesClass(st.Class) &&
-		slices.Contains(st.Services, q.StationService)
+	if !q.AsksAboutStation() || st.Type == "" || !(StationQuery{}).IncludesClass(st.Class) {
+		return false
+	}
+	names := q.SearchedStationNames()
+	return (names == nil || slices.Contains(names, st.Name)) &&
+		(q.StationService == "" || slices.Contains(st.Services, q.StationService)) &&
+		(q.MaxStationArrivalLS == 0 || atMost(st.ArrivalLS, q.MaxStationArrivalLS)) &&
+		(!q.StationLargePadOnly || st.LargestPad == PadLarge)
 }
 
 // FactionSpellings holds, for each minor faction a query names, every
@@ -1008,21 +1442,28 @@ type SystemInfo struct {
 	Government     string     // the source's own name, for display
 	Security       Security   // empty when the source gives none, or one the domain does not know
 	PrimaryEconomy string     // the source's own name, for display
-	Population     int64
+	// GovernmentValue and PrimaryEconomyValue are the system's government and
+	// primary economy as the domain's values, which verification reads; each
+	// is empty when the source gives none, or one the domain does not know.
+	// Government and PrimaryEconomy keep the source's own names either way.
+	GovernmentValue     Government
+	PrimaryEconomyValue Economy
+	Population          int64
 	// ControllingFaction is the source's own name for the minor faction that
 	// controls the system; empty when it gives none. ControlledBy is the one
 	// rule that reads a faction of the row against it.
 	ControllingFaction string
 	// Factions are the system's factions the query asked about: each faction
-	// it names present, the row's controlling faction when it names one in
-	// control, then factions in a state it asked for; nil when it asked about
-	// no faction. A source returns every faction it lists for the system;
-	// Service cuts the list after verification and keeps at most MaxFactions,
-	// the named ones first (see SystemQuery.keptFactions).
+	// it names present and the row's controlling faction when it names one in
+	// control; or, when it names none, those that meet its conditions on one
+	// faction (SystemQuery.MatchesFaction); nil when it asked about no
+	// faction. A source returns every faction it lists for the system; Service
+	// cuts the list after verification and keeps at most MaxFactions (see
+	// SystemQuery.keptFactions).
 	Factions []FactionPresence
-	// FactionsOmitted is how many factions in an asked state Service left out
-	// of Factions to keep within MaxFactions. A named faction is never left
-	// out, and is not counted.
+	// FactionsOmitted is how many more factions meet the query's conditions
+	// on one faction, left out of Factions to keep within MaxFactions; 0 for a
+	// query that names a faction, whose others are not counted.
 	FactionsOmitted int
 	// ControllingPower is the source's own name; empty without Powerplay.
 	ControllingPower string
@@ -1035,7 +1476,7 @@ type SystemInfo struct {
 	PowersOmitted        int
 	PowerState           PowerState // empty without Powerplay, or one the domain does not know
 	PowerControlProgress float64    // as the source gives it; community tools read it as a fraction of the state's control points
-	PowerReinforcement   int64
+	PowerReinforcement   int64      // the three figures are 0 when the source gives none (see HasControlFigures)
 	PowerUndermining     int64
 	// ConflictProgress is the source's figure of each Power's progress toward
 	// taking the system, nil when it gives none; Spansh has been seen to give
@@ -1054,15 +1495,16 @@ type SystemInfo struct {
 	// when the query has no RolePower. A source leaves it empty.
 	PledgeRole PledgeRole
 	// Stations are the stations the source embeds in the system's record,
-	// returned only for a query with a StationService and nil otherwise, so
-	// that no other search reads them. Service drops them once the row is
+	// returned only for a query that asks about one
+	// (SystemQuery.AsksAboutStation) and nil otherwise, so that no other search
+	// reads them. Service drops them once the row is
 	// verified, keeping MatchingStation and MatchingStations.
 	Stations []SystemStation
 	// MatchingStation is the station nearest the arrival star of those that
-	// answer the query's StationService (see SystemQuery.MatchesStation), and
-	// MatchingStations how many answer it. Service sets both after
-	// verification; both are nil and 0 for a query with no StationService. A
-	// source leaves them empty.
+	// answer all the query asks of a station (see SystemQuery.MatchesStation),
+	// and MatchingStations how many do. Service sets both after verification;
+	// they are nil and 0 for a query that asks about no station. A source
+	// leaves them empty.
 	MatchingStation  *SystemStation
 	MatchingStations int
 	UpdatedAt        time.Time
@@ -1074,7 +1516,7 @@ type SystemStation struct {
 	MarketID uint64
 	Name     string
 	// Type is the source's own type name; empty when it gives none, and such
-	// a station never answers a StationService.
+	// a station answers no query (see SystemQuery.MatchesStation).
 	Type       string
 	Class      StationClass
 	ArrivalLS  float64
@@ -1098,6 +1540,12 @@ func (s SystemInfo) ControlledBy(f FactionPresence) bool {
 	return f.Name != "" && f.Name == s.ControllingFaction
 }
 
+// HasControlFigures reports whether the source gives s the three figures of a
+// Power's hold on it, PowerControlProgress, PowerReinforcement and
+// PowerUndermining: it does for a system a Power controls, and for no other,
+// where a 0 says nothing.
+func (s SystemInfo) HasControlFigures() bool { return s.ControllingPower != "" }
+
 // FactionPresence is a minor faction's presence in a system.
 type FactionPresence struct {
 	Name  string
@@ -1111,17 +1559,20 @@ type FactionPresence struct {
 	// gives none. Service cuts neither.
 	PendingStates    []string
 	RecoveringStates []string
-	Influence        float64    // a fraction of 1
-	Government       string     // the source's own name, for display; empty when it gives none
-	Allegiance       Allegiance // empty when the source gives none, or one the domain does not know
+	Influence        float64 // a fraction of 1
+	Government       string  // the source's own name, for display; empty when it gives none
+	// GovernmentValue is the government as the domain's value, of
+	// AllFactionGovernments, which verification reads; empty when the source
+	// gives none, or one the domain does not know.
+	GovernmentValue Government
+	Allegiance      Allegiance // empty when the source gives none, or one the domain does not know
 }
 
-// InAnyState reports whether f is in any of states: its main state is one
-// of them, or its active states include one. It is the one place the rule is
-// written: VerifySystems checks rows with it and Service keeps factions by
-// it. The source's filter is only known to match a faction's main state;
-// accepting an active state as well keeps verification from rejecting
-// correct data either way.
+// InAnyState reports whether f is in any of states: its main state is one of
+// them, or its active states include one. It is the one place the rule is
+// written, and SystemQuery.MatchesFaction reads it. The source's filter is
+// only known to match a faction's main state; accepting an active state as
+// well keeps verification from rejecting correct data either way.
 func (f FactionPresence) InAnyState(states []string) bool {
 	return slices.Contains(states, f.State) || slices.ContainsFunc(f.ActiveStates, func(s string) bool {
 		return slices.Contains(states, s)
@@ -1173,17 +1624,21 @@ type SystemPage struct {
 	Absent *AbsentScan
 	// Unmapped are the source's notes of the values its lists for the
 	// filters the search sent hold that its mapping lacks, of the
-	// allegiance, the security and the Powerplay state, in that order; nil
-	// when there is none. Service bounds each (see MaxUnmappedValues).
+	// allegiance, the security, the Powerplay state, the government and the
+	// primary economy, in that order; nil when there is none. Service bounds
+	// each (see MaxUnmappedValues).
 	Unmapped []UnmappedNote
 }
 
-// AbsentScan counts what one page of a search with absent factions looked
-// at and left out.
+// AbsentScan counts what one page looked at and left out, for a filter that
+// Service applies itself once the source's page is verified: the absent
+// factions of a system search (SystemPage.Absent) and the docking accesses of
+// a station search (StationPage.CarrierScan).
 type AbsentScan struct {
 	// Scanned is how many rows the source returned for the page, every one
-	// of them verified; Dropped is how many of those Service left out
-	// because they list an absent faction.
+	// of them verified; Dropped is how many of those Service left out: the
+	// systems that list an absent faction, or the fleet carriers of a docking
+	// access that was not asked for.
 	Scanned, Dropped int
 }
 
@@ -1192,16 +1647,54 @@ type AbsentScan struct {
 // Stars are always sorted by distance, nearest first.
 type StarQuery struct {
 	ReferenceSystem string
-	MaxDistanceLY   float64    // 0 means no limit
-	Kinds           []StarKind // a star of any of these kinds; empty means any star
+	MaxDistanceLY   float64 // 0 means no limit
+	// StarName asks for the star of this name. A caller writes it as it
+	// likes; Service replaces it with the first of the source's spellings
+	// before searching. The source's lookup does not tell a star from a
+	// planet, so a planet's name resolves and finds nothing. Empty means any
+	// star.
+	StarName string
+	// NamedBodies holds every body StarName was resolved to, as
+	// StationQuery.NamedBodies does. Read the names through
+	// SearchedBodyNames.
+	NamedBodies []NamedBody
+	Kinds       []StarKind // a star of any of these kinds; empty means any star
+	// SpectralClasses and LuminosityClasses ask for a star of any of these
+	// classes, each exactly as a row gives it, such as M5 and Va: M takes in
+	// no M5, and V no Va. At most MaxStarClasses of each. A caller writes each
+	// as it likes; Service replaces it with the source's exact spelling
+	// before searching.
+	SpectralClasses   []string
+	LuminosityClasses []string
 	// MainStarOnly asks only for the star a ship arrives at when it jumps
 	// into the system.
 	MainStarOnly bool
 	MaxArrivalLS float64 // 0 means no limit
+	// UpdatedAfter asks for stars whose record the source last updated at or
+	// after this time and no later than now, as StationQuery.UpdatedAfter
+	// does; the zero time means any.
+	UpdatedAfter time.Time
 	// ReferenceSystemOnly asks only for stars in the reference system
 	// itself. verifyInReference holds the rule.
 	ReferenceSystemOnly bool
 	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
+
+	// updated is the window of UpdatedAfter. Only Service sets it (see
+	// StationQuery). Read it through UpdatedWindow.
+	updated TimeWindow
+}
+
+// UpdatedWindow returns the span the record of q's results must have been
+// updated in, and whether q has one, as StationQuery.UpdatedWindow does.
+func (q StarQuery) UpdatedWindow() (TimeWindow, bool) {
+	return recordWindow(q.UpdatedAfter, q.updated)
+}
+
+// SearchedBodyNames returns the spellings of the star's name q searches for
+// (see spellingsOf). A source builds its name filter from it and VerifyStars
+// checks rows against it. The caller may change the slice.
+func (q StarQuery) SearchedBodyNames() []string {
+	return spellingsOf(q.StarName, q.NamedBodies)
 }
 
 // Star is one row of a star search.

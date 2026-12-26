@@ -10,7 +10,7 @@ You can ask:
 - "How much Arsenic do I have, and how much more can I hold?"
 - "Which engineers have I unlocked, and at what rank?"
 
-A search that names no system starts from the system you are in. [`docs/tools.md`](docs/tools.md) says what each of the thirty tools does.
+A search that names no system starts from the system you are in. [`docs/tools.md`](docs/tools.md) says what each of the thirty-two tools does.
 
 ## Install
 

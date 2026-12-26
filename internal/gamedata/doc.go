@@ -98,9 +98,12 @@
 // `AllMaterialCategories`), the game's 38 engineers, keyed by the id the
 // journal gives (`EngineerID`, the one id type, which `commander.EngineerID`
 // is), with where each works, whether on foot, how each is found, invited and
-// unlocked in the project's own words, and, for the one row in doubt, the
-// reason (`EngineerByID`, `FindEngineer` for a typed name, which also finds a
-// name without its nickname, `AllEngineers`), and who works on what: for each
+// unlocked in the project's own words, what raises the player's rank with a
+// ship engineer (`Engineer.HowRankRaised`, from EliteDangerousCore alone, by
+// kind of activity and with no amounts, empty for an engineer on foot), and,
+// for the one row in doubt, the reason (`EngineerByID`, `FindEngineer` for a
+// typed name, which also finds a name without its nickname, `AllEngineers`),
+// and who works on what: for each
 // ship engineer and module group they work on, the highest grade they offer
 // and, for a pair in doubt, the reason (`OffersOf`, `OffersFor`, highest grade
 // first, and `OfferKey`, the key a pair has in the manifest); the blueprints,

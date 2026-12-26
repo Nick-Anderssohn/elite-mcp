@@ -1,0 +1,770 @@
+{
+  "count": 288,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "18263140541865",
+      "id64": 18263140541865,
+      "name": "Barnard's Star",
+      "x": -3.03125,
+      "y": 1.375,
+      "z": 4.9375,
+      "distance": 5.95466269510709,
+      "allegiance": "Independent",
+      "government": "Cooperative",
+      "security": "Medium",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Colony",
+      "population": 1256069,
+      "body_count": 16,
+      "controlling_minor_faction": "Example Truckers",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Famine",
+            "Civil Unrest",
+            "Election"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.165138,
+          "name": "Example Tenth Fleet",
+          "state": "Election"
+        },
+        {
+          "active_states": [
+            "Infrastructure Failure",
+            "Civil War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.159021,
+          "name": "Barnard's Star Advanced Corp.",
+          "recovering_states": [
+            "Boom"
+          ],
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.169215,
+          "name": "Barnard's Star Alliance",
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Famine"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.027523,
+          "name": "Barnard's Star Crimson Society",
+          "recovering_states": [
+            "Blight"
+          ],
+          "state": "Famine"
+        },
+        {
+          "active_states": [
+            "Civil Unrest"
+          ],
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.049949,
+          "name": "Bureau of Barnard's Star",
+          "state": "Civil Unrest"
+        },
+        {
+          "active_states": [
+            "Investment",
+            "Public Holiday",
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.295617,
+          "name": "Example Truckers",
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Infrastructure Failure",
+            "Election"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.133537,
+          "name": "Sol Workers' Party",
+          "state": "Election"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.755623,
+      "power_state_reinforcement": 13378,
+      "power_state_undermining": 135555,
+      "updated_at": "2026-12-26T10:15:13Z",
+      "stations": [
+        {
+          "market_id": 128147960,
+          "name": "Example Terminal",
+          "type": "Orbis Starport",
+          "distance_to_arrival": 37.470758,
+          "has_large_pad": true,
+          "large_pads": 7,
+          "medium_pads": 16,
+          "small_pads": 13,
+          "services": [
+            "Dock",
+            "Autodock",
+            "Market",
+            "Contacts",
+            "Universal Cartographics",
+            "Missions",
+            "Outfitting",
+            "Crew Lounge",
+            "Restock",
+            "Refuel",
+            "Repair",
+            "Shipyard",
+            "Tuning",
+            "Workshop",
+            "Missions Generated",
+            "Flight Controller",
+            "Station Operations",
+            "Powerplay",
+            "Search and Rescue",
+            "Station Menu",
+            "Shop",
+            "Livery",
+            "Social Space",
+            "Bartender",
+            "Vista Genomics",
+            "Pioneer Supplies",
+            "Apex Interstellar",
+            "Frontline Solutions",
+            "System Colonisation"
+          ]
+        },
+        {
+          "market_id": 128148216,
+          "name": "Example Port",
+          "type": "Coriolis Starport",
+          "distance_to_arrival": 61.823886,
+          "has_large_pad": true,
+          "large_pads": 7,
+          "medium_pads": 14,
+          "small_pads": 12,
+          "services": [
+            "Dock",
+            "Autodock",
+            "Market",
+            "Contacts",
+            "Universal Cartographics",
+            "Missions",
+            "Outfitting",
+            "Crew Lounge",
+            "Restock",
+            "Refuel",
+            "Repair",
+            "Shipyard",
+            "Tuning",
+            "Workshop",
+            "Missions Generated",
+            "Flight Controller",
+            "Station Operations",
+            "Powerplay",
+            "Search and Rescue",
+            "Station Menu",
+            "Shop",
+            "Livery",
+            "Social Space",
+            "Bartender",
+            "Vista Genomics",
+            "Pioneer Supplies",
+            "Apex Interstellar",
+            "Frontline Solutions",
+            "System Colonisation"
+          ]
+        },
+        {
+          "market_id": 3228867840,
+          "name": "Example Outpost",
+          "type": "Outpost",
+          "distance_to_arrival": 6.585815,
+          "has_large_pad": false,
+          "large_pads": 0,
+          "medium_pads": 1,
+          "small_pads": 2,
+          "services": [
+            "Dock",
+            "Autodock",
+            "Market",
+            "Contacts",
+            "Universal Cartographics",
+            "Missions",
+            "Outfitting",
+            "Crew Lounge",
+            "Restock",
+            "Refuel",
+            "Repair",
+            "Workshop",
+            "Missions Generated",
+            "Flight Controller",
+            "Station Operations",
+            "Powerplay",
+            "Search and Rescue",
+            "Station Menu",
+            "Shop",
+            "Livery",
+            "Social Space",
+            "Bartender",
+            "Pioneer Supplies",
+            "Apex Interstellar",
+            "System Colonisation"
+          ]
+        },
+        {
+          "market_id": 3534967808,
+          "name": "Example Depot",
+          "type": "Planetary Port",
+          "distance_to_arrival": 37.425386,
+          "has_large_pad": true,
+          "large_pads": 12,
+          "medium_pads": 8,
+          "small_pads": 4,
+          "services": [
+            "Dock",
+            "Autodock",
+            "Market",
+            "Contacts",
+            "Universal Cartographics",
+            "Missions",
+            "Outfitting",
+            "Crew Lounge",
+            "Restock",
+            "Refuel",
+            "Repair",
+            "Shipyard",
+            "Tuning",
+            "Workshop",
+            "Missions Generated",
+            "Flight Controller",
+            "Station Operations",
+            "Powerplay",
+            "Search and Rescue",
+            "Station Menu",
+            "Shop",
+            "Livery",
+            "Social Space",
+            "Bartender",
+            "Vista Genomics",
+            "Pioneer Supplies",
+            "Apex Interstellar",
+            "Frontline Solutions",
+            "System Colonisation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "24860210308521",
+      "id64": 24860210308521,
+      "name": "Wolf 359",
+      "x": 3.875,
+      "y": 6.46875,
+      "z": -1.90625,
+      "distance": 7.77779792904136,
+      "allegiance": "Independent",
+      "government": "Cooperative",
+      "security": "Medium",
+      "primary_economy": "Industrial",
+      "secondary_economy": "Extraction",
+      "population": 135903,
+      "body_count": 3,
+      "controlling_minor_faction": "Example Truckers",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.17998,
+          "name": "Barnard's Star Advanced Corp.",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom",
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.295248,
+          "name": "Example Truckers",
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.08089,
+          "name": "Example Squadron",
+          "recovering_states": [
+            "Election"
+          ],
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.196158,
+          "name": "Union of Wolf 359 Labour",
+          "pending_states": [
+            "Outbreak"
+          ],
+          "recovering_states": [
+            "Election"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Civil Unrest"
+          ],
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.09909,
+          "name": "Wolf 359 Blue Travel Commodities",
+          "recovering_states": [
+            "Infrastructure Failure"
+          ],
+          "state": "Civil Unrest"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.138524,
+          "name": "Wolf 359 Conservatives",
+          "recovering_states": [
+            "Pirate Attack"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Bust",
+            "Infrastructure Failure"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.010111,
+          "name": "Wolf 359 Jet Camorra",
+          "state": "Bust"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.370101,
+      "power_state_reinforcement": 6577,
+      "power_state_undermining": 30676,
+      "updated_at": "2026-12-26T10:49:42Z",
+      "stations": [
+        {
+          "market_id": 128155384,
+          "name": "Example Landing",
+          "type": "Orbis Starport",
+          "distance_to_arrival": 52.791889,
+          "has_large_pad": true,
+          "large_pads": 9,
+          "medium_pads": 18,
+          "small_pads": 17,
+          "services": [
+            "Dock",
+            "Autodock",
+            "Market",
+            "Contacts",
+            "Universal Cartographics",
+            "Missions",
+            "Outfitting",
+            "Crew Lounge",
+            "Restock",
+            "Refuel",
+            "Repair",
+            "Shipyard",
+            "Tuning",
+            "Workshop",
+            "Missions Generated",
+            "Flight Controller",
+            "Station Operations",
+            "Powerplay",
+            "Search and Rescue",
+            "Station Menu",
+            "Shop",
+            "Livery",
+            "Social Space",
+            "Bartender",
+            "Vista Genomics",
+            "Pioneer Supplies",
+            "Apex Interstellar",
+            "Frontline Solutions",
+            "System Colonisation"
+          ]
+        },
+        {
+          "market_id": 128155640,
+          "name": "Example Orbital",
+          "type": "Coriolis Starport",
+          "distance_to_arrival": 98.643425,
+          "has_large_pad": true,
+          "large_pads": 9,
+          "medium_pads": 18,
+          "small_pads": 17,
+          "services": [
+            "Dock",
+            "Autodock",
+            "Market",
+            "Contacts",
+            "Universal Cartographics",
+            "Missions",
+            "Outfitting",
+            "Crew Lounge",
+            "Restock",
+            "Refuel",
+            "Repair",
+            "Shipyard",
+            "Tuning",
+            "Workshop",
+            "Missions Generated",
+            "Flight Controller",
+            "Station Operations",
+            "Powerplay",
+            "Search and Rescue",
+            "Station Menu",
+            "Shop",
+            "Livery",
+            "Social Space",
+            "Bartender",
+            "Vista Genomics",
+            "Pioneer Supplies",
+            "Apex Interstellar",
+            "Frontline Solutions",
+            "System Colonisation"
+          ]
+        },
+        {
+          "market_id": 3951269122,
+          "name": "Example Hub",
+          "type": "Planetary Outpost",
+          "distance_to_arrival": 0.0,
+          "has_large_pad": true,
+          "large_pads": 16,
+          "medium_pads": 8,
+          "small_pads": 8,
+          "services": [
+            "Dock",
+            "Autodock",
+            "Market",
+            "Contacts",
+            "Missions",
+            "Restock",
+            "Refuel",
+            "Repair",
+            "Workshop",
+            "Flight Controller",
+            "Station Operations",
+            "Search and Rescue",
+            "Station Menu",
+            "Construction Services"
+          ]
+        },
+        {
+          "market_id": 3534964992,
+          "name": "Example Dock",
+          "type": "Planetary Port",
+          "distance_to_arrival": 98.803016,
+          "has_large_pad": true,
+          "large_pads": 8,
+          "medium_pads": 8,
+          "small_pads": 4,
+          "services": [
+            "Dock",
+            "Autodock",
+            "Market",
+            "Contacts",
+            "Universal Cartographics",
+            "Missions",
+            "Outfitting",
+            "Crew Lounge",
+            "Restock",
+            "Refuel",
+            "Repair",
+            "Shipyard",
+            "Tuning",
+            "Workshop",
+            "Missions Generated",
+            "Flight Controller",
+            "Station Operations",
+            "Powerplay",
+            "Search and Rescue",
+            "Station Menu",
+            "Shop",
+            "Livery",
+            "Social Space",
+            "Bartender",
+            "Vista Genomics",
+            "Pioneer Supplies",
+            "Apex Interstellar",
+            "Frontline Solutions",
+            "System Colonisation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "9467047519657",
+      "id64": 9467047519657,
+      "name": "Lalande 21185",
+      "x": 0.3125,
+      "y": 7.5625,
+      "z": -3.375,
+      "distance": 8.28732088795891,
+      "allegiance": "Federation",
+      "government": "Corporate",
+      "security": "Low",
+      "primary_economy": "Military",
+      "secondary_economy": "High Tech",
+      "population": 48305922,
+      "body_count": 3,
+      "controlling_minor_faction": "Example Defense Fleet",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.316733,
+          "name": "Example Defense Fleet",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.120518,
+          "name": "Gendalla Free",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.138446,
+          "name": "Green Party of WISE 1506+7027",
+          "state": "Boom"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.231076,
+          "name": "Example Truckers",
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Civil Liberty"
+          ],
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.193227,
+          "name": "Example Logistics",
+          "state": "Civil Liberty"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.314878,
+      "power_state_reinforcement": 249,
+      "power_state_undermining": 2041,
+      "updated_at": "2026-12-26T01:34:40Z",
+      "stations": [
+        {
+          "market_id": 3950968834,
+          "name": "Example Gateway",
+          "type": "Planetary Outpost",
+          "distance_to_arrival": 0.0,
+          "has_large_pad": true,
+          "large_pads": 16,
+          "medium_pads": 8,
+          "small_pads": 8,
+          "services": [
+            "Dock",
+            "Autodock",
+            "Market",
+            "Contacts",
+            "Missions",
+            "Restock",
+            "Refuel",
+            "Repair",
+            "Workshop",
+            "Interstellar Factors Contact",
+            "Flight Controller",
+            "Station Operations",
+            "Search and Rescue",
+            "Station Menu",
+            "Construction Services"
+          ]
+        },
+        {
+          "market_id": 4218614531,
+          "name": "Example Station",
+          "type": "Orbis Starport",
+          "distance_to_arrival": 5.059203,
+          "has_large_pad": true,
+          "large_pads": 7,
+          "medium_pads": 11,
+          "small_pads": 7,
+          "services": [
+            "Dock",
+            "Autodock",
+            "Market",
+            "Contacts",
+            "Universal Cartographics",
+            "Missions",
+            "Outfitting",
+            "Crew Lounge",
+            "Restock",
+            "Refuel",
+            "Repair",
+            "Shipyard",
+            "Workshop",
+            "Missions Generated",
+            "Flight Controller",
+            "Station Operations",
+            "Powerplay",
+            "Search and Rescue",
+            "Station Menu",
+            "Shop",
+            "Livery",
+            "Social Space",
+            "Vista Genomics",
+            "System Colonisation"
+          ]
+        }
+      ]
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 50,
+        "min": 0
+      },
+      "stations": [
+        {
+          "distance_to_arrival": {
+            "comparison": "<=>",
+            "value": [
+              0,
+              100
+            ]
+          },
+          "large_pads": {
+            "comparison": "<=>",
+            "value": [
+              1,
+              1000000
+            ]
+          },
+          "services": {
+            "value": [
+              "Shipyard"
+            ]
+          },
+          "type": {
+            "value": [
+              "Outpost",
+              "Planetary Outpost",
+              "Planetary Construction Depot",
+              "Space Construction Depot",
+              "Coriolis Starport",
+              "Orbis Starport",
+              "Dodec Starport",
+              "Asteroid base",
+              "Planetary Port",
+              "Ocellus Starport",
+              "Mega ship",
+              "Dockable Planet Station",
+              "Surface Settlement"
+            ]
+          }
+        }
+      ]
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "84053752-0120-11F2-B5B7-BDFE130CF89B",
+  "size": 10
+}

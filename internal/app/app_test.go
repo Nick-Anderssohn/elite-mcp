@@ -163,7 +163,8 @@ var instructionAreas = map[string][]string{
 	"holdings":           {"materials, cargo and the last commodity market opened"},
 	"engineering":        {"what an engineering plan takes", "material trader trades and synthesis"},
 	"missions":           {"missions"},
-	"ranks":              {"pilot ranks and reputation"},
+	"ranks":              {"pilot ranks and reputation", "any minor faction met"},
+	"career statistics":  {"lifetime career statistics"},
 	"vouchers and fines": {"unclaimed bounties and combat bonds", "fines and bounties on the player"},
 	"trades":             {"market purchases and sales"},
 	"storage":            {"ships and modules in storage"},
@@ -196,6 +197,8 @@ var toolAreas = map[string]string{
 	"synthesis":               "engineering",
 	"missions":                "missions",
 	"commander_ranks":         "ranks",
+	"faction_reputation":      "ranks",
+	"career_statistics":       "career statistics",
 	"unclaimed_vouchers":      "vouchers and fines",
 	"fines_and_bounties":      "vouchers and fines",
 	"trade_log":               "trades",
@@ -321,6 +324,8 @@ var stateTools = map[string]bool{
 	"trade_log":               true,
 	"current_market":          true,
 	"exobiology_log":          true,
+	"career_statistics":       true,
+	"faction_reputation":      true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

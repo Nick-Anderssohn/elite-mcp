@@ -4,11 +4,11 @@
 
 These are the questions the tools must answer: the searches, the minor factions of one system, the distance between two systems, and the player's own state. Each one is used three ways:
 
-- as a scripted scenario in its tool's tests: a search or a distance against recorded data and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
+- as a scripted scenario in its tool's tests: a search or a distance against recorded data, or data made by hand where a recording would hold players' fleet carriers, and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
-System names are well-known public systems, used as examples, and the minor faction a question names, Mother Gaia, is one of the game's own story, which controls Sol. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. Y12 names neither its system nor its Power: it also searches by the Power the player is pledged to, read from the same files, and is asked against a hand-built journal folder whose player is in Sol and pledged to a Power that does not exist in the game. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
+System names are well-known public systems, used as examples, and the minor faction a question names, Mother Gaia, is one of the game's own story, which controls Sol; the other two that FR3 names are made up. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. Y12 names neither its system nor its Power: it also searches by the Power the player is pledged to, read from the same files, and is asked against a hand-built journal folder whose player is in Sol and pledged to a Power that does not exist in the game. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
 
 ## `find_stations`
 
@@ -23,6 +23,8 @@ System names are well-known public systems, used as examples, and the minor fact
 | S7 | Which stations in Sol does the faction Mother Gaia control? | A named minor faction in control of a station; what controls each station |
 | S8 | Which stations within 30 ly of Sol prohibit Narcotics? | A commodity a station prohibits, from Spansh's list of prohibited goods; each station's government and allegiance; no warning, since no covered list is used |
 | S9 | Which surface outposts and ports within 60 ly of Sol have a criminal government and data reported since 9 December 2026, and on which body is each? | Station types, the government the game calls Criminal and Spansh Anarchy, the time of a station's record; the body a surface station is on |
+| S10 | Which stations within 20 ly of Colonia can repair my ship? Count a fleet carrier only if anyone may dock at it. | Fleet carriers narrowed by who may dock, every other station kept; the carriers left out, one of unknown access among them, counted; a next page that follows the stations looked at |
+| S11 | Which stations are on the surface of Mercury? | The body a station stands on, its name looked up and matched ignoring case; a surface station's body on its row |
 
 ## `find_commodity_markets`
 
@@ -33,6 +35,10 @@ System names are well-known public systems, used as examples, and the minor fact
 | M3 | I need 200 Agronomic Treatment. Which is the nearest station to Lave that sells it, going by data no more than a day old? | Buying, sort by distance, a stricter freshness limit |
 | M4 | Which rare goods can I buy within 30 ly of Lave, and at which stations? | The stations rare goods come from, as Spansh marks them; the default age of 30 days |
 | M5 | Where can I buy Lavian Brandy within 30 ly of Lave, and is that the station it comes from? | A named rare good; its rare and home-station marks |
+| M6 | Where within 60 ly of Sol can I sell Gold at a station that also has Universal Cartographics and a raw material trader? | Station filters joined with a commodity in one search; selling, sort by price |
+| M7 | Where within 100 ly of Colonia can I buy at least 1,000 Tritium cheapest, going by data up to 30 days old? Show up to 25, and count a fleet carrier if anyone may dock at it or if it is not known who may. | A commodity search that keeps the carriers of unknown access because the call names them, each shown as unknown; the date of a carrier's record beside the age of its market |
+| M8 | Where is the nearest station to Sol that sells at least 10,000 tons of Tritium for at most 51,000 credits a ton? | The most to pay, with the least supply, in one offer; sort by distance |
+| M9 | Which station does Lavian Brandy come from? | A rare good named in a rare goods search: its one home station, in stock or not, with that good alone |
 
 ## `station_market`
 
@@ -48,6 +54,8 @@ System names are well-known public systems, used as examples, and the minor fact
 | P1 | Which is the nearest station to Sol that sells a Python Mk II? | Ship search; a ship name that Spansh spells differently |
 | P2 | Where is the nearest 5A frame shift drive to Deciat? | Module search by name, class and rating |
 | P3 | Where near Sol can I buy a 6A fuel scoop and a 5D life support in one stop, with a large pad? | Two modules at one station; pad size |
+| P4 | Which stations within 60 ly of Sol sell a 5A frame shift drive and have a human technology broker? | A station filter joined with a module in one search |
+| P5 | Where within 50 ly of Sol can I buy a Python for less than 50 million credits? | The most to pay for a ship; a price on every row |
 
 ## `find_bodies`
 
@@ -60,6 +68,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | B5 | Which bodies within 100 ly of Sol have an icy ring and lie in a system no Power controls? | A ring type with the system's Powerplay state |
 | B6 | Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls? | A ring type with the system's controlling Power |
 | B7 | Which bodies within 50 ly of Sol have Bacterium or Fungoida? | Genera by the names exobiology_log gives, sent under Spansh's own names; two genera meaning either; each row's genera |
+| B8 | What is known of the body Shinrarta Dezhra A 1? | One body by its full name, looked up and matched ignoring case |
 
 ## `find_systems`
 
@@ -78,6 +87,9 @@ System names are well-known public systems, used as examples, and the minor fact
 | Y11 | Which systems within 50 ly of Sol can Jerome Archer acquire that have a station with a market? | Acquisition with a station's service |
 | Y12 | Which systems within 40 ly does my Power control? | No system and no Power named: both read from the journal |
 | Y13 | What role does Sol have for a pilot pledged to Jerome Archer? | One system's row marked with its role |
+| Y14 | Which systems within 60 ly of Sol have a criminal government and an extraction or refinery economy? | Government and primary economy together; two economies meaning either; the government the game calls Criminal and Spansh Anarchy |
+| Y15 | In which systems within 60 ly of Sol does one minor faction hold at least 70% of the influence? | The least influence of one faction; the faction that has it on each row |
+| Y16 | Which systems within 50 ly of Sol have a shipyard with a large pad within 100 ls of the arrival star? | A service, a large pad and an arrival distance, all of one and the same station; the nearest such station on each row |
 
 ## `find_stars`
 
@@ -150,6 +162,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | EN1 | Which engineers have I unlocked, and at what rank? | The login list; a single line merged into it |
 | EN2 | How far am I from rank 5 with Felicity Farseer? | A named engineer in full; rank and the percentage toward the next |
 | EN3 | Where is The Dweller, and how do I unlock them? | The engineers table; an engineer not yet unlocked |
+| EN4 | What raises my rank with Felicity Farseer, and with Domino Green? | What raises a rank, the community's reading; an engineer on foot, for whom it is not known |
 
 ## `engineering_plan`
 
@@ -157,8 +170,9 @@ System names are well-known public systems, used as examples, and the minor fact
 |---|---|---|
 | EP1 | What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager? | One entry; a start from a half-finished grade; an effect; the shortfall |
 | EP2 | I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls? | Two entries; totals over a plan; an engineer assumed for each |
-| EP3 | What would it take to engineer a frame shift drive to grade 5 Increased Range with Felicity Farseer? | A kind of module; an engineer named; grades above the player's rank, and the note that the totals leave out the rolls that raise it |
+| EP3 | What would it take to engineer a frame shift drive to grade 5 Increased Range with Felicity Farseer? | A kind of module; an engineer named; a rank that rises along the plan, by the third roll of the grade equal to it, and a total that is an estimate |
 | EP4 | What would it take to get the frame shift drive of my ship in storage to grade 5 Increased Range? | A plan for a stored ship named by its id; a start from that ship's half-finished grade |
+| EP5 | I want two frame shift drives at grade 5 Increased Range from Felicity Farseer. How many rolls will both take? | Two entries with one engineer, whose rolls count toward the rank together; a total that is an estimate |
 
 ## `material_trade`
 
@@ -261,3 +275,20 @@ System names are well-known public systems, used as examples, and the minor fact
 | EX3 | What exobiology have I done in Alpha Centauri? | A filter by a system, matched ignoring case: its bodies and their figures, and the sale matched to no analysis, of the whole look-back |
 | EX4 | Have I already analysed anything on Mars, Titan or Pluto? | A check of named bodies, matched ignoring case: the bodies found, newest first, with their figures, and the name of no record as typed |
 | EX5 | Which of Mars, Ganymede and Callisto have I mapped, which genera are on them, and which genera have I not analysed yet? | A check of named bodies that gives a body mapped with no genera, no genus not analysed and no species, and an empty no_record when every name is found |
+
+## `career_statistics`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| ST1 | How far from the start have I been? | One section, matched ignoring case: its figures as the game wrote them, a decimal among them, from the newest login's line, with that line's time |
+| ST2 | What are my career statistics in the game? | Every section in order of name, under the game's own names, with every figure: a whole number of nine digits, a section of a made-up name, as an update could add, and a section with no number, whose values are counted; the count of values outside the sections |
+| ST3 | What do my statistics say about my bank account and about piracy? | A section named with a space where the game has an underscore, the Merc Coin figure among its figures; a name the line has no section of, given back as typed, with the sections to choose from |
+
+## `faction_reputation`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| FR1 | What is my reputation with Mother Gaia? | A faction of a system the player is not in, matched ignoring case: its last figure, found only by the walk into an older file, with the system and the time of the jump that gave it |
+| FR2 | Which minor factions do I have a reputation with? | Every faction whose last figure is not 0, of two files, highest first: two equal figures in order of name, the newer of two figures of one faction, one below 0 last; the factions at 0 left out and counted |
+| FR3 | How do I stand with Mother Gaia, Example Dock Workers and Example Nomads? | Three factions named: one at 0 given as any other, and one no line gives a figure for listed as not seen, with no figure of 0 |
+| FR4 | Show me more of those factions. | The second page of two rows: the rows in the same order, the total and the count of those at 0 of every page, and the next page |

@@ -1,0 +1,155 @@
+{
+  "count": 1,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "10477373803",
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "distance": 0.0,
+      "allegiance": "Federation",
+      "government": "Democracy",
+      "security": "High",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Service",
+      "population": 18320926115,
+      "body_count": 40,
+      "controlling_minor_faction": "Mother Gaia",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.00998,
+          "name": "Aegis Core",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.172655,
+          "name": "Federal Congress",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.271457,
+          "name": "Mother Gaia",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.165669,
+          "name": "Sol Constitution Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.167665,
+          "name": "Sol Nationalists",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.212575,
+          "name": "Sol Workers' Party",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.380182,
+      "power_state_reinforcement": 42752,
+      "power_state_undermining": 57370,
+      "updated_at": "2026-12-26T10:44:42Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 20,
+        "min": 0
+      },
+      "minor_faction_presences": [
+        {
+          "influence": {
+            "comparison": "<=>",
+            "value": [
+              0.1,
+              1
+            ]
+          },
+          "name": {
+            "value": [
+              "Mother Gaia",
+              "Sol Workers' Party"
+            ]
+          },
+          "state": {
+            "value": [
+              "None"
+            ]
+          }
+        },
+        {
+          "name": {
+            "value": [
+              "Mother Gaia"
+            ]
+          }
+        },
+        {
+          "name": {
+            "value": [
+              "Sol Workers' Party"
+            ]
+          }
+        }
+      ]
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "69B2C14E-011B-11F2-8BF6-F4C1A38EA899",
+  "size": 3
+}

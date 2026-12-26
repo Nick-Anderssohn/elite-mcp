@@ -1,0 +1,61 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 50
+    },
+    "market": [
+      {
+        "buy_price": {
+          "comparison": "<=>",
+          "value": [
+            1,
+            51000
+          ]
+        },
+        "name": "Tritium",
+        "supply": {
+          "comparison": "<=>",
+          "value": [
+            10000,
+            999999999
+          ]
+        }
+      }
+    ],
+    "market_updated_at": {
+      "comparison": "<=>",
+      "value": [
+        "2026-12-23T11:34:35Z",
+        "2026-12-27T11:34:34Z"
+      ]
+    },
+    "type": {
+      "value": [
+        "Asteroid base",
+        "Coriolis Starport",
+        "Dockable Planet Station",
+        "Dodec Starport",
+        "Mega ship",
+        "Ocellus Starport",
+        "Orbis Starport",
+        "Outpost",
+        "Planetary Construction Depot",
+        "Planetary Outpost",
+        "Planetary Port",
+        "Space Construction Depot",
+        "Surface Settlement"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

@@ -674,6 +674,8 @@ func Every() map[string]func(omit ...string) string {
 		"ScanOrganic":     func(omit ...string) string { return ScanOrganic{Omit: omit}.Line() },
 		"SellOrganicData": func(omit ...string) string { return SellOrganicData{Omit: omit}.Line() },
 		"SAASignalsFound": func(omit ...string) string { return SAASignalsFound{Omit: omit}.Line() },
+
+		"Statistics": func(omit ...string) string { return Statistics{Omit: omit}.Line() },
 	}
 }
 

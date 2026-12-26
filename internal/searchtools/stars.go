@@ -3,6 +3,7 @@ package searchtools
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -31,6 +32,7 @@ var findStarsDescription = "Finds Elite Dangerous stars near a reference system,
 	"carbon holds MS-type and S-type stars as well as C, CJ and CN stars; a row's subtype tells them apart, as it tells the classes of white dwarf apart. " +
 	"main_star_only keeps only the star a ship arrives at when it jumps into a system. " +
 	"It matters because another star of the same system can be tens of thousands of light seconds from where the ship arrives: ask for main stars when the star must be close at hand, such as one to scoop fuel from on a route. " +
+	"star_name finds one star by its name, and spectral_class and luminosity_class narrow the search to a star's exact class, as a row gives it. " +
 	"Rings and ring hotspots are not searched here: find_bodies searches them, and its results include stars, such as brown dwarfs with rings. " +
 	"Only stars that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching star yet. " +
 	referenceSystemOnlySentence +
@@ -44,9 +46,19 @@ var findStarsDescription = "Finds Elite Dangerous stars near a reference system,
 // findStarsInput is the tool's arguments.
 type findStarsInput struct {
 	originArgs
-	Kinds        []search.StarKind `json:"kinds,omitempty" jsonschema:"Kinds of star; the star must be one of them. Any star when absent."`
-	MainStarOnly bool              `json:"main_star_only,omitempty" jsonschema:"Only the star a ship arrives at when it jumps into the system, its main star."`
-	MaxArrivalLS float64           `json:"max_arrival_ls,omitempty" jsonschema:"Greatest distance of the star from the arrival star, in light seconds. No limit when absent."`
+	// StarName is resolved by the service, whose lookup does not tell a star
+	// from a planet.
+	StarName string `json:"star_name,omitempty" jsonschema:"The full name of one star, for example LAWD 13 B. Matched against Spansh's body names ignoring case; an unknown name gets the closest names back. The name of a planet or a moon finds nothing here: find_bodies finds those."`
+	// SpectralClass and LuminosityClass are names of Spansh's own, matched as
+	// any such name is; their texts say what a class does not take in.
+	SpectralClass   []string          `json:"spectral_class,omitempty" jsonschema:"Spectral classes, as a row's spectral_class gives them; the star must be of one of them. M alone finds only the few stars Spansh gives no digit for: ask kinds for every star of a letter from O to M, and name each class wanted here, such as M4 and M5. Each is matched against Spansh's spectral classes, ignoring case, spaces and punctuation; a name the list lacks is refused with names to choose from."`
+	LuminosityClass []string          `json:"luminosity_class,omitempty" jsonschema:"Luminosity classes, as a row's luminosity_class gives them; the star must be of one of them. V does not take in Va, Vab, Vb and Vz: name each one wanted. Each is matched against Spansh's luminosity classes, ignoring case, spaces and punctuation; a name the list lacks is refused with names to choose from."`
+	Kinds           []search.StarKind `json:"kinds,omitempty" jsonschema:"Kinds of star; the star must be one of them. Any star when absent."`
+	MainStarOnly    bool              `json:"main_star_only,omitempty" jsonschema:"Only the star a ship arrives at when it jumps into the system, its main star."`
+	MaxArrivalLS    float64           `json:"max_arrival_ls,omitempty" jsonschema:"Greatest distance of the star from the arrival star, in light seconds. No limit when absent."`
+	// UpdatedAfter is read by the searches' one rule (readUpdatedAfter),
+	// before the domain checks anything.
+	UpdatedAfter string `json:"updated_after,omitempty" jsonschema:"Only stars whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. A row gives that time as updated_at. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused."`
 	pageArgs
 }
 
@@ -91,36 +103,47 @@ type starRow struct {
 
 // starQueryFields maps each StarQuery field find_stars sets, by its Go name,
 // to the property that sets it, for error wording.
-var starQueryFields = with(originArgFields, pageArgFields, map[string]string{
-	"Kinds":        "kinds",
-	"MaxArrivalLS": "max_arrival_ls",
+var starQueryFields = with(originArgFields, pageArgFields, updatedAfterFields, map[string]string{
+	"StarName":          "star_name",
+	"SpectralClasses":   "spectral_class",
+	"LuminosityClasses": "luminosity_class",
+	"Kinds":             "kinds",
+	"MaxArrivalLS":      "max_arrival_ls",
 })
 
 // findStarsDef returns the tool's Def. Every enum list, limit and default
 // comes from package search.
 func findStarsDef() toolkit.Def {
+	maxClasses := search.MaxStarClasses
 	return toolkit.Def{
 		Name:        findStarsName,
 		Description: findStarsDescription,
 		OpenWorld:   true,
 		Props: with(originArgProps(), pageArgProps(), map[string]toolkit.Prop{
-			"kinds":          {Enum: strs(search.AllStarKinds())},
-			"main_star_only": {Default: search.StarQuery{}.MainStarOnly},
-			"max_arrival_ls": {ExclusiveMin: &floorAboveZero},
+			"kinds":            {Enum: strs(search.AllStarKinds())},
+			"spectral_class":   {MaxItems: &maxClasses},
+			"luminosity_class": {MaxItems: &maxClasses},
+			"main_star_only":   {Default: search.StarQuery{}.MainStarOnly},
+			"max_arrival_ls":   {ExclusiveMin: &floorAboveZero},
 		}),
 	}
 }
 
 func addFindStars(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findStarsDef(), func(ctx context.Context, in findStarsInput) (findStarsOutput, error) {
+		// The rules of updated_after come first, and then the domain's.
+		after, err := readUpdatedAfter(in.UpdatedAfter, now())
+		if err != nil {
+			return findStarsOutput{}, err
+		}
 		unread := in
 		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
-		ref, from, err := checkedStart(ctx, st, starQuery(unread), starQueryFields, in.ReferenceSystem, referenceArg)
+		ref, from, err := checkedStart(ctx, st, starQuery(unread, after), starQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findStarsOutput{}, err
 		}
 		in.ReferenceSystem = ref
-		p, err := svc.Stars(ctx, starQuery(in))
+		p, err := svc.Stars(ctx, starQuery(in, after))
 		if err != nil {
 			return findStarsOutput{}, from.toolError(err, starQueryFields)
 		}
@@ -131,15 +154,21 @@ func addFindStars(s *mcp.Server, svc Searcher, now func() time.Time, st starts) 
 	})
 }
 
-// starQuery maps the arguments to the domain query, field by field.
-func starQuery(in findStarsInput) search.StarQuery {
+// starQuery maps the arguments to the domain query, field by field. Names
+// are passed on as the caller wrote them; the service resolves them.
+// updatedAfter is the time updated_after was read as, the zero time for none.
+func starQuery(in findStarsInput, updatedAfter time.Time) search.StarQuery {
 	return search.StarQuery{
 		ReferenceSystem:     in.ReferenceSystem,
 		MaxDistanceLY:       in.MaxDistanceLY,
 		ReferenceSystemOnly: in.ReferenceSystemOnly,
+		StarName:            in.StarName,
+		SpectralClasses:     slices.Clone(in.SpectralClass),
+		LuminosityClasses:   slices.Clone(in.LuminosityClass),
 		Kinds:               slices.Clone(in.Kinds),
 		MainStarOnly:        in.MainStarOnly,
 		MaxArrivalLS:        in.MaxArrivalLS,
+		UpdatedAfter:        updatedAfter,
 		Limit:               in.Limit,
 		Page:                in.Page,
 	}
@@ -192,16 +221,34 @@ func starRowOf(s search.Star, now time.Time) starRow {
 // nothing.
 func widenStars(in findStarsInput) []string {
 	widen := in.originArgs.widen()
+	if strings.TrimSpace(in.StarName) != "" {
+		widen = append(widen, "leave star_name out, or, if it is the name of a planet or a moon, give it to find_bodies as body_name")
+	}
 	if in.MaxArrivalLS > 0 {
 		widen = append(widen, "raise max_arrival_ls or leave it out")
 	}
+	widen = append(widen, widenClasses("spectral_class", in.SpectralClass)...)
+	widen = append(widen, widenClasses("luminosity_class", in.LuminosityClass)...)
 	if narrows(in.Kinds, search.AllStarKinds()) {
 		widen = append(widen, "allow more kinds or leave them out")
 	}
 	if in.MainStarOnly {
 		widen = append(widen, "set main_star_only to false, if a star that is not its system's main star will do")
 	}
-	return widen
+	return append(widen, widenUpdatedAfter(in.UpdatedAfter)...)
+}
+
+// widenClasses is what a hint suggests for classes, the values given of arg, a
+// star's spectral or luminosity class: more of them only when the call may give
+// more. Nothing for none.
+func widenClasses(arg string, classes []string) []string {
+	switch {
+	case len(classes) == 0:
+		return nil
+	case len(classes) >= search.MaxStarClasses:
+		return []string{"leave " + arg + " out"}
+	}
+	return []string{fmt.Sprintf("allow more %s values or leave %s out", arg, arg)}
 }
 
 // orList writes vs as a list of choices in prose: "a, b or c".

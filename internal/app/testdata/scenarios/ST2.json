@@ -1,0 +1,45 @@
+{
+  "age_seconds": 3585,
+  "as_of": "2026-12-11T18:00:15Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "statistics": [
+    {
+      "figures": {
+        "Current_Wealth": 987654321,
+        "MercCoins_Current": 60
+      },
+      "section": "Bank_Account"
+    },
+    {
+      "figures": {
+        "Bounties_Claimed": 12,
+        "Bounty_Hunting_Profit": 250000.5
+      },
+      "section": "Combat"
+    },
+    {
+      "figures": {
+        "Example_Figure": 7
+      },
+      "section": "Example_Section"
+    },
+    {
+      "figures": {
+        "Greatest_Distance_From_Start": 2345.678912,
+        "Systems_Visited": 345
+      },
+      "section": "Exploration"
+    },
+    {
+      "figures": {},
+      "not_shown": 2,
+      "section": "Unread_Nested"
+    }
+  ],
+  "statistics_as_of": "2026-12-11T18:00:07Z",
+  "values_outside_sections": 1,
+  "warnings": []
+}

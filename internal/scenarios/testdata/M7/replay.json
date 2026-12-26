@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-20T12:00:00Z",
+  "note": "Made by hand, not recorded: nothing was sent to Spansh to make it, and recorded_at is a made-up time. responses/stations.json is a whole answer of eight rows: one ordinary station and seven fleet carriers, two of them of docking access All, one each of Squadron, Squadron Friends and None, and two with no carrier_docking_access key, as Spansh gives a carrier whose access it does not know. Every station, price and stock in it is made up, and so is every system but Colonia, in the shape of a recorded row; the name of every fleet carrier starts with Example Carrier, its market_id and id are below 1,000, and it has no carrier_name, since a real carrier's name is a player's. Every row's market data lies inside the 30-day window the call asks for, cut from recorded_at: the oldest, 2026-11-27T17:32:08Z, is 7.2 days inside. The record of three carriers is newer than their market data. requests/stations.json is the body the program builds for scenario M7: it holds nothing of the call's carrier_docking_access, which the server applies itself, and the replay server compares every timestamp as a placeholder. responses/system_lookup.json is a copy of scenario D1's lookup of Colonia, and responses/market.json and type.json are copies of scenario M1's.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Colonia",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/market",
+      "answers": [{"file": "responses/market.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

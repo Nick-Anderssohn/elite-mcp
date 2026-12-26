@@ -1,0 +1,33 @@
+{
+  "recorded_at": "2026-12-26T06:39:58Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 06:39 and 06:41 UTC on 2026-12-26, by sending the requests the program builds for scenario P4 on the real clock, then trimmed by hand: the system lookup keeps at most three systems; the module, technology broker and station type lists are whole; the station search keeps the first three rows of its first page of ten, of 25, each with only the fields the adapter reads plus a few it does not (id, system_id64, large_pads, primary_economy, has_shipyard, has_outfitting). Each row's market, ships and list of prohibited goods are removed, as a module search reads none of them, and its modules, which ran to as many as 1,037 entries, are cut to the Frame Shift Drives, SCO ones included, of class 5 or rating A (the 5A and its near misses), plus the first three entries, the first other entry with no price and the first weapon. The name of the one station in a colonised system, which a player may have chosen, was replaced with a made-up one ('Example Hub'). requests/stations.json is the body the program sent: its outfitting_updated_at window was cut from the real clock, and the replay server compares every timestamp as a placeholder. recorded_at is when the station search was answered. Every row's outfitting data lies at least an hour inside the 30-day window cut from it (the default age limit): the oldest, 2026-12-19T02:38:22Z, is more than 22 days inside.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/systems.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/modules",
+      "answers": [{"file": "responses/modules.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/technology_broker",
+      "answers": [{"file": "responses/technology_broker.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

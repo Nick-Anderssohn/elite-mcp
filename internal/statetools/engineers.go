@@ -22,13 +22,14 @@ const engineersName = "engineers"
 // call the tool. What the tool does comes first. It says where each part of
 // the answer comes from, what the percentage is and how old it can be, that
 // a stage can lag the game by one step, that pinned blueprints cannot be
-// known, that on-foot engineers come without what they offer, and ends with
-// one example call. A kind of module the game has removed, and one whose
+// known, that on-foot engineers come without what they offer, whose
+// reading what raises a rank is (raisesRankSentence), and ends with one example
+// call. A kind of module the game has removed, and one whose
 // engineering is not known, are each named from gamedata's list.
 var engineersDescription = "Lists the engineers of Elite Dangerous with the player's progress with each: " +
 	"whether the player has met them, been invited or unlocked them, the player's rank with each and how far through that rank. " +
 	"Each row also says in which system the engineer's workshop is and whether they work on suits and hand weapons on foot rather than on ships; " +
-	"the row of an engineer named in names also gives the body and base, how the player learns of them, what earns the invitation, what unlocks them, " +
+	"the row of an engineer named in names also gives the body and base, how the player learns of them, what earns the invitation, what unlocks them, what raises the player's rank with them, " +
 	"and the highest grade they offer on each kind of module they work on. " +
 	"The player's progress is read from the game's own journal files on this PC, and the rest from a table bundled with the server; " +
 	"it changes nothing and calls no outside service. " +
@@ -37,6 +38,7 @@ var engineersDescription = "Lists the engineers of Elite Dangerous with the play
 	"The journal may not show an invitation until the next login, so a status of known can be one step behind the game. " +
 	"The tool cannot know which blueprints the player has pinned at an engineer, because the game writes no line for pinning. " +
 	"On-foot engineers are listed with the player's progress and not with what they offer. " +
+	raisesRankSentence +
 	"With no argument, every engineer of the game is listed, in short rows, in name order. " +
 	"Name up to " + strconv.Itoa(commander.MaxNamedEngineers) + " engineers in names, matched loosely, to list only those, in full. " +
 	"status keeps only the engineers at that stage; not_met gives those the journal has never named. " +
@@ -46,6 +48,16 @@ var engineersDescription = "Lists the engineers of Elite Dangerous with the play
 	"The arguments narrow the list together. " +
 	envelopeSentences + "\n" +
 	`Example: {"names": ["Felicity Farseer"]}`
+
+// raisesRankSentence is what the description says of how_to_raise_rank: whose
+// reading it is, that it gives no amounts, and for whom it is not known. The
+// table takes it from one source, EliteDangerousCore, so no text calls it the
+// game's.
+const raisesRankSentence = "What raises the rank is the community's reading, in kinds of activity and with no amounts; for an on-foot engineer it is not known. "
+
+// rankRaisedNotKnown is how_to_raise_rank for an engineer on foot, for whom the
+// engineers table has no text.
+const rankRaisedNotKnown = "Not known: the source the server's table is read from says nothing of it for an engineer on foot."
 
 // engineersInput is the tool's arguments.
 type engineersInput struct {
@@ -83,6 +95,7 @@ type engineerOutput struct {
 	HowToFind       string                `json:"how_to_find,omitempty" jsonschema:"Full rows only: how the player learns of the engineer."`
 	HowToGetInvited string                `json:"how_to_get_invited,omitempty" jsonschema:"Full rows only: what earns the engineer's invitation."`
 	HowToUnlock     string                `json:"how_to_unlock,omitempty" jsonschema:"Full rows only: what unlocks the engineer once the player is invited."`
+	HowToRaiseRank  string                `json:"how_to_raise_rank,omitempty" jsonschema:"Full rows only: what raises the player's rank with the engineer, by kind of activity and with no amounts. It is the community's reading, not the game's or Frontier's. For an engineer on foot it says that it is not known."`
 	Offers          []engineerOfferOutput `json:"offers,omitempty" jsonschema:"Full rows only, and only for an engineer who works on ships: each kind of module the engineer works on, with the highest grade they offer on it."`
 }
 
@@ -319,6 +332,16 @@ func (q engineersQuery) keeps(s commander.EngineerStanding) bool {
 	return true
 }
 
+// howToRaiseRank says what raises the player's rank with an engineer of the
+// table: the table's text, or, for an engineer on foot it has none for, that it
+// is not known.
+func howToRaiseRank(e gamedata.Engineer) string {
+	if e.HowRankRaised == "" && e.OnFoot {
+		return rankRaisedNotKnown
+	}
+	return e.HowRankRaised
+}
+
 // engineerRow maps one engineer to its row, in full when full is true. What
 // the offers say is added by the caller.
 func engineerRow(s commander.EngineerStanding, full bool) engineerOutput {
@@ -344,6 +367,7 @@ func engineerRow(s commander.EngineerStanding, full bool) engineerOutput {
 	if full {
 		row.Body, row.Base = e.Body, e.Base
 		row.HowToFind, row.HowToGetInvited, row.HowToUnlock = e.HowFound, e.HowInvited, e.HowUnlocked
+		row.HowToRaiseRank = howToRaiseRank(e)
 	}
 	return row
 }

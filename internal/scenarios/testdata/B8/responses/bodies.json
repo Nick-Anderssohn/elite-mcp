@@ -1,0 +1,119 @@
+{
+  "count": 1,
+  "from": 0,
+  "reference": {
+    "id64": 3932277478106,
+    "name": "Shinrarta Dezhra",
+    "x": 55.71875,
+    "y": 17.59375,
+    "z": 27.15625
+  },
+  "results": [
+    {
+      "atmosphere": "No atmosphere",
+      "body_id": 11,
+      "distance": 0.0,
+      "distance_to_arrival": 40.547656,
+      "gravity": 0.994610074436627,
+      "id": "396320699486081754",
+      "id64": 396320699486081754,
+      "is_landable": true,
+      "materials": [
+        {
+          "name": "Arsenic",
+          "share": 2.164056
+        },
+        {
+          "name": "Carbon",
+          "share": 13.764598
+        },
+        {
+          "name": "Germanium",
+          "share": 4.838975
+        },
+        {
+          "name": "Iron",
+          "share": 23.187693
+        },
+        {
+          "name": "Manganese",
+          "share": 9.576281
+        },
+        {
+          "name": "Molybdenum",
+          "share": 1.514143
+        },
+        {
+          "name": "Nickel",
+          "share": 17.538198
+        },
+        {
+          "name": "Niobium",
+          "share": 1.584755
+        },
+        {
+          "name": "Phosphorus",
+          "share": 8.812331
+        },
+        {
+          "name": "Polonium",
+          "share": 0.650011
+        },
+        {
+          "name": "Sulphur",
+          "share": 16.368958
+        }
+      ],
+      "name": "Shinrarta Dezhra A 1",
+      "signal_count": 16,
+      "signals": [
+        {
+          "count": 8,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 7,
+          "name": "Human"
+        },
+        {
+          "count": 1,
+          "name": "Other"
+        }
+      ],
+      "signals_updated_at": "2026-12-26T11:21:22Z",
+      "subtype": "High metal content world",
+      "system_id64": 3932277478106,
+      "system_name": "Shinrarta Dezhra",
+      "type": "Planet",
+      "updated_at": "2026-12-26T11:21:22Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "name": {
+        "value": [
+          "Shinrarta Dezhra A 1"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Shinrarta Dezhra",
+    "reference_system_details": {
+      "id64": 3932277478106,
+      "name": "Shinrarta Dezhra",
+      "x": 55.71875,
+      "y": 17.59375,
+      "z": 27.15625
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "79C23FEC-0120-11F2-AC95-DDD4C9E0928C",
+  "size": 10
+}

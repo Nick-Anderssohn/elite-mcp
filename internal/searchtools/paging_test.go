@@ -60,7 +60,7 @@ func TestBlackMarketTextAfterTheUpdate(t *testing.T) {
 	for _, want := range []string{
 		"released on 9 December 2026",
 		"where a black market is depends on the system's security level and on the criminal factions in it",
-		"a row last updated before that day can list black_market for a station that no longer has one",
+		"a station whose record Spansh last updated before that day can be listed with black_market though it no longer has one",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the black-market sentence does not say %q: %q", want, s)

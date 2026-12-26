@@ -1,0 +1,103 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "systems": [
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "controlling_faction": "Example Truckers",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 5.95,
+      "government": "Cooperative",
+      "matching_station": {
+        "arrival_ls": 37,
+        "largest_pad": "large",
+        "name": "Example Depot"
+      },
+      "matching_stations": 3,
+      "name": "Barnard's Star",
+      "population": 1256069,
+      "power_control_percent": 75.6,
+      "power_reinforcement": 13378,
+      "power_state": "stronghold",
+      "power_undermining": 135555,
+      "powers": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Refinery",
+      "security": "medium",
+      "updated_at": "2026-12-26T10:15:13Z"
+    },
+    {
+      "age_hours": 0,
+      "allegiance": "independent",
+      "controlling_faction": "Example Truckers",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 7.78,
+      "government": "Cooperative",
+      "matching_station": {
+        "arrival_ls": 53,
+        "largest_pad": "large",
+        "name": "Example Landing"
+      },
+      "matching_stations": 3,
+      "name": "Wolf 359",
+      "population": 135903,
+      "power_control_percent": 37,
+      "power_reinforcement": 6577,
+      "power_state": "stronghold",
+      "power_undermining": 30676,
+      "powers": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Industrial",
+      "security": "medium",
+      "updated_at": "2026-12-26T10:49:42Z"
+    },
+    {
+      "age_hours": 10,
+      "allegiance": "federation",
+      "controlling_faction": "Example Defense Fleet",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 8.29,
+      "government": "Corporate",
+      "matching_station": {
+        "arrival_ls": 5,
+        "largest_pad": "large",
+        "name": "Example Station"
+      },
+      "matching_stations": 1,
+      "name": "Lalande 21185",
+      "population": 48305922,
+      "power_control_percent": 31.5,
+      "power_reinforcement": 249,
+      "power_state": "exploited",
+      "power_undermining": 2041,
+      "powers": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-26T01:34:40Z"
+    }
+  ],
+  "total": 288,
+  "total_is_capped": false
+}

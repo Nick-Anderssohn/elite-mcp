@@ -16,7 +16,7 @@ const commanderRanksName = "commander_ranks"
 // ranks and the progress are, what cannot be known between two logins, which
 // ladders are on foot, which form the Empire's names take, what the
 // reputation is and the words of its standing, where the reputation with a
-// faction and the Powerplay pledge are, and ends with one example call.
+// minor faction and the Powerplay pledge are, and ends with one example call.
 const commanderRanksDescription = "Reports the player's pilot ranks in Elite Dangerous: for each of the eight ladders, " +
 	"combat, trade, exploration, mercenary, exobiologist, cqc, federation and empire, the rank's number and name, " +
 	"how far the player is toward the next rank in percent, and the next rank's name; and the player's reputation with the four superpowers. " +
@@ -30,7 +30,7 @@ const commanderRanksDescription = "Reports the player's pilot ranks in Elite Dan
 	"reputation gives the player's reputation with the federation, the empire, the alliance and the independents, " +
 	"each a number on a scale from -100 to 100 as the game wrote it at the last login, with standing, its word. " +
 	reputationBandsSentence +
-	"The reputation with a faction is in current_system_politics, for the factions of the system the player is in, " +
+	"The reputation with a minor faction is in faction_reputation, " +
 	"and the Powerplay pledge is in powerplay_status. " +
 	envelopeSentences + "\n" +
 	`Example: {}`

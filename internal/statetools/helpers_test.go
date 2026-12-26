@@ -18,7 +18,8 @@ import (
 // err. It needs no source: the tools see only views. The two questions that
 // name a ship by its id answer with shipLoadout and shipInputs, whatever the
 // id, and record it in ids. Exobiology answers with exobiology, whatever the
-// query, and records the query in queries.
+// query, and records the query in queries; FactionReputation does the same
+// with factions and factionQueries.
 type fakeTracker struct {
 	mu          sync.Mutex
 	view        commander.StatusView
@@ -42,6 +43,8 @@ type fakeTracker struct {
 	trades      commander.TradesView
 	market      commander.MarketView
 	exobiology  commander.ExobiologyView
+	statistics  commander.StatisticsView
+	factions    commander.FactionReputationView
 	err         error
 	calls       int
 	// asked names each question asked, in order.
@@ -50,6 +53,8 @@ type fakeTracker struct {
 	ids []commander.ShipID
 	// queries are the queries Exobiology was asked, in order.
 	queries []commander.ExobiologyQuery
+	// factionQueries are the queries FactionReputation was asked, in order.
+	factionQueries []commander.FactionReputationQuery
 }
 
 func (f *fakeTracker) Status(context.Context) (commander.StatusView, error) {
@@ -146,6 +151,17 @@ func (f *fakeTracker) Exobiology(_ context.Context, q commander.ExobiologyQuery)
 	f.queries = append(f.queries, q)
 	f.mu.Unlock()
 	return answer(f, "exobiology", f.exobiology)
+}
+
+func (f *fakeTracker) Statistics(context.Context) (commander.StatisticsView, error) {
+	return answer(f, "statistics", f.statistics)
+}
+
+func (f *fakeTracker) FactionReputation(_ context.Context, q commander.FactionReputationQuery) (commander.FactionReputationView, error) {
+	f.mu.Lock()
+	f.factionQueries = append(f.factionQueries, q)
+	f.mu.Unlock()
+	return answer(f, "faction_reputation", f.factions)
 }
 
 // answer counts the question named question to f and gives v, or f's

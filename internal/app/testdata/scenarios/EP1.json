@@ -11,6 +11,7 @@
       "engineer_assumed": true,
       "engineer_rank": 5,
       "engineer_unlocked": true,
+      "estimate": false,
       "experimental_effect": {
         "already_applied": false,
         "materials": [
@@ -101,6 +102,7 @@
       "target_grade": 5
     }
   ],
+  "estimate": false,
   "game_state": "open",
   "holdings_as_of": "2026-12-06T15:00:05Z",
   "kinds_short": 10,

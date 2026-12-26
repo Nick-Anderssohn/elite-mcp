@@ -1,0 +1,10 @@
+{
+  "min_max": {
+    "Guardian": 2101,
+    "Human": 4052
+  },
+  "values": [
+    "Guardian",
+    "Human"
+  ]
+}

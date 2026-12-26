@@ -226,7 +226,9 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 	carrier := search.Station{
 		MarketID: 3700000000, Name: "Test Carrier XKX-00Q", Type: "Drake-Class Carrier", Class: search.ClassFleetCarrier,
 		SystemName: "Alpha Centauri", DistanceLY: 4.37761, ArrivalLS: 12.49, LargestPad: search.PadLarge,
-		UpdatedAt:         fixedNow,
+		CarrierDockingAccess: search.DockingFriends,
+		// Another time than the shipyard's and the outfitting's.
+		UpdatedAt:         fixedNow.Add(-30 * time.Minute),
 		Ships:             []search.ShipOffer{{Name: "Python MkII", Price: intPtr(0)}, {Name: "Anaconda", Price: intPtr(146969450)}},
 		ShipyardUpdatedAt: fixedNow.Add(4 * time.Minute), // a source clock ahead of ours, within the skew: 0 days old
 		Modules: []search.ModuleOffer{
@@ -242,6 +244,7 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 	carrierBase := map[string]any{
 		"name": "Test Carrier XKX-00Q", "system": "Alpha Centauri", "type": "Drake-Class Carrier", "kind": "fleet_carrier",
 		"distance_ly": 4.38, "arrival_ls": 12.0, "largest_pad": "large", "planetary": false,
+		"carrier_docking_access": "friends", "carrier_record_updated_at": "3311-03-14T11:30:00Z",
 	}
 	shipPart := map[string]any{
 		"ships":               []any{map[string]any{"name": "Python MkII", "price_cr": 66000000.0}, map[string]any{"name": "Anaconda"}},
@@ -612,9 +615,11 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 		t.Errorf("modules items required = %v, want [name]", mods.Items.Required)
 	}
 	item := mods.Items.Properties
-	if len(item) != 3 {
-		t.Errorf("a module has %d properties, want name, class and rating: %v", len(item), item)
+	if len(item) != 4 {
+		t.Errorf("a module has %d properties, want name, class, rating and max_price_cr: %v", len(item), item)
 	}
+	checkPriceLimit(t, "modules.max_price_cr", item["max_price_cr"])
+	checkPriceLimit(t, "max_ship_price_cr", props["max_ship_price_cr"])
 	if !reflect.DeepEqual(item["rating"].Enum, anyStrings(search.AllModuleRatings())) {
 		t.Errorf("modules.rating enum = %v, want %v", item["rating"].Enum, search.AllModuleRatings())
 	}
@@ -652,14 +657,14 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 	// own, so their schemas are the same. The settlements switch is not
 	// among them.
 	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
-	shared := []string{"reference_system", "max_distance_ly", "reference_system_only", "large_pad_only", "max_arrival_ls",
-		"location", "include_fleet_carriers", "limit", "page"}
+	shared := append([]string{"reference_system", "max_distance_ly", "reference_system_only", "large_pad_only", "max_arrival_ls",
+		"location", "include_fleet_carriers", "limit", "page"}, stationFilterNames()...)
 	for _, name := range shared {
 		if !reflect.DeepEqual(props[name], stations[name]) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
 		}
 	}
-	wantProps := append(shared, "ships", "modules", "max_age_days")
+	wantProps := append(shared, "ships", "max_ship_price_cr", "modules", "max_age_days")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -695,8 +700,8 @@ func testShipsDescriptionRules(t *testing.T) {
 	for _, want := range []string{
 		"at least one ship", "every one of them", // the rule the schema cannot state, and what several mean
 		`"python mk ii" finds spansh's "python mkii"`, "python and python mkii are different ships", // loose names
-		"supercruise overcharge",                                                           // a separate module name
-		"class", "rating", "optional", "match the name, the class and the rating together", // class and rating
+		"supercruise overcharge",                                                                      // a separate module name
+		"class", "rating", "optional", "match the name, the class, the rating and the price together", // class, rating and price
 		fmt.Sprintf("at most %d ships and %d modules", search.MaxShips, search.MaxModules), // the input caps
 		fmt.Sprintf("at most %d module offers", search.MaxModuleOffers), "modules_omitted", // the trim
 		"older than max_age_days is never shown",                             // the freshness rule
@@ -730,15 +735,30 @@ func testShipsDescriptionRules(t *testing.T) {
 }
 
 // testShipsLargestAnswerFitsBudget is TestLargestAnswerFitsBudget for
-// find_ships_and_modules. It builds the true maximum the domain's bounds
+// find_ships_and_modules.
+func testShipsLargestAnswerFitsBudget(t *testing.T) {
+	text, _ := largestShipsAnswer(t)
+	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
+	if len(text) > toolkit.ResultBudgetChars {
+		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
+	}
+}
+
+// largestShipsAnswer returns the text and the decoded answer of the largest
+// answer find_ships_and_modules can give, the true maximum the domain's bounds
 // allow: the most rows, ships and modules both asked for, the most ships
 // with an offer each, the most module offers a row keeps, every price,
-// time and count at its widest, and names longer than any in the game.
-func testShipsLargestAnswerFitsBudget(t *testing.T) {
+// time and count at its widest, names longer than any in the game, a fleet
+// carrier of the widest docking access on every row, the three covered filters
+// in the call with a note of each at its bound, and carrier_docking_access in
+// the call with the page's counts.
+func largestShipsAnswer(t *testing.T) (string, map[string]any) {
+	t.Helper()
 	long := strings.Repeat("W", 60)
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
+		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(),
 	}
 	var ships []string
 	var shipOffers []search.ShipOffer
@@ -764,16 +784,18 @@ func testShipsLargestAnswerFitsBudget(t *testing.T) {
 		p.Stations = append(p.Stations, search.Station{
 			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
-			Services: search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
+			CarrierDockingAccess: widestDockingAccess(),
+			Services:             search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			Ships: shipOffers, ShipyardUpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			Modules: moduleOffers, ModulesOmitted: 999999, OutfittingUpdatedAt: fixedNow.Add(-99999 * time.Hour),
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, withCoveredFilters(map[string]any{
 		"reference_system": long, "ships": ships, "modules": modulesAsked,
 		"limit": search.MaxLimit, "include_fleet_carriers": true,
-	}))
+		"carrier_docking_access": []string{string(widestDockingAccess())},
+	})))
 	rows, _ := got["stations"].([]any)
 	if len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
@@ -789,8 +811,5 @@ func testShipsLargestAnswerFitsBudget(t *testing.T) {
 	if offer, _ := m[0].(map[string]any); offer["ship"] != long {
 		t.Fatalf("a module offer carries ship %v, want the %d-character name", offer["ship"], len(long))
 	}
-	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
-	if len(text) > toolkit.ResultBudgetChars {
-		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
-	}
+	return text, got
 }

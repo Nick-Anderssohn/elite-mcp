@@ -99,6 +99,15 @@ var (
 		return s.storedShipsListed()
 	}}
 
+	// needStatistics is met when a statistics line is held for the current
+	// commander. The game writes one at every login, but up to about a minute
+	// into it, so a login that is still arriving, or was cut off, may have
+	// none: the walk then goes on to an earlier login's, and the answer is the
+	// same whatever was asked before.
+	needStatistics = Need{Name: "the last statistics", Found: func(s *State, _ []Batch) bool {
+		return s.statisticsListed()
+	}}
+
 	// needWholeLookBack is never met, so the walk goes on to the look-back
 	// cap or the oldest file. A stored answer is the game's last list patched
 	// by every line since, and much of it comes from lines older than the
@@ -223,6 +232,15 @@ var (
 	// the sales, so the ledger is built from every exobiology line inside it,
 	// and the answer does not depend on what was asked before.
 	exobiologyNeeds = []Need{needLogin, needWholeLookBack}
+	// statisticsNeeds are a login and the game's last statistics line, which
+	// is in an older file when the newest login has not written its own.
+	statisticsNeeds = []Need{needLogin, needStatistics}
+	// factionReputationNeeds are a login and every journal file inside the
+	// look-back: a faction's last figure is in the last place line of a system
+	// it is in, which can be of any age, so the record is built from every
+	// place line inside it, and the answer does not depend on what was asked
+	// before.
+	factionReputationNeeds = []Need{needLogin, needWholeLookBack}
 	// marketNeeds are those of the place, against which the player's station
 	// is judged, and the market id of the station the player is at, when
 	// they are at one.

@@ -11,8 +11,10 @@
 // station's market, shipyards and outfitting, bodies, stars, star systems
 // and their minor factions, and the distance), then the player's state (where
 // they are, the ship, the route, what they hold, engineering, missions,
-// ranks, vouchers and fines, trades, storage, Powerplay, the system they are
-// in, and exobiology). They name no tool, since a model sees every tool's
+// ranks with the reputation with the superpowers and with any minor faction
+// met, the game's lifetime career statistics, vouchers and fines, trades,
+// storage, Powerplay, the system they are in, and exobiology). They name no
+// tool, since a model sees every tool's
 // name and description before it loads any, and a tool a later change adds
 // is covered by an area, not by a clause of its own. They keep the rules a
 // model needs before it calls a tool: where search data comes from and how
@@ -65,10 +67,24 @@
 //
 // # The documents for players
 //
-// The tests here hold two documents to the server, since only this package
+// The tests here hold three documents to the server, since only this package
 // builds it whole. `TestToolsDocumentCoversEveryTool` holds docs/tools.md to
 // one heading, "## `tool_name`", for each tool offered: a tool added, renamed
 // or removed needs its section changed. `TestReadmeExamples` holds each JSON
 // example of README.md to one that parses and starts elite-mcp.exe with
 // arguments the program has.
+//
+// `TestRowFieldsHaveFilters` holds the owner's standing rule for the six
+// searches `find_stations`, `find_commodity_markets`,
+// `find_ships_and_modules`, `find_bodies`, `find_stars` and `find_systems`:
+// each field of a row has an argument that filters on it, if Spansh can filter
+// on it. Each field at an end of a row's schema, whatever its depth, has
+// exactly one entry, either the argument, in the test's own table, or a reason
+// why there is none, in docs/features.md under "Row fields no argument filters
+// on". The reasons stand in that document and nowhere else, and each starts
+// with one of two openings: Spansh cannot, for a filter a live search showed
+// Spansh ignores, or the server's own, for a count of what the row leaves out.
+// That a filter is not built, or that nothing asked for it, is no reason, and
+// the test refuses it. So a change that adds a field to a row adds its
+// argument with it, unless one of the two reasons holds.
 package app

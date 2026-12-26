@@ -1,0 +1,73 @@
+{
+  "count": 168,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 10477373803,
+      "id": "10477373803",
+      "body_id": 0,
+      "name": "Sol",
+      "type": "Star",
+      "subtype": "G (White-Yellow) Star",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 0.0,
+      "is_main_star": true,
+      "spectral_class": "G2",
+      "luminosity_class": "V",
+      "solar_masses": 1.0,
+      "surface_temperature": 5778.0,
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "Stronghold",
+      "updated_at": "2026-12-26T09:19:31Z"
+    },
+    {
+      "id64": 72058772746406251,
+      "id": "72058772746406251",
+      "body_id": 2,
+      "name": "Alpha Centauri",
+      "type": "Star",
+      "subtype": "G (White-Yellow) Star",
+      "system_name": "Alpha Centauri",
+      "system_id64": 1178708478315,
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 0.0,
+      "is_main_star": true,
+      "spectral_class": "G2",
+      "luminosity_class": "V",
+      "solar_masses": 1.175781,
+      "surface_temperature": 6557.0,
+      "system_controlling_power": "Aisling Duval",
+      "system_power_state": "Stronghold",
+      "updated_at": "2026-12-26T09:23:07Z"
+    },
+    {
+      "id64": 108087569765370219,
+      "id": "108087569765370219",
+      "body_id": 3,
+      "name": "Alpha Centauri B",
+      "type": "Star",
+      "subtype": "K (Yellow-Orange) Star",
+      "system_name": "Alpha Centauri",
+      "system_id64": 1178708478315,
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 4634.141682,
+      "is_main_star": null,
+      "spectral_class": "K1",
+      "luminosity_class": "V",
+      "solar_masses": 0.855469,
+      "surface_temperature": 5240.0,
+      "system_controlling_power": "Aisling Duval",
+      "system_power_state": "Stronghold",
+      "updated_at": "2026-12-26T05:15:51Z"
+    }
+  ]
+}

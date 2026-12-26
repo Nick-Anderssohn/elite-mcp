@@ -97,6 +97,48 @@
 // `no_record` a list of texts; and, for `EX2`, every species analysed and not
 // sold; for `EX4` and `EX5`, `no_record` given, with at most 3 names.
 //
+// The folder `career`, of `ST1` to `ST3`, the scenarios of
+// `career_statistics`, and `FR1` to `FR4`, those of `faction_reputation`, has
+// two well-known public systems, Mother Gaia, a faction of the game's own
+// story, and otherwise made-up factions, figures and reputations. In the
+// older file a login writes statistics no answer shows and a jump to Sol gives
+// the reputation with five factions; in the newer the player logs in in Alpha
+// Centauri, with other statistics, one section of a made-up name among them,
+// and other factions. One faction is in both files with different figures,
+// two have equal ones, one is below 0 and two are at 0. The checks assert
+// every section, figure, faction, reputation and system shown and their order
+// exactly, the folder's own values written out here, and the names not found.
+// A time they assert as its distance from `as_of`, since `cmd/elite-mcp` asks
+// the folder moved in time; the golden files of `app` hold the times
+// themselves. Their `LiveCheck` asserts the shape alone and no name, figure or
+// number of rows: `statistics_as_of` given unless the statistics are listed in
+// `not_known`, and `figures` an object of numbers in every section; where the
+// reputations count from, each faction with its system, its time and a
+// number, and `total` covering the rows; each count not below 0 and each list
+// of names a list of texts; and, for a question that names sections or
+// factions, the names not found given, with at most the names asked; for `FR2`
+// and `FR4`, the highest figure first and none of them 0.
+//
+// The folder `engineers` is that of `EN1` to `EN4`, the scenarios of
+// `engineers`, and of `EP3` and `EP5`, plans on a kind of module with one
+// engineer, whom the player has unlocked at rank 3. `EN4` names an engineer
+// who works on ships and one who works on foot: its check asserts what the
+// engineers table says raises the rank with the first, and that it is not known
+// for the second. In `EP3` the rank rises along the one entry, and in `EP5`
+// over two that share it: their checks assert the rolls of each grade, that no
+// grade is marked `rank_must_rise_first`, and that the count is an estimate.
+// The players of `EP1`, `EP2` and `EP4` are at rank 5 with each engineer, and
+// their checks assert that the count is exact.
+//
+// The `LiveCheck` of every plan, `EP1` to `EP5`, asks how the parts of the
+// answer agree, and carries no value: `estimate` is given of the plan and of
+// each entry, unless the plan is not known, and is true of the plan exactly
+// when it is of an entry; `rank_rise_note` is given exactly when the plan's is
+// true; an entry with a marked grade is an estimate and gives exactly one of
+// `extra_rolls`, each row a grade of 1 to 4 and 1 to 3 rolls, and `do_first`;
+// and an entry with none marked gives neither. That of `EN4` asks for a text in
+// `how_to_raise_rank` of every row, and for no number of rows.
+//
 // # A ship named by its id
 //
 // A scenario whose call names a ship of its hand-built folder by its id, in
@@ -139,6 +181,29 @@
 // `TestRecordedSystemRowsNameNoPlayersStation` holds every station a
 // recorded system answer of a set embeds to a made-up name that starts with
 // `Example`.
+//
+// # The sets of the filters on what a row shows
+//
+// The sets of `S11`, `M8`, `M9`, `P5`, `B8`, `Y15` and `Y16` are recorded from
+// Spansh and trimmed, each with its manifest's note of what was cut and what
+// was renamed: a station or a faction whose name may be a player's is given a
+// made-up one, and no fleet carrier is kept. Their checks assert that every
+// row shows a value inside the limit asked for, in the one offer, faction or
+// station the question is about, and not in several of them together.
+//
+// # The sets with fleet carriers
+//
+// The sets of `S10` and `M7`, the searches narrowed by who may dock at a fleet
+// carrier, are made by hand and not recorded, as their manifests say: a real
+// carrier is a player's own, and an answer that holds one is never recorded.
+// Every station in them is made up. The name of every fleet carrier starts
+// with `Example Carrier`, its `market_id` and `id` are below 1,000, and it has
+// no `carrier_name`; `TestRecordedCarriersAreMadeUp` holds the three rules for
+// every carrier in a station answer of any set. The two golden requests hold
+// nothing of `carrier_docking_access`, which the server applies itself. Their
+// checks assert that a carrier's row has an access the call asked for and the
+// time of its record, that a row of any other kind has neither, and that the
+// stations looked at are those shown and those left out together.
 //
 // # Who runs the scenarios
 //

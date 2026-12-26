@@ -109,7 +109,7 @@ func tableNames(ids ...commander.EngineerID) []any {
 }
 
 // fullRowFields are the fields only a full row holds.
-var fullRowFields = []string{"body", "base", "how_to_find", "how_to_get_invited", "how_to_unlock", "offers"}
+var fullRowFields = []string{"body", "base", "how_to_find", "how_to_get_invited", "how_to_unlock", "how_to_raise_rank", "offers"}
 
 // offersOf returns the offers of a full row, as the answer gives them.
 func offersOf(t *testing.T, row map[string]any) []map[string]any {
@@ -212,6 +212,7 @@ func TestEngineersBuildsOutput(t *testing.T) {
 			for field, want := range map[string]string{
 				"system": e.System, "body": e.Body, "base": e.Base,
 				"how_to_find": e.HowFound, "how_to_get_invited": e.HowInvited, "how_to_unlock": e.HowUnlocked,
+				"how_to_raise_rank": e.HowRankRaised,
 			} {
 				if r[field] != want || want == "" {
 					t.Errorf("%s's %s = %v, want the table's %q", e.Name, field, r[field], want)
@@ -228,6 +229,40 @@ func TestEngineersBuildsOutput(t *testing.T) {
 			return o["module_group"] == "Frame Shift Drive" && o["max_grade"] == 5.0
 		}) {
 			t.Errorf("Felicity Farseer's offers lack the frame shift drive at grade 5: %v", rows[0]["offers"])
+		}
+	})
+
+	t.Run("what_raises_the_rank", func(t *testing.T) {
+		// Every engineer of the table, as many at a time as one call names.
+		onFoot := 0
+		for some := range slices.Chunk(all, commander.MaxNamedEngineers) {
+			var names []string
+			for _, e := range some {
+				names = append(names, e.Name)
+			}
+			_, got := answerTo(t, &fakeTracker{engineers: engineersView()}, engineers, map[string]any{"names": names})
+			rows := rowsOf(t, got, "engineers")
+			for _, e := range some {
+				want := e.HowRankRaised
+				if e.OnFoot {
+					onFoot++
+					want = "Not known: the source the server's table is read from says nothing of it for an engineer on foot."
+				}
+				if r := rowWith(t, rows, "name", e.Name); r["how_to_raise_rank"] != want || want == "" {
+					t.Errorf("%s's how_to_raise_rank = %v, want %q", e.Name, r["how_to_raise_rank"], want)
+				}
+			}
+		}
+		if onFoot == 0 || onFoot == len(all) {
+			t.Errorf("%d of %d engineers work on foot; the test needs both kinds", onFoot, len(all))
+		}
+		// all_short_rows holds that a short row has none. An engineer the table
+		// does not hold cannot be named, so has no full row.
+		cs, _ := connect(t, &fakeTracker{engineers: engineersView()})
+		want := "Full rows only: what raises the player's rank with the engineer, by kind of activity and with no amounts. " +
+			"It is the community's reading, not the game's or Frontier's. For an engineer on foot it says that it is not known."
+		if text := schemaTextOf(t, listedTool(t, cs, engineers).OutputSchema, "engineers", "[]", "how_to_raise_rank"); text != want {
+			t.Errorf("the schema text =\n%q\nwant\n%q", text, want)
 		}
 	})
 
@@ -570,6 +605,10 @@ func TestEngineersDescriptionSaysWhatItCannotKnow(t *testing.T) {
 		"percentage_is_as_of_login": {"rank_progress_percent is the figure the game last wrote, normally at the last login", "rank_progress_as_of", "absent after the rank has risen"},
 		"invitation_can_lag":        {"may not show an invitation until the next login", "one step behind the game"},
 		"on_foot_offers":            {"on-foot engineers are listed with the player's progress and not with what they offer"},
+		"what_raises_the_rank": {
+			"what unlocks them, what raises the player's rank with them, and the highest grade",
+			"what raises the rank is the community's reading, in kinds of activity and with no amounts; for an on-foot engineer it is not known.",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			for _, want := range wants {
@@ -653,7 +692,7 @@ func largestEngineersNamed(t *testing.T) {
 	var ship []gamedata.Engineer
 	longest := 0
 	for _, e := range gamedata.AllEngineers() {
-		for _, s := range []string{e.HowFound, e.HowInvited, e.HowUnlocked, e.Body, e.Base} {
+		for _, s := range []string{e.HowFound, e.HowInvited, e.HowUnlocked, e.HowRankRaised, e.Body, e.Base} {
 			longest = max(longest, len(s))
 		}
 		if !e.OnFoot {
@@ -673,7 +712,7 @@ func largestEngineersNamed(t *testing.T) {
 			t.Fatalf("%s offers on %d kinds of module, more than the %d this test allows for", e.Name, n, offersEach)
 		}
 		room += (offersEach - n) * len(offer)
-		for _, s := range []string{e.HowFound, e.HowInvited, e.HowUnlocked, e.Body, e.Base} {
+		for _, s := range []string{e.HowFound, e.HowInvited, e.HowUnlocked, e.HowRankRaised, e.Body, e.Base} {
 			room += longest - len(s)
 		}
 	}
@@ -683,7 +722,7 @@ func largestEngineersNamed(t *testing.T) {
 		t.Fatalf("the answer lists %d engineers, want %d", len(rows), commander.MaxNamedEngineers)
 	}
 	for _, r := range rows {
-		if len(offersOf(t, r)) == 0 || r["how_to_unlock"] == nil {
+		if len(offersOf(t, r)) == 0 || r["how_to_unlock"] == nil || r["how_to_raise_rank"] == nil {
 			t.Fatalf("the row of %v is not full: %v", r["name"], r)
 		}
 	}
@@ -697,6 +736,7 @@ var engineersFields = append([]string{
 	"engineers[].rank", "engineers[].rank_progress_percent", "engineers[].rank_progress_as_of",
 	"engineers[].system", "engineers[].on_foot", "engineers[].unsure", "engineers[].offers_max_grade", "engineers[].offers_unsure",
 	"engineers[].body", "engineers[].base", "engineers[].how_to_find", "engineers[].how_to_get_invited", "engineers[].how_to_unlock",
+	"engineers[].how_to_raise_rank",
 	"engineers[].offers", "engineers[].offers[]", "engineers[].offers[].module_group", "engineers[].offers[].max_grade", "engineers[].offers[].unsure",
 }, envelopeFields...)
 
@@ -709,13 +749,13 @@ func markedEngineersView() commander.EngineersView {
 	felicity.Name = commander.Some("M-journalname")
 	felicity.Engineer = gamedata.Engineer{
 		ID: felicityFarseer, Name: "M-name", System: "M-system", Body: "M-body", Base: "M-base",
-		HowFound: "M-howfound", HowInvited: "M-howinvited", HowUnlocked: "M-howunlocked", Unsure: "M-unsure",
+		HowFound: "M-howfound", HowInvited: "M-howinvited", HowUnlocked: "M-howunlocked", HowRankRaised: "M-howraised", Unsure: "M-unsure",
 	}
 	other := ranked(standing(399999, "M-otherstage", engineerUpdatedAt), 1, engineerUpdatedAt)
 	other.Name = commander.Some("M-othername")
 	other.Engineer = gamedata.Engineer{
 		ID: 399999, Name: "M-hiddenname", System: "M-hiddensystem", Body: "M-hiddenbody", Base: "M-hiddenbase",
-		HowFound: "M-hiddenfound", HowInvited: "M-hiddeninvited", HowUnlocked: "M-hiddenunlocked", Unsure: "M-hiddenunsure",
+		HowFound: "M-hiddenfound", HowInvited: "M-hiddeninvited", HowUnlocked: "M-hiddenunlocked", HowRankRaised: "M-hiddenraised", Unsure: "M-hiddenunsure",
 	}
 	v.Engineers.Named = []commander.EngineerStanding{felicity, other}
 	v.LoginArriving = true
@@ -729,7 +769,7 @@ func markedEngineersView() commander.EngineersView {
 func onlyListedEngineers(t *testing.T) {
 	v := markedEngineersView()
 	requireEveryStringMarked(t, reflect.ValueOf(v), "EngineersView")
-	hiddenOfOther := []string{"M-hiddenname", "M-hiddensystem", "M-hiddenbody", "M-hiddenbase", "M-hiddenfound", "M-hiddeninvited", "M-hiddenunlocked", "M-hiddenunsure"}
+	hiddenOfOther := []string{"M-hiddenname", "M-hiddensystem", "M-hiddenbody", "M-hiddenbase", "M-hiddenfound", "M-hiddeninvited", "M-hiddenunlocked", "M-hiddenraised", "M-hiddenunsure"}
 
 	// The row in doubt gives a warning that repeats its reason, so that
 	// marker is in the warnings too, and the rest of the answer is checked
@@ -749,7 +789,8 @@ func onlyListedEngineers(t *testing.T) {
 		onlyListed(t, text, withoutWarnings(t, got), engineersFields, map[string]string{
 			"M-name": "engineers[].name", "M-stage": "engineers[].status", "M-system": "engineers[].system",
 			"M-body": "engineers[].body", "M-base": "engineers[].base", "M-howfound": "engineers[].how_to_find",
-			"M-howinvited": "engineers[].how_to_get_invited", "M-howunlocked": "engineers[].how_to_unlock", "M-unsure": "engineers[].unsure",
+			"M-howinvited": "engineers[].how_to_get_invited", "M-howunlocked": "engineers[].how_to_unlock",
+			"M-howraised": "engineers[].how_to_raise_rank", "M-unsure": "engineers[].unsure",
 		})
 		if rows := rowsOf(t, got, "engineers"); len(rows) != 1 || rows[0]["offers_max_grade"] == nil || len(offersOf(t, rows[0])) == 0 {
 			t.Errorf("rows = %v; the test no longer reaches offers_max_grade and offers", rows)
@@ -767,7 +808,7 @@ func onlyListedEngineers(t *testing.T) {
 			"M-name": "engineers[].name", "M-othername": "engineers[].name", "M-stage": "engineers[].status", "M-otherstage": "engineers[].status",
 			"M-system": "engineers[].system", "M-unsure": "engineers[].unsure",
 		})
-		for _, hidden := range append([]string{"M-journalname", "M-body", "M-base", "M-howfound", "M-howinvited", "M-howunlocked"}, hiddenOfOther...) {
+		for _, hidden := range append([]string{"M-journalname", "M-body", "M-base", "M-howfound", "M-howinvited", "M-howunlocked", "M-howraised"}, hiddenOfOther...) {
 			if strings.Contains(text, hidden) {
 				t.Errorf("the answer holds %s, which no field shows", hidden)
 			}

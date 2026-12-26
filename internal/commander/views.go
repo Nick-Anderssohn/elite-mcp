@@ -657,6 +657,22 @@ type ExobiologyView struct {
 	Exobiology ExobiologyLedger
 }
 
+// StatisticsView answers the game's own lifetime statistics of the player, as
+// of its last line of them, which ChooseStatistics picks the sections of an
+// answer out of. Its Meta carries no warning of its own.
+type StatisticsView struct {
+	Meta
+	Statistics Statistics
+}
+
+// FactionReputationView answers the player's reputation with the minor
+// factions a query keeps: the last figure the journal files inside the
+// look-back hold for each. Its Meta carries no warning of its own.
+type FactionReputationView struct {
+	Meta
+	Factions FactionReputations
+}
+
 // MarketView answers the commodity market the player last opened, of
 // whatever station it is, and whether the player is at that station now.
 type MarketView struct {

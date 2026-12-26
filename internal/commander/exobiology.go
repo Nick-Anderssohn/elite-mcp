@@ -553,19 +553,6 @@ func optName[K comparable](names map[K]string, k K) Opt[string] {
 	return Opt[string]{}
 }
 
-// foldName returns a body's or a system's name as a query compares it: in
-// lower case, with each run of white space made one space and none at either
-// end. It sets aside case and white space only, so names that differ in any
-// other character stay apart.
-func foldName(s string) string {
-	return strings.Join(strings.Fields(strings.ToLower(s)), " ")
-}
-
-// matchesName says whether a name kept matches a folded name.
-func matchesName(name Opt[string], folded string) bool {
-	return name.Given && foldName(name.Value) == folded
-}
-
 // Exobiology returns the current commander's exobiology ledger, for the
 // bodies a query keeps. When no commander is held, it is not found, for the
 // reason the walk back ended. It counts from the start of the oldest journal
@@ -588,18 +575,11 @@ func (s *State) Exobiology(q ExobiologyQuery) ExobiologyLedger {
 		out.CountsFromReason = CrimesCountFromLookBackLimit
 	}
 	system := foldName(q.System)
-	type typed struct{ name, folded string }
-	var names []typed
-	for _, n := range q.Bodies {
-		if f := foldName(n); f != "" {
-			names = append(names, typed{name: strings.TrimSpace(n), folded: f})
-		}
-	}
+	names := newTypedNames(q.Bodies, foldName)
 	byBody := map[bodyKey][]*heldRun{}
 	for _, r := range x.runs {
 		byBody[r.body] = append(byBody[r.body], r)
 	}
-	matched := map[string]bool{} // the folded names some body kept matches
 	type kept struct {
 		key  bodyKey
 		at   time.Time
@@ -607,25 +587,18 @@ func (s *State) Exobiology(q ExobiologyQuery) ExobiologyLedger {
 	}
 	var bodies []kept
 	for key, b := range x.bodies {
-		name := optName(s.bodyNames, key)
-		if system != "" && !matchesName(optName(s.systemNames, key.address), system) {
+		if in := optName(s.systemNames, key.address); system != "" && (!in.Given || foldName(in.Value) != system) {
 			continue
 		}
-		if len(names) > 0 {
-			hit := false
-			for _, n := range names {
-				if matchesName(name, n.folded) {
-					hit, matched[n.folded] = true, true
-				}
-			}
-			if !hit {
+		if names.any() {
+			if name := optName(s.bodyNames, key); !name.Given || !names.match(name.Value) {
 				continue
 			}
 		} else if !b.scanned && len(b.genera) == 0 {
 			continue
 		}
 		v, totals := s.exobiologyBody(key, b, byBody[key], q.UnsoldOnly)
-		if q.UnsoldOnly && len(names) == 0 && totals.Unsold == 0 {
+		if q.UnsoldOnly && !names.any() && totals.Unsold == 0 {
 			continue
 		}
 		out.Totals.add(totals)
@@ -641,16 +614,7 @@ func (s *State) Exobiology(q ExobiologyQuery) ExobiologyLedger {
 	for _, b := range bodies {
 		out.Bodies = append(out.Bodies, b.body)
 	}
-	if len(names) > 0 {
-		out.NamesNotMatched = []string{}
-		given := map[string]bool{}
-		for _, n := range names {
-			if !matched[n.folded] && !given[n.folded] {
-				given[n.folded] = true
-				out.NamesNotMatched = append(out.NamesNotMatched, n.name)
-			}
-		}
-	}
+	out.NamesNotMatched = names.notMatched()
 	return out
 }
 

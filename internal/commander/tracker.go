@@ -355,6 +355,37 @@ func (t *Tracker) Exobiology(ctx context.Context, q ExobiologyQuery) (Exobiology
 	})
 }
 
+// Statistics answers the game's own lifetime statistics of the player: its
+// last line of them, whole, as of that line's time. It needs a login and a
+// statistics line of the current commander, which the walk back looks for in
+// older files when the newest login has not written its own, and reads no side
+// file. The answer does not depend on what was asked before. Its Meta carries
+// no warning of its own. ChooseStatistics picks the sections an answer shows.
+func (t *Tracker) Statistics(ctx context.Context) (StatisticsView, error) {
+	return ask(ctx, t, question[StatisticsView]{
+		needs: statisticsNeeds,
+		take: func(r reading) StatisticsView {
+			return StatisticsView{Meta: r.meta, Statistics: r.state.Statistics()}
+		},
+	})
+}
+
+// FactionReputation answers the player's reputation with the minor factions a
+// query keeps: the last figure the place lines inside the look-back gave for
+// each, with the system and the time of its line. It needs a login and every
+// journal file inside the look-back, so the walk goes on to the look-back cap
+// or the oldest file, and reads no side file. The answer does not depend on
+// what was asked before. Its Meta carries no warning of its own. The query is
+// not changed.
+func (t *Tracker) FactionReputation(ctx context.Context, q FactionReputationQuery) (FactionReputationView, error) {
+	return ask(ctx, t, question[FactionReputationView]{
+		needs: factionReputationNeeds,
+		take: func(r reading) FactionReputationView {
+			return FactionReputationView{Meta: r.meta, Factions: r.state.FactionReputation(q)}
+		},
+	})
+}
+
 // EngineeringInputs answers what an engineering plan starts from: the loadout
 // of the ship the player flies, the materials held and the progress with the
 // engineers. The three come from one snapshot, through the one path every

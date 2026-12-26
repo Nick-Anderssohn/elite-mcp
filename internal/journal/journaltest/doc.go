@@ -69,7 +69,18 @@
 // commodity, `DefaultCommodity` by default, is a well-known public one, every
 // figure made up; and the exobiology lines, in `exobiology.go`
 // (`ScanOrganic`; `SellOrganicData` with its `OrganicItem`s; and
-// `SAASignalsFound` with its `SAASignal`s and `SAAGenus`es).
+// `SAASignalsFound` with its `SAASignal`s and `SAAGenus`es); and the
+// `Statistics` line, in `statistics.go`.
+//
+// `Statistics` writes the `StatisticsSection`s it is given, in the order given,
+// each an object of figures whose names and values are written as given, so
+// that a test can write a name twice, a text for a number or, through a
+// `json.Number`, the very digits of one; nil writes `DefaultStatistics`, three
+// sections of the game's own with made-up figures, and an empty list none. Its
+// `Outside` are keys of the line's own written after the sections, such as one
+// that holds no object. The two Unread keys that end every line are, on this
+// line, read by its rule: `Unread_Text` is a value outside any section, and
+// `Unread_Nested` a section with no figure and two values left out.
 //
 // The exobiology builders write the game's keys in the game's order, with
 // those the reader does not read: a scan's `WasLogged`, a sale's `MarketID`

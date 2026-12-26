@@ -1,0 +1,45 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 20
+    },
+    "services": [
+      {
+        "name": {
+          "value": [
+            "Repair"
+          ]
+        }
+      }
+    ],
+    "type": {
+      "value": [
+        "Asteroid base",
+        "Coriolis Starport",
+        "Dockable Planet Station",
+        "Dodec Starport",
+        "Drake-Class Carrier",
+        "Mega ship",
+        "Ocellus Starport",
+        "Orbis Starport",
+        "Outpost",
+        "Planetary Construction Depot",
+        "Planetary Outpost",
+        "Planetary Port",
+        "Space Construction Depot",
+        "Surface Settlement"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Colonia"
+}

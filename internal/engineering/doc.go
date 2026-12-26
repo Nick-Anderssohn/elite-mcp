@@ -25,13 +25,45 @@
 // `gamedata.EngineerID`, and the holdings by symbol: where each entry starts,
 // the engineer named or assumed (the highest-ranked unlocked one who offers
 // the kind of module to the grade, the first by name) or the ones to unlock,
-// the rolls and materials of each grade and of the effect, a grade above the
-// rank counted at its own rank, how many grades are so counted
-// (`Result.GradesAboveRank`, which `Needs` also returns beside the needs, both
-// from the one planning of the entries), and for the plan each material's
-// need, holding, shortfall and cap, the rolls, the Merc Coin, the recipes not
-// agreed and the rows in doubt; the total is the full path, with a note when a
-// grade takes `EarlyMoveRolls` or more. A plan holds at most `MaxPlanEntries`.
+// the rolls and materials of each grade and of the effect, and for the plan
+// each material's need, holding, shortfall and cap, the rolls, the Merc Coin,
+// the recipes not agreed and the rows in doubt; the total is the full path,
+// with a note when a grade takes `EarlyMoveRolls` or more. A plan holds at most
+// `MaxPlanEntries`.
+//
+// The rank rises along the plan: the third roll of the grade equal to the rank
+// (`RankRiseRolls`) raises the rank with that engineer by one, up to 5. The
+// rolls with one engineer, named or assumed, count together over the entries,
+// in the order given; a roll of a lower grade and an experimental effect count
+// for nothing. It is the server's own rule, measured on real journals: no rank
+// there took more such rolls, and some rose sooner. A count starts at the
+// player's rank with no roll made at it, since the journals do not say how many
+// were, and at rank 1 where there is no rank to start from: an engineer not
+// unlocked, a rank not known, and an entry with no engineer to name, which is
+// counted alone. After a rise in the middle of a grade the progress reached is
+// kept, and each later roll adds the step of the new rank. Which engineer is
+// assumed is decided once, by the ranks the player has now.
+//
+// An entry is an estimate (`EntryResult.Estimate`) when it has a grade to do
+// and its count started from rank 1 for want of a rank, or one of its grades is
+// above the rank the player has now, or would take another number of rolls if
+// the rank stayed as it is or had already had two such rolls when the plan
+// began. Every other count is exact. A plan is an estimate
+// (`Result.Estimate`) when one of its entries is.
+//
+// A grade with rolls left that the rank counted so far does not reach is marked
+// (`GradeStep.RankMustRiseFirst`), and the count goes on as if the rank had
+// just risen to it. An entry with a marked grade says what to do first, by
+// exactly one of two: `DoFirst`, the first later entry with the same engineer,
+// on another module, that has no marked grade when done just before this one
+// and leaves this one none; or, when there is no such entry, `ExtraRolls`, the
+// rolls of each grade, on another module, that raise the rank and that no total
+// and no material counts.
+//
+// `Needs` gives, from the same planning as `Plan`, the needs by symbol, whether
+// the plan is an estimate and how many of its grades are marked
+// (`Result.GradesMarked`); on an error it gives none of them. So a plan is
+// counted once, and never in two ways.
 //
 // # The material trader
 //

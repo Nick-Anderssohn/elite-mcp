@@ -1,0 +1,326 @@
+{
+  "count": 388,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 4212528387,
+      "id": "4212528387",
+      "name": "Example Depot",
+      "type": "Outpost",
+      "system_name": "QY Aurigae",
+      "system_id64": 5367098919744,
+      "distance": 19.8327479342879,
+      "distance_to_arrival": 2.976233,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 2,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Military",
+      "government": "Corporate",
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Example Defense Fleet",
+      "updated_at": "2026-12-26T08:36:13Z",
+      "market_updated_at": "2026-12-23T17:26:55Z",
+      "market": [
+        {
+          "buy_price": 2765,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 1,
+          "sell_price": 2696,
+          "supply": 212
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Gold",
+          "demand": 9960,
+          "sell_price": 61188,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 4210580995,
+      "id": "4210580995",
+      "name": "Example Inheritance",
+      "type": "Coriolis Starport",
+      "system_name": "Ross 248",
+      "system_id64": 5366025046864,
+      "distance": 10.3688799720606,
+      "distance_to_arrival": 93680.881789,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 6,
+      "medium_pads": 14,
+      "small_pads": 8,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "government": "Corporate",
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Example Defense Fleet",
+      "updated_at": "2026-12-26T03:51:40Z",
+      "market_updated_at": "2026-12-26T03:51:40Z",
+      "outfitting_updated_at": "2026-12-26T03:51:40Z",
+      "shipyard_updated_at": "2026-12-26T03:51:40Z",
+      "market": [
+        {
+          "buy_price": 2698,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 1,
+          "sell_price": 2625,
+          "supply": 10811
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Gold",
+          "demand": 181231,
+          "sell_price": 60996,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 3228683776,
+      "id": "3228683776",
+      "name": "Antonelli City",
+      "type": "Outpost",
+      "system_name": "LHS 2429",
+      "system_id64": 13865362466217,
+      "distance": 28.9339394407761,
+      "distance_to_arrival": 1224.832568,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 2,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Refinery",
+      "government": "Democracy",
+      "controlling_minor_faction": "The Dark Wheel",
+      "updated_at": "2026-12-24T04:14:48Z",
+      "market_updated_at": "2026-12-24T04:14:48Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 42391,
+          "sell_price": 3546,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Gold",
+          "demand": 6178,
+          "sell_price": 56526,
+          "supply": 0
+        }
+      ]
+    }
+  ]
+}

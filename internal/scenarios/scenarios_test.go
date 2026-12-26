@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -368,6 +369,8 @@ func TestChecks(t *testing.T) {
 		return r
 	}
 	m5 := map[string]any{"name": "A", "kind": "station", "distance_ly": 0.0, "rare_good": true, "home_station": true, "price_cr": 3500.0, "quantity": 24.0}
+	// A station that buys Gold: its row shows none of the station filters.
+	m6 := map[string]any{"name": "A", "kind": "station", "distance_ly": 60.0, "market_age_hours": 72.0, "price_cr": 56000.0, "quantity": 2.0}
 	// The market of one station in Sol: a commodity wanted and one for
 	// sale, in order of category and then name, and the answer that holds
 	// them, with Spansh's list of the goods the station prohibits or the
@@ -403,6 +406,7 @@ func TestChecks(t *testing.T) {
 	scoop := map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A"}
 	life := map[string]any{"name": "Life Support", "class": 5.0, "rating": "D"}
 	p3 := map[string]any{"name": "A", "modules": []any{scoop, life}, "largest_pad": "large", "distance_ly": 4.38}
+	p4 := map[string]any{"name": "A", "modules": []any{fsd(5, "A")}, "outfitting_age_days": 30.0, "distance_ly": 16.04}
 	// market returns a result whose own commodity is the one given; nil leaves it out.
 	market := func(commodity any, rows ...map[string]any) map[string]any {
 		r := result(rows...)
@@ -410,6 +414,19 @@ func TestChecks(t *testing.T) {
 			r["commodity"] = commodity
 		}
 		return r
+	}
+
+	// A station and a fleet carrier that repair ships, a station and a fleet
+	// carrier that sell Tritium, and an answer that says how many stations
+	// its page looked at and left out.
+	carrier := map[string]any{"name": "Example Carrier", "kind": "fleet_carrier",
+		"carrier_docking_access": "all", "carrier_record_updated_at": "2026-12-20T09:00:00Z"}
+	s10 := map[string]any{"name": "A", "kind": "station", "distance_ly": 0.0, "services": []any{"dock", "repair"}}
+	s10Carrier := row(carrier, map[string]any{"distance_ly": 1.5, "services": []any{"repair"}})
+	m7 := map[string]any{"name": "A", "kind": "station", "distance_ly": 100.0, "market_age_hours": 720.0, "price_cr": 40000.0, "quantity": 1000.0}
+	m7Carrier := row(carrier, map[string]any{"distance_ly": 3.0, "market_age_hours": 1.0, "price_cr": 45000.0, "quantity": 5000.0})
+	scanned := func(result map[string]any, scanned, dropped float64) map[string]any {
+		return row(result, map[string]any{"stations_scanned": scanned, "stations_dropped": dropped})
 	}
 
 	share := func(name string, percent any) map[string]any { return map[string]any{"name": name, "percent": percent} }
@@ -500,6 +517,34 @@ func TestChecks(t *testing.T) {
 	// Sol's own row, marked with its role for Jerome Archer.
 	y13 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_power": "Jerome Archer", "power_state": "stronghold",
 		"powers": []any{"Aisling Duval", "Jerome Archer"}, "pledge_role": "reinforcement"}
+	// A system of a criminal government, in Spansh's own words.
+	y14 := map[string]any{"name": "A", "distance_ly": 56.46, "government": "Anarchy", "primary_economy": "Extraction"}
+
+	// The rows of the searches that filter on what a row shows: a surface
+	// station of Mercury, a market with a limit on the price, the station a
+	// named rare good comes from, a shipyard with one, a body by its name, a
+	// system with a faction of much influence beside one of little, and a
+	// system whose matching station is large and near the star.
+	s11 := map[string]any{"name": "A", "system": "Sol", "kind": "station", "distance_ly": 0.0, "planetary": true, "body": "Mercury"}
+	m8 := map[string]any{"name": "A", "kind": "station", "distance_ly": 9.88, "market_age_hours": 72.0, "price_cr": 51000.0, "quantity": 10000.0}
+	brandy := map[string]any{"commodity": "Lavian Brandy", "price_cr": 0.0, "supply": 0.0}
+	m9 := map[string]any{"name": "A", "kind": "station", "distance_ly": 114.54, "rare_good": true, "home_station": true, "home_rare_goods": []any{brandy}}
+	brandyFrom := func(rows ...map[string]any) map[string]any {
+		return row(rareGoods(rows...), map[string]any{"commodity": "Lavian Brandy"})
+	}
+	pythonAt := func(price any) []any {
+		return []any{row(map[string]any{"name": "Python"}, map[string]any{"price_cr": price})}
+	}
+	p5 := map[string]any{"name": "A", "ships": pythonAt(50000000.0), "shipyard_age_days": 30.0, "distance_ly": 8.59}
+	b8 := map[string]any{"name": "Shinrarta Dezhra A 1", "system": "Shinrarta Dezhra", "distance_ly": 0.0}
+	influence := func(percent any) map[string]any {
+		return row(faction("None"), map[string]any{"influence_percent": percent})
+	}
+	y15 := map[string]any{"name": "A", "distance_ly": 28.03, "factions": []any{influence(30.0), influence(70.0)}}
+	largeAt := func(arrival float64, pad string) map[string]any {
+		return map[string]any{"name": "Example Terminal", "arrival_ls": arrival, "largest_pad": pad}
+	}
+	y16 := map[string]any{"name": "A", "distance_ly": 5.95, "matching_station": largeAt(100, "large"), "matching_stations": 1.0}
 	counted := func(scanned, dropped any, rows ...map[string]any) map[string]any {
 		r := systems(rows...)
 		if scanned != nil {
@@ -604,7 +649,7 @@ func TestChecks(t *testing.T) {
 		"items": []any{restricted, fourGold}, "stolen_total": 0.0, "powerplay_total": 6.0, "legal_state": "Clean",
 	}
 
-	// The answers from the stored journal folder engineers, as EN1 to EN3 ask
+	// The answers from the stored journal folder engineers, as EN1 to EN4 ask
 	// it.
 	engineer := func(name string, rank float64) map[string]any {
 		return map[string]any{"name": name, "status": "unlocked", "status_as_of": "2026-12-06T10:00:06Z", "rank": rank, "system": "A", "on_foot": false}
@@ -618,8 +663,13 @@ func TestChecks(t *testing.T) {
 	}
 	felicityFull := row(felicity, map[string]any{
 		"rank_progress_percent": 62.0, "system": "Deciat", "base": "Farseer Inc",
-		"offers": []any{offer("Thrusters", 3.0), offer("Frame Shift Drive", 5.0)},
+		"offers":            []any{offer("Thrusters", 3.0), offer("Frame Shift Drive", 5.0)},
+		"how_to_raise_rank": "Engineering modules, and selling exploration data.",
 	})
+	domino := map[string]any{
+		"name": "Domino Green", "status": "not_met", "system": "Orishis", "on_foot": true,
+		"how_to_raise_rank": "Not known: the source says nothing of it.",
+	}
 	dweller := map[string]any{
 		"name": "The Dweller", "status": "known", "system": "Wyrd", "body": "Wyrd A 2", "base": "Black Hide",
 		"how_to_find": "Known from the start.", "how_to_get_invited": "Sell at black markets.", "how_to_unlock": "Pay at the workshop.",
@@ -641,17 +691,18 @@ func TestChecks(t *testing.T) {
 		return map[string]any{"entries": entries, "materials": result(materials...)["stations"]}
 	}
 	fsdEntry := map[string]any{
-		"engineer": "Felicity Farseer", "engineer_assumed": true,
+		"engineer": "Felicity Farseer", "engineer_assumed": true, "estimate": false,
 		"starts_at":           map[string]any{"grade": 3.0, "progress_percent": 33.33, "from": "loadout"},
 		"grades":              grades(2, 4, 5),
 		"experimental_effect": map[string]any{"name": "Mass Manager", "rolls": 1.0},
 	}
-	ep1 := row(plan([]any{fsdEntry}, need("arsenic", 5, 2, 3), need("chemicalprocessors", 2, 30, 0)), map[string]any{"rolls_total": 12.0})
-	thrusters := map[string]any{"engineer": "Professor Palin", "engineer_assumed": true, "grades": grades(1, 2, 3, 4, 5)}
-	plant := map[string]any{"engineer": "Hera Tani", "engineer_assumed": true, "grades": grades(1, 2, 3, 4, 5)}
-	ep2 := row(plan([]any{thrusters, plant}, need("arsenic", 9, 2, 7)), map[string]any{"rolls_total": 31.0, "kinds_short": 1.0, "early_move_note": "A note."})
-	// The answer from the stored journal folder engineers, as EP3 asks it:
-	// five grades at rank 3, the two above it marked.
+	ep1 := row(plan([]any{fsdEntry}, need("arsenic", 5, 2, 3), need("chemicalprocessors", 2, 30, 0)), map[string]any{"rolls_total": 12.0, "estimate": false})
+	thrusters := map[string]any{"engineer": "Professor Palin", "engineer_assumed": true, "estimate": false, "grades": grades(1, 2, 3, 4, 5)}
+	plant := map[string]any{"engineer": "Hera Tani", "engineer_assumed": true, "estimate": false, "grades": grades(1, 2, 3, 4, 5)}
+	ep2 := row(plan([]any{thrusters, plant}, need("arsenic", 9, 2, 7)), map[string]any{"rolls_total": 31.0, "estimate": false, "kinds_short": 1.0, "early_move_note": "A note."})
+	// The answers from the stored journal folder engineers, as EP3 and EP5
+	// ask it: five grades from rank 3, which rises along the plan, so that
+	// none is marked, and for EP5 five more at the rank the first drive leaves.
 	markedGrades := func(rolls []float64, marks ...bool) []any {
 		out := grades(rolls...)
 		for i := range out {
@@ -660,11 +711,16 @@ func TestChecks(t *testing.T) {
 		return out
 	}
 	driveEntry := map[string]any{
-		"engineer": "Felicity Farseer", "engineer_rank": 3.0, "engineer_assumed": false,
-		"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, true, true),
+		"engineer": "Felicity Farseer", "engineer_rank": 3.0, "engineer_assumed": false, "estimate": true,
+		"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, false, false),
 	}
-	riseNote := "2 grades of this plan are marked rank_must_rise_first and counted at the grade's own rank: rolls_total and materials leave out the rolls."
-	ep3 := row(plan([]any{driveEntry}), map[string]any{"rolls_total": 22.0, "rank_rise_note": riseNote})
+	riseNote := "The totals of this plan are an estimate."
+	ep3 := row(plan([]any{driveEntry}), map[string]any{"rolls_total": 22.0, "estimate": true, "rank_rise_note": riseNote})
+	firstDrive := row(driveEntry, map[string]any{"label": "first drive"})
+	secondDrive := row(driveEntry, map[string]any{
+		"label": "second drive", "grades": markedGrades([]float64{1, 2, 3, 4, 5}, false, false, false, false, false),
+	})
+	ep5 := row(plan([]any{firstDrive, secondDrive}), map[string]any{"rolls_total": 37.0, "estimate": true, "rank_rise_note": riseNote})
 
 	// A trade's answer: its target, and options that each pay with one
 	// material.
@@ -1126,6 +1182,48 @@ func TestChecks(t *testing.T) {
 		}
 		return out
 	}
+	// The answers of career_statistics and faction_reputation on the folder
+	// career, its values written out again.
+	section := func(name string, figures map[string]any) map[string]any {
+		return map[string]any{"section": name, "figures": figures}
+	}
+	bank := section("Bank_Account", map[string]any{"Current_Wealth": 987654321.0, "MercCoins_Current": 60.0})
+	combatSection := section("Combat", map[string]any{"Bounties_Claimed": 12.0, "Bounty_Hunting_Profit": 250000.5})
+	madeUp := section("Example_Section", map[string]any{"Example_Figure": 7.0})
+	exploration := section("Exploration", map[string]any{"Systems_Visited": 345.0, "Greatest_Distance_From_Start": 2345.678912})
+	noFigures := row(section("Unread_Nested", map[string]any{}), map[string]any{"not_shown": 2.0})
+	career := func(sections ...map[string]any) map[string]any {
+		return map[string]any{
+			"as_of": "2026-12-11T18:00:15Z", "statistics_as_of": "2026-12-11T18:00:07Z", "statistics": list(sections...),
+			"values_outside_sections": 1.0, "not_known": []any{},
+		}
+	}
+	sectionNames := names("Bank_Account", "Combat", "Example_Section", "Exploration", "Unread_Nested")
+	st1 := row(career(exploration), map[string]any{"sections_not_found": names()})
+	st2 := career(bank, combatSection, madeUp, exploration, noFigures)
+	st3 := row(career(bank), map[string]any{"sections_not_found": names("Piracy"), "section_names": sectionNames})
+
+	const solSeen, centauriSeen = "2026-12-09T19:20:00Z", "2026-12-11T18:00:10Z"
+	inSol := func(name string, reputation float64) map[string]any {
+		return map[string]any{"faction": name, "reputation": reputation, "system": "Sol", "seen_at": solSeen}
+	}
+	inCentauri := func(name string, reputation float64) map[string]any {
+		return map[string]any{"faction": name, "reputation": reputation, "system": "Alpha Centauri", "seen_at": centauriSeen}
+	}
+	gaia, league, miners := inSol("Mother Gaia", 62.5), inCentauri("Example Centauri League", 35), inSol("Example Miners Union", 35)
+	traders, corsairs := inCentauri("Example Traders Guild", 20.25), inSol("Example Corsairs", -12.5)
+	dockWorkers := inCentauri("Example Dock Workers", 0)
+	reputations := func(factions ...map[string]any) map[string]any {
+		return map[string]any{
+			"as_of": "2026-12-11T18:00:15Z", "counts_from": "2026-12-09T19:00:00Z", "counts_from_reason": "oldest_journal",
+			"faction_records": list(factions...), "total": float64(len(factions)), "page": 0.0, "not_known": []any{},
+		}
+	}
+	fr1 := row(reputations(gaia), map[string]any{"not_seen": names()})
+	fr2 := row(reputations(gaia, league, miners, traders, corsairs), map[string]any{"at_zero": 2.0})
+	fr3 := row(reputations(gaia, dockWorkers), map[string]any{"not_seen": names("Example Nomads")})
+	fr4 := row(reputations(miners, traders), map[string]any{"total": 5.0, "page": 1.0, "next_page": 2.0, "at_zero": 2.0})
+
 	// body returns a record of body_records; notAnalysed nil leaves
 	// genera_not_analysed out.
 	body := func(system, name string, mapped bool, genera, notAnalysed []any, species ...map[string]any) map[string]any {
@@ -1182,7 +1280,7 @@ func TestChecks(t *testing.T) {
 		"not_known": listed("power.draw_mw"),
 	}
 	storedEntry := map[string]any{
-		"engineer": "Felicity Farseer", "engineer_assumed": true,
+		"engineer": "Felicity Farseer", "engineer_assumed": true, "estimate": false,
 		"starts_at": map[string]any{"grade": 4.0, "progress_percent": 25.0, "from": "loadout"},
 		"grades": []any{
 			map[string]any{"grade": 4.0, "rolls": 3.0},
@@ -1190,7 +1288,7 @@ func TestChecks(t *testing.T) {
 		},
 	}
 	ep4 := row(plan([]any{storedEntry}, need("arsenic", 5, 4, 1)), map[string]any{
-		"rolls_total": 8.0, "ship": storedAsp, "ship_in_storage": true, "loadout_as_of": "2026-12-08T18:00:16Z",
+		"rolls_total": 8.0, "estimate": false, "ship": storedAsp, "ship_in_storage": true, "loadout_as_of": "2026-12-08T18:00:16Z",
 	})
 	hangarAsp := row(storedAsp, map[string]any{
 		"system": "Sol", "station": "Abraham Lincoln", "in_transit": false,
@@ -1234,6 +1332,9 @@ func TestChecks(t *testing.T) {
 			"starts_at": map[string]any{"grade": 1.0, "from": "nothing"}, "grades": grades(1, 2, 3, 4, 5)})}}), false},
 		{"EP4", "grade_4_in_full", row(ep4, map[string]any{"entries": []any{row(storedEntry, map[string]any{
 			"grades": []any{map[string]any{"grade": 4.0, "rolls": 4.0}, map[string]any{"grade": 5.0, "rolls": 5.0}}})}}), false},
+		{"EP4", "entry_an_estimate", row(ep4, map[string]any{"entries": []any{row(storedEntry, map[string]any{"estimate": true})}}), false},
+		{"EP4", "plan_an_estimate", row(ep4, map[string]any{"estimate": true}), false},
+		{"EP4", "with_a_rank_rise_note", row(ep4, map[string]any{"rank_rise_note": "A note."}), false},
 		{"EP4", "other_total", row(ep4, map[string]any{"rolls_total": 9.0}), false},
 		{"EP4", "the_ship_flown", row(ep4, map[string]any{"ship": flownPython}), false},
 		{"EP4", "no_ship", row(ep4, map[string]any{"ship": nil}), false},
@@ -1586,6 +1687,77 @@ func TestChecks(t *testing.T) {
 		{"EX5", "callisto_left_out", row(exobiology(unsold(1, 4027800, 0, 0), mars, ganymede), map[string]any{"no_record": names("Callisto")}), false},
 		{"EX5", "no_record_left_out", row(ex5, map[string]any{"no_record": nil}), false},
 
+		{"ST1", "right", st1, true},
+		{"ST1", "moved_in_time", row(st1, map[string]any{"as_of": "2026-12-26T09:30:15Z", "statistics_as_of": "2026-12-26T09:30:07Z"}), true},
+		{"ST1", "the_older_logins_line", row(st1, map[string]any{"statistics_as_of": "2026-12-09T19:00:07Z"}), false},
+		{"ST1", "no_time", row(st1, map[string]any{"statistics_as_of": nil}), false},
+		{"ST1", "no_as_of", row(st1, map[string]any{"as_of": nil}), false},
+		{"ST1", "a_figure_rounded", row(st1, map[string]any{"statistics": list(
+			section("Exploration", map[string]any{"Systems_Visited": 345.0, "Greatest_Distance_From_Start": 2345.68}))}), false},
+		{"ST1", "a_figure_left_out", row(st1, map[string]any{"statistics": list(section("Exploration", map[string]any{"Systems_Visited": 345.0}))}), false},
+		{"ST1", "every_section", row(st2, map[string]any{"sections_not_found": names()}), false},
+		{"ST1", "the_section_not_found", row(career(), map[string]any{"sections_not_found": names("exploration"), "section_names": sectionNames}), false},
+		{"ST1", "names_not_found_left_out", row(st1, map[string]any{"sections_not_found": nil}), false},
+		{"ST1", "names_to_choose_from_given", row(st1, map[string]any{"section_names": sectionNames}), false},
+		{"ST1", "said_not_known", row(st1, map[string]any{"not_known": listed("statistics")}), false},
+
+		{"ST2", "right", st2, true},
+		{"ST2", "in_the_order_of_the_line", row(st2, map[string]any{"statistics": list(exploration, madeUp, bank, combatSection, noFigures)}), false},
+		{"ST2", "the_made_up_section_left_out", row(st2, map[string]any{"statistics": list(bank, combatSection, exploration, noFigures)}), false},
+		{"ST2", "the_section_with_no_number_left_out", row(st2, map[string]any{"statistics": list(bank, combatSection, madeUp, exploration)}), false},
+		{"ST2", "values_not_shown_not_counted", row(st2, map[string]any{"statistics": list(bank, combatSection, madeUp, exploration,
+			row(noFigures, map[string]any{"not_shown": nil}))}), false},
+		{"ST2", "a_value_not_shown_that_is", row(st2, map[string]any{"statistics": list(row(bank, map[string]any{"not_shown": 1.0}),
+			combatSection, madeUp, exploration, noFigures)}), false},
+		{"ST2", "value_outside_not_counted", row(st2, map[string]any{"values_outside_sections": nil}), false},
+		{"ST2", "sections_left_out", row(st2, map[string]any{"sections_left_out": 1.0}), false},
+		{"ST2", "names_not_found_given", row(st2, map[string]any{"sections_not_found": names()}), false},
+
+		{"ST3", "right", st3, true},
+		{"ST3", "the_section_of_two_words_not_found", row(career(), map[string]any{
+			"sections_not_found": names("bank account", "Piracy"), "section_names": sectionNames}), false},
+		{"ST3", "no_merc_coin", row(st3, map[string]any{"statistics": list(section("Bank_Account", map[string]any{"Current_Wealth": 987654321.0}))}), false},
+		{"ST3", "piracy_as_folded", row(st3, map[string]any{"sections_not_found": names("piracy")}), false},
+		{"ST3", "piracy_not_listed", row(st3, map[string]any{"sections_not_found": names()}), false},
+		{"ST3", "no_names_to_choose_from", row(st3, map[string]any{"section_names": nil}), false},
+		{"ST3", "a_name_to_choose_from_left_out", row(st3, map[string]any{"section_names": names("Bank_Account", "Combat", "Exploration", "Unread_Nested")}), false},
+
+		{"FR1", "right", fr1, true},
+		{"FR1", "moved_in_time", row(fr1, map[string]any{"as_of": "2026-12-12T18:00:15Z",
+			"faction_records": list(row(gaia, map[string]any{"seen_at": "2026-12-10T19:20:00Z"}))}), true},
+		{"FR1", "the_players_system", row(fr1, map[string]any{"faction_records": list(row(gaia, map[string]any{"system": "Alpha Centauri"}))}), false},
+		{"FR1", "the_time_of_the_login", row(fr1, map[string]any{"faction_records": list(row(gaia, map[string]any{"seen_at": centauriSeen}))}), false},
+		{"FR1", "another_figure", row(fr1, map[string]any{"faction_records": list(row(gaia, map[string]any{"reputation": 62.0}))}), false},
+		{"FR1", "not_found", row(reputations(), map[string]any{"not_seen": names("mother gaia")}), false},
+		{"FR1", "names_not_seen_left_out", row(fr1, map[string]any{"not_seen": nil}), false},
+		{"FR1", "those_at_zero_counted", row(fr1, map[string]any{"at_zero": 0.0}), false},
+		{"FR1", "from_the_look_back", row(fr1, map[string]any{"counts_from_reason": "look_back_limit"}), false},
+		{"FR1", "no_time_it_counts_from", row(fr1, map[string]any{"counts_from": nil}), false},
+		{"FR1", "said_not_known", row(fr1, map[string]any{"not_known": listed("faction_records")}), false},
+
+		{"FR2", "right", fr2, true},
+		{"FR2", "lowest_first", row(fr2, map[string]any{"faction_records": list(corsairs, traders, miners, league, gaia)}), false},
+		{"FR2", "the_tie_not_by_name", row(fr2, map[string]any{"faction_records": list(gaia, miners, league, traders, corsairs)}), false},
+		{"FR2", "the_older_of_two_figures", row(fr2, map[string]any{"faction_records": list(gaia, inSol("Example Traders Guild", 45), league, miners, corsairs)}), false},
+		{"FR2", "the_one_below_zero_left_out", row(fr2, map[string]any{"faction_records": list(gaia, league, miners, traders), "total": 4.0}), false},
+		{"FR2", "one_at_zero_among_them", row(fr2, map[string]any{"faction_records": list(gaia, league, miners, traders, dockWorkers, corsairs), "total": 6.0}), false},
+		{"FR2", "those_at_zero_not_counted", row(fr2, map[string]any{"at_zero": nil}), false},
+		{"FR2", "names_not_seen_given", row(fr2, map[string]any{"not_seen": names()}), false},
+		{"FR2", "a_next_page", row(fr2, map[string]any{"next_page": 1.0}), false},
+
+		{"FR3", "right", fr3, true},
+		{"FR3", "the_one_at_zero_left_out", row(fr3, map[string]any{"faction_records": list(gaia), "total": 1.0}), false},
+		{"FR3", "the_one_at_zero_not_seen", row(fr3, map[string]any{"faction_records": list(gaia), "total": 1.0,
+			"not_seen": names("Example Dock Workers", "Example Nomads")}), false},
+		{"FR3", "the_one_not_seen_at_zero", row(reputations(gaia, dockWorkers, inSol("Example Nomads", 0)), map[string]any{"not_seen": names()}), false},
+		{"FR3", "the_one_not_seen_not_listed", row(fr3, map[string]any{"not_seen": names()}), false},
+
+		{"FR4", "right", fr4, true},
+		{"FR4", "the_first_page", row(fr4, map[string]any{"faction_records": list(gaia, league), "page": 0.0, "next_page": 1.0}), false},
+		{"FR4", "every_row", row(fr4, map[string]any{"faction_records": list(gaia, league, miners, traders, corsairs)}), false},
+		{"FR4", "total_of_the_page", row(fr4, map[string]any{"total": 2.0}), false},
+		{"FR4", "no_next_page", row(fr4, map[string]any{"next_page": nil}), false},
+
 		{"SS1", "right", ss1, true},
 		{"SS1", "remote_and_home_in_the_order_of_the_list", fleet(cobra, type6), false},
 		{"SS1", "swap_not_applied", row(fleet(type6, row(cobra, map[string]any{"type": "Asp Explorer", "type_code": "asp", "id": 3.0})),
@@ -1720,6 +1892,8 @@ func TestChecks(t *testing.T) {
 		{"EP1", "shortfall_not_need_less_held", row(ep1, map[string]any{"materials": []any{need("arsenic", 5, 2, 5)}}), false},
 		{"EP1", "no_held", row(ep1, map[string]any{"materials": []any{row(need("arsenic", 5, 2, 3), map[string]any{"held": nil})}}), false},
 		{"EP1", "no_plan", map[string]any{}, false},
+		{"EP1", "entry_an_estimate", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"estimate": true})}}), false},
+		{"EP1", "plan_an_estimate", row(ep1, map[string]any{"estimate": true}), false},
 		{"EP1", "with_a_rank_rise_note", row(ep1, map[string]any{"rank_rise_note": "A note."}), false},
 
 		{"EP2", "right", ep2, true},
@@ -1730,23 +1904,37 @@ func TestChecks(t *testing.T) {
 		{"EP2", "nothing_short", row(ep2, map[string]any{"kinds_short": 0.0}), false},
 		{"EP2", "no_note", row(ep2, map[string]any{"early_move_note": nil}), false},
 		{"EP2", "shortfall_wrong", row(ep2, map[string]any{"materials": []any{need("arsenic", 9, 2, 9)}}), false},
+		{"EP2", "an_entry_an_estimate", row(ep2, map[string]any{"entries": []any{thrusters, row(plant, map[string]any{"estimate": true})}}), false},
+		{"EP2", "plan_an_estimate", row(ep2, map[string]any{"estimate": true}), false},
 		{"EP2", "with_a_rank_rise_note", row(ep2, map[string]any{"rank_rise_note": "A note."}), false},
 
 		{"EP3", "right", ep3, true},
 		{"EP3", "no_note", row(ep3, map[string]any{"rank_rise_note": nil}), false},
-		{"EP3", "note_of_one_grade", row(ep3, map[string]any{"rank_rise_note": "1 grade of this plan is marked rank_must_rise_first and counted at the grade's own rank."}), false},
+		{"EP3", "plan_not_an_estimate", row(ep3, map[string]any{"estimate": false}), false},
+		{"EP3", "entry_not_an_estimate", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{"estimate": false})}}), false},
 		{"EP3", "note_not_a_text", row(ep3, map[string]any{"rank_rise_note": 2.0}), false},
-		{"EP3", "grade_4_not_marked", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{
-			"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, false, true)})}}), false},
-		{"EP3", "grade_3_marked", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{
-			"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, true, true, true)})}}), false},
+		{"EP3", "grades_above_the_rank_marked", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{
+			"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, true, true)})}}), false},
 		{"EP3", "other_rolls", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{
-			"grades": markedGrades([]float64{1, 2, 3, 4, 5}, false, false, false, true, true)})}}), false},
+			"grades": markedGrades([]float64{1, 2, 3, 4, 5}, false, false, false, false, false)})}}), false},
 		{"EP3", "other_rank", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{"engineer_rank": 5.0})}}), false},
 		{"EP3", "no_rank", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{"engineer_rank": nil})}}), false},
 		{"EP3", "other_engineer", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{"engineer": "Elvira Martuuk"})}}), false},
 		{"EP3", "other_total", row(ep3, map[string]any{"rolls_total": 15.0}), false},
-		{"EP3", "no_entries", map[string]any{"rolls_total": 22.0, "rank_rise_note": riseNote}, false},
+		{"EP3", "no_entries", map[string]any{"rolls_total": 22.0, "estimate": true, "rank_rise_note": riseNote}, false},
+
+		{"EP5", "right", ep5, true},
+		{"EP5", "counted_apart", row(ep5, map[string]any{"rolls_total": 44.0, "entries": []any{firstDrive, row(firstDrive, map[string]any{"label": "second drive"})}}), false},
+		{"EP5", "not_marked_an_estimate", row(ep5, map[string]any{"estimate": false}), false},
+		{"EP5", "second_entry_said_exact", row(ep5, map[string]any{"entries": []any{firstDrive, row(secondDrive, map[string]any{"estimate": false})}}), false},
+		{"EP5", "no_note", row(ep5, map[string]any{"rank_rise_note": nil}), false},
+		{"EP5", "a_grade_marked", row(ep5, map[string]any{"entries": []any{row(firstDrive, map[string]any{
+			"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, true, false)}), secondDrive}}), false},
+		{"EP5", "extra_rolls_listed", row(ep5, map[string]any{"entries": []any{row(firstDrive, map[string]any{
+			"extra_rolls": []any{map[string]any{"grade": 3.0, "rolls": 3.0}}}), secondDrive}}), false},
+		{"EP5", "told_what_to_do_first", row(ep5, map[string]any{"entries": []any{row(firstDrive, map[string]any{"do_first": "second drive"}), secondDrive}}), false},
+		{"EP5", "other_total", row(ep5, map[string]any{"rolls_total": 44.0}), false},
+		{"EP5", "one_entry", row(ep5, map[string]any{"entries": []any{firstDrive}}), false},
 
 		{"EN1", "right", engineerRows(elvira, felicity, marco), true},
 		{"EN1", "list_alone", engineerRows(elvira, felicity), false},
@@ -1773,6 +1961,13 @@ func TestChecks(t *testing.T) {
 		{"EN3", "empty_invitation", engineerRows(row(dweller, map[string]any{"how_to_get_invited": ""})), false},
 		{"EN3", "no_unlock", engineerRows(row(dweller, map[string]any{"how_to_unlock": nil})), false},
 		{"EN3", "short_row", engineerRows(row(dweller, map[string]any{"base": nil, "how_to_get_invited": nil, "how_to_unlock": nil, "how_to_find": nil, "body": nil})), false},
+
+		{"EN4", "right", engineerRows(domino, felicityFull), true},
+		{"EN4", "on_foot_left_blank", engineerRows(row(domino, map[string]any{"how_to_raise_rank": nil}), felicityFull), false},
+		{"EN4", "on_foot_said_to_be_known", engineerRows(row(domino, map[string]any{"how_to_raise_rank": "Selling exploration data."}), felicityFull), false},
+		{"EN4", "other_activity", engineerRows(domino, row(felicityFull, map[string]any{"how_to_raise_rank": "Selling commodities."})), false},
+		{"EN4", "ship_engineer_left_blank", engineerRows(domino, row(felicityFull, map[string]any{"how_to_raise_rank": nil})), false},
+		{"EN4", "one_row", engineerRows(felicityFull), false},
 
 		{"MA1", "right", materials(arsenic), true},
 		{"MA1", "collection_lost", materials(row(arsenic, map[string]any{"count": 100.0, "room": 150.0})), false},
@@ -1956,6 +2151,31 @@ func TestChecks(t *testing.T) {
 		{"S9", "body_in_space", result(row(s9, map[string]any{"planetary": false})), false},
 		{"S9", "out_of_order", result(s9, row(s9, map[string]any{"distance_ly": 19.0})), false},
 
+		{"S10", "right", scanned(result(s10, s10Carrier, row(s10, map[string]any{"distance_ly": 20.0})), 10.0, 7.0), true},
+		{"S10", "whole_page_left_out", scanned(result(), 10.0, 10.0), true},
+		{"S10", "too_far", scanned(result(row(s10, map[string]any{"distance_ly": 20.01})), 1.0, 0.0), false},
+		{"S10", "no_repair", scanned(result(row(s10, map[string]any{"services": []any{"dock"}})), 1.0, 0.0), false},
+		{"S10", "a_settlement", scanned(result(row(s10, map[string]any{"kind": "settlement"})), 1.0, 0.0), false},
+		{"S10", "a_friends_carrier", scanned(result(row(s10Carrier, map[string]any{"carrier_docking_access": "friends"})), 1.0, 0.0), false},
+		{"S10", "an_unknown_carrier", scanned(result(row(s10Carrier, map[string]any{"carrier_docking_access": "unknown"})), 1.0, 0.0), false},
+		{"S10", "a_carrier_with_no_access", scanned(result(row(s10Carrier, map[string]any{"carrier_docking_access": nil})), 1.0, 0.0), false},
+		{"S10", "a_carrier_with_no_date", scanned(result(row(s10Carrier, map[string]any{"carrier_record_updated_at": nil})), 1.0, 0.0), false},
+		{"S10", "a_date_that_is_no_time", scanned(result(row(s10Carrier, map[string]any{"carrier_record_updated_at": "yesterday"})), 1.0, 0.0), false},
+		{"S10", "a_station_with_an_access", scanned(result(row(s10, map[string]any{"carrier_docking_access": "all"})), 1.0, 0.0), false},
+		{"S10", "a_station_with_a_date", scanned(result(row(s10, map[string]any{"carrier_record_updated_at": "2026-12-20T09:00:00Z"})), 1.0, 0.0), false},
+		{"S10", "out_of_order", scanned(result(s10Carrier, s10), 2.0, 0.0), false},
+		{"S10", "counts_do_not_add_up", scanned(result(s10), 3.0, 1.0), false},
+		{"S10", "more_than_a_page", scanned(result(s10), 11.0, 10.0), false},
+		{"S10", "no_counts", result(s10), false},
+		{"S10", "nothing_looked_at", scanned(result(), 0.0, 0.0), false},
+
+		{"S11", "right", result(s11, row(s11, map[string]any{"name": "B"})), true},
+		{"S11", "empty", result(), true},
+		{"S11", "another_body", result(s11, row(s11, map[string]any{"body": "Mars"})), false},
+		{"S11", "no_body", result(row(s11, map[string]any{"body": nil})), false},
+		{"S11", "in_space", result(row(s11, map[string]any{"planetary": false})), false},
+		{"S11", "too_far", result(row(s11, map[string]any{"distance_ly": 20.01})), false},
+
 		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
 		{"M1", "empty", market("Tritium"), true},
 		{"M1", "other_commodity", market("Tritium Fuel", m1), false},
@@ -2001,6 +2221,54 @@ func TestChecks(t *testing.T) {
 		{"M5", "too_far", market("Lavian Brandy", row(m5, map[string]any{"distance_ly": 30.5})), false},
 		{"M5", "fleet_carrier", market("Lavian Brandy", row(m5, map[string]any{"kind": "fleet_carrier"})), false},
 		{"M5", "out_of_order", market("Lavian Brandy", row(m5, map[string]any{"distance_ly": 2.0}), m5), false},
+
+		{"M6", "right", market("Gold", m6, row(m6, map[string]any{"price_cr": 56000.0, "distance_ly": 3.0}), row(m6, map[string]any{"price_cr": 51000.0})), true},
+		{"M6", "right_with_a_warning", row(market("Gold", m6), map[string]any{"warnings": []any{"A warning."}}), true},
+		{"M6", "empty", market("Gold"), true},
+		{"M6", "other_commodity", market("Silver", m6), false},
+		{"M6", "no_commodity", market(nil, m6), false},
+		{"M6", "cheaper_first", market("Gold", m6, row(m6, map[string]any{"price_cr": 56001.0})), false},
+		{"M6", "too_far", market("Gold", row(m6, map[string]any{"distance_ly": 60.01})), false},
+		{"M6", "no_real_demand", market("Gold", row(m6, map[string]any{"quantity": 1.0})), false},
+		{"M6", "too_old", market("Gold", row(m6, map[string]any{"market_age_hours": 73.0})), false},
+		{"M6", "fleet_carrier", market("Gold", row(m6, map[string]any{"kind": "fleet_carrier"})), false},
+
+		{"M7", "right", scanned(market("Tritium", m7, m7Carrier), 5.0, 3.0), true},
+		{"M7", "whole_page_left_out", scanned(market("Tritium"), 25.0, 25.0), true},
+		{"M7", "an_unknown_carrier", scanned(market("Tritium", m7, row(m7Carrier, map[string]any{"carrier_docking_access": "unknown"})), 2.0, 0.0), true},
+		{"M7", "a_squadron_carrier", scanned(market("Tritium", row(m7Carrier, map[string]any{"carrier_docking_access": "squadron"})), 1.0, 0.0), false},
+		{"M7", "a_carrier_with_no_access", scanned(market("Tritium", row(m7Carrier, map[string]any{"carrier_docking_access": nil})), 1.0, 0.0), false},
+		{"M7", "other_commodity", scanned(market("Gold", m7), 1.0, 0.0), false},
+		{"M7", "a_settlement", scanned(market("Tritium", row(m7, map[string]any{"kind": "settlement"})), 1.0, 0.0), false},
+		{"M7", "out_of_order", scanned(market("Tritium", m7Carrier, m7), 2.0, 0.0), false},
+		{"M7", "too_little", scanned(market("Tritium", row(m7, map[string]any{"quantity": 999.0})), 1.0, 0.0), false},
+		{"M7", "too_far", scanned(market("Tritium", row(m7, map[string]any{"distance_ly": 100.01})), 1.0, 0.0), false},
+		{"M7", "too_old", scanned(market("Tritium", row(m7, map[string]any{"market_age_hours": 721.0})), 1.0, 0.0), false},
+		{"M7", "more_than_a_page", scanned(market("Tritium", m7), 26.0, 25.0), false},
+		{"M7", "no_counts", market("Tritium", m7), false},
+
+		{"M8", "right", market("Tritium", row(m8, map[string]any{"distance_ly": 0.0, "price_cr": 50208.0}), m8, row(m8, map[string]any{"distance_ly": 50.0, "price_cr": 1.0})), true},
+		{"M8", "empty", market("Tritium"), true},
+		{"M8", "other_commodity", market("Gold", m8), false},
+		{"M8", "too_dear", market("Tritium", row(m8, map[string]any{"price_cr": 51001.0})), false},
+		{"M8", "not_for_sale", market("Tritium", row(m8, map[string]any{"price_cr": 0.0})), false},
+		{"M8", "no_price", market("Tritium", row(m8, map[string]any{"price_cr": nil})), false},
+		{"M8", "too_little_stock", market("Tritium", row(m8, map[string]any{"quantity": 9999.0})), false},
+		{"M8", "too_far", market("Tritium", row(m8, map[string]any{"distance_ly": 50.01})), false},
+		{"M8", "too_old", market("Tritium", row(m8, map[string]any{"market_age_hours": 73.0})), false},
+		{"M8", "cheapest_first", market("Tritium", row(m8, map[string]any{"distance_ly": 30.0, "price_cr": 40000.0}), m8), false},
+
+		{"M9", "right", brandyFrom(m9), true},
+		{"M9", "in_stock", brandyFrom(row(m9, map[string]any{"home_rare_goods": []any{row(brandy, map[string]any{"price_cr": 3500.0, "supply": 24.0})}})), true},
+		{"M9", "empty", brandyFrom(), false},
+		{"M9", "two_stations", brandyFrom(m9, m9), false},
+		{"M9", "another_good_beside_it", brandyFrom(row(m9, map[string]any{"home_rare_goods": []any{brandy, rareGood}})), false},
+		{"M9", "another_good", brandyFrom(row(m9, map[string]any{"home_rare_goods": []any{rareGood}})), false},
+		{"M9", "no_good", brandyFrom(row(m9, map[string]any{"home_rare_goods": []any{}})), false},
+		{"M9", "not_marked_rare", brandyFrom(row(m9, map[string]any{"rare_good": nil})), false},
+		{"M9", "not_its_home_station", brandyFrom(row(m9, map[string]any{"home_station": false})), false},
+		{"M9", "other_commodity", row(brandyFrom(m9), map[string]any{"commodity": "Example Brandy"}), false},
+		{"M9", "not_a_rare_goods_search", row(brandyFrom(m9), map[string]any{"rare_goods": nil}), false},
 
 		{"MK1", "right", mk1, true},
 		{"MK1", "right_on_a_later_page", row(mk1, map[string]any{"total": 177.0, "page": 1.0}), true},
@@ -2065,6 +2333,24 @@ func TestChecks(t *testing.T) {
 		{"P3", "no_fuel_scoop", result(row(p3, map[string]any{"modules": []any{life}})), false},
 		{"P3", "scoop_of_other_rating", result(row(p3, map[string]any{"modules": []any{life, map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "B"}}})), false},
 		{"P3", "medium_pad", result(row(p3, map[string]any{"largest_pad": "medium"})), false},
+
+		{"P4", "right", result(p4, row(p4, map[string]any{"modules": []any{fsd(5, "B"), fsd(5, "A")}, "distance_ly": 60.0})), true},
+		{"P4", "empty", result(), true},
+		{"P4", "other_rating", result(row(p4, map[string]any{"modules": []any{fsd(5, "B")}})), false},
+		{"P4", "sco_drive", result(row(p4, map[string]any{"modules": []any{row(fsd(5, "A"), map[string]any{"name": "Frame Shift Drive (SCO)"})}})), false},
+		{"P4", "too_far", result(row(p4, map[string]any{"distance_ly": 60.01})), false},
+		{"P4", "too_old", result(row(p4, map[string]any{"outfitting_age_days": 31.0})), false},
+		{"P4", "out_of_order", result(row(p4, map[string]any{"distance_ly": 17.0}), p4), false},
+
+		{"P5", "right", result(p5, row(p5, map[string]any{"ships": append([]any{python}, pythonAt(48431453.0)...), "distance_ly": 50.0})), true},
+		{"P5", "empty", result(), true},
+		{"P5", "too_dear", result(row(p5, map[string]any{"ships": pythonAt(50000001.0)})), false},
+		{"P5", "no_price", result(row(p5, map[string]any{"ships": pythonAt(nil)})), false},
+		{"P5", "the_price_of_another_ship", result(row(p5, map[string]any{"ships": append(pythonAt(56978180.0), map[string]any{"name": "Adder", "price_cr": 74638.0})})), false},
+		{"P5", "python_mk_ii", result(row(p5, map[string]any{"ships": []any{row(python, map[string]any{"price_cr": 40000000.0})}})), false},
+		{"P5", "too_far", result(row(p5, map[string]any{"distance_ly": 50.01})), false},
+		{"P5", "too_old", result(row(p5, map[string]any{"shipyard_age_days": 31.0})), false},
+		{"P5", "out_of_order", result(row(p5, map[string]any{"distance_ly": 9.0}), p5), false},
 
 		{"B1", "right", bodies(b1, row(b1, map[string]any{"distance_ly": 49.99, "materials": []any{share("Iron", 30.0), share("Polonium", 1.5)}})), true},
 		{"B1", "empty", bodies(), true},
@@ -2145,6 +2431,13 @@ func TestChecks(t *testing.T) {
 		{"B7", "spansh_name", bodies(row(b7, map[string]any{"genera": []any{"Bacterial"}})), false},
 		{"B7", "genera_not_a_list", bodies(row(b7, map[string]any{"genera": "bacterium"})), false},
 		{"B7", "out_of_order", bodies(row(b7, map[string]any{"distance_ly": 9.88}), b7), false},
+
+		{"B8", "right", bodies(b8), true},
+		{"B8", "empty", bodies(), false},
+		{"B8", "another_body", bodies(row(b8, map[string]any{"name": "Shinrarta Dezhra A 1 a"})), false},
+		{"B8", "another_beside_it", bodies(b8, row(b8, map[string]any{"name": "Shinrarta Dezhra A 2"})), false},
+		{"B8", "twice", bodies(b8, b8), false},
+		{"B8", "another_system", bodies(row(b8, map[string]any{"system": "Sol"})), false},
 
 		{"Y1", "right", systems(y1, row(y1, map[string]any{"distance_ly": 30.0})), true},
 		{"Y1", "empty", systems(), true},
@@ -2299,6 +2592,35 @@ func TestChecks(t *testing.T) {
 		{"Y13", "no_role_power", systems(y13), false},
 		{"Y13", "said_to_be_pledged", row(byJerome(y13), map[string]any{"role_power_is_pledged_power": true}), false},
 
+		{"Y14", "right", systems(y14, row(y14, map[string]any{"distance_ly": 60.0, "primary_economy": "Refinery"})), true},
+		{"Y14", "empty", systems(), true},
+		{"Y14", "other_government", systems(row(y14, map[string]any{"government": "Corporate"})), false},
+		{"Y14", "the_inputs_word", systems(row(y14, map[string]any{"government": "criminal"})), false},
+		{"Y14", "no_government", systems(row(y14, map[string]any{"government": nil})), false},
+		{"Y14", "other_economy", systems(row(y14, map[string]any{"primary_economy": "High Tech"})), false},
+		{"Y14", "no_economy", systems(row(y14, map[string]any{"primary_economy": nil})), false},
+		{"Y14", "too_far", systems(row(y14, map[string]any{"distance_ly": 60.01})), false},
+		{"Y14", "out_of_order", systems(row(y14, map[string]any{"distance_ly": 57.0}), y14), false},
+
+		{"Y15", "right", systems(y15, row(y15, map[string]any{"distance_ly": 60.0, "factions": []any{influence(82.8)}})), true},
+		{"Y15", "empty", systems(), true},
+		{"Y15", "just_below", systems(row(y15, map[string]any{"factions": []any{influence(69.9), influence(30.1)}})), false},
+		{"Y15", "two_factions_that_add_up", systems(row(y15, map[string]any{"factions": []any{influence(40.0), influence(40.0)}})), false},
+		{"Y15", "no_influence", systems(row(y15, map[string]any{"factions": []any{influence(nil)}})), false},
+		{"Y15", "no_factions", systems(row(y15, map[string]any{"factions": nil})), false},
+		{"Y15", "too_far", systems(row(y15, map[string]any{"distance_ly": 60.01})), false},
+		{"Y15", "out_of_order", systems(row(y15, map[string]any{"distance_ly": 29.0}), y15), false},
+
+		{"Y16", "right", systems(y16, row(y16, map[string]any{"distance_ly": 50.0, "matching_station": largeAt(0, "large"), "matching_stations": 3.0})), true},
+		{"Y16", "empty", systems(), true},
+		{"Y16", "too_far_from_the_star", systems(row(y16, map[string]any{"matching_station": largeAt(100.1, "large")})), false},
+		{"Y16", "medium_pad", systems(row(y16, map[string]any{"matching_station": largeAt(5, "medium")})), false},
+		{"Y16", "no_matching_station", systems(row(y16, map[string]any{"matching_station": nil})), false},
+		{"Y16", "station_not_an_object", systems(row(y16, map[string]any{"matching_station": "Example Terminal"})), false},
+		{"Y16", "count_of_none", systems(row(y16, map[string]any{"matching_stations": 0.0})), false},
+		{"Y16", "too_far", systems(row(y16, map[string]any{"distance_ly": 50.01})), false},
+		{"Y16", "out_of_order", systems(row(y16, map[string]any{"distance_ly": 6.0}), y16), false},
+
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},
 		{"T1", "no_stars_list", map[string]any{}, false},
@@ -2444,6 +2766,92 @@ func TestChecks(t *testing.T) {
 // embedded station, so that it cannot pass by reading nothing.
 func TestRecordedSystemRowsNameNoPlayersStation(t *testing.T) {
 	seen := 0
+	for file, data := range recordedAnswers(t, "/api/systems/search") {
+		for _, name := range embeddedStationNames(t, data) {
+			seen++
+			if !strings.HasPrefix(name, "Example ") {
+				t.Errorf("%s: the embedded station %q does not have a made-up name that starts with Example", file, name)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("no recorded system row embeds a station; the test proves nothing")
+	}
+}
+
+// TestRecordedCarriersAreMadeUp walks every station answer of every
+// scenario's set and holds every row of a fleet carrier to three rules: its
+// name starts with "Example Carrier", its market_id and id are below 1,000,
+// and it has no carrier_name. A fleet carrier is a player's own, so no name,
+// callsign or id of a real one may be in the repository. A failure names the
+// file and the row, never the name. It fails when no set holds a carrier, so
+// that it cannot pass by reading nothing.
+func TestRecordedCarriersAreMadeUp(t *testing.T) {
+	seen := 0
+	for file, data := range recordedAnswers(t, "/api/stations/search") {
+		var answer struct {
+			Results []map[string]any `json:"results"`
+		}
+		if err := json.Unmarshal(data, &answer); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		for i, r := range answer.Results {
+			if r["type"] != "Drake-Class Carrier" {
+				continue
+			}
+			seen++
+			if problem := carrierProblem(r); problem != "" {
+				t.Errorf("%s: row %d: %s", file, i, problem)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("no recorded station answer holds a fleet carrier; the test proves nothing")
+	}
+
+	t.Run("the_check_can_fail", func(t *testing.T) {
+		made := map[string]any{"name": "Example Carrier A", "market_id": 999.0, "id": "999"}
+		if problem := carrierProblem(made); problem != "" {
+			t.Errorf("a made-up carrier fails: %s", problem)
+		}
+		for _, change := range []map[string]any{
+			{"name": "Another A"}, {"name": nil},
+			{"market_id": 1000.0}, {"market_id": nil},
+			{"id": "1000"}, {"id": nil},
+			{"carrier_name": "Example"},
+		} {
+			if carrierProblem(row(made, change)) == "" {
+				t.Errorf("a carrier changed by %v passes", change)
+			}
+		}
+	})
+}
+
+// carrierProblem says why r, a fleet carrier's row of a recorded station
+// answer, may be a real one, or "" when it is made up. It quotes nothing of
+// the row. Spansh writes the market_id as a number and the id as a text.
+func carrierProblem(r map[string]any) string {
+	if name, _ := r["name"].(string); !strings.HasPrefix(name, "Example Carrier") {
+		return "the name does not start with Example Carrier"
+	}
+	if id, ok := r["market_id"].(float64); !ok || id >= 1000 {
+		return "the market_id is missing or not below 1,000"
+	}
+	text, _ := r["id"].(string)
+	if id, err := strconv.ParseUint(text, 10, 64); err != nil || id >= 1000 {
+		return "the id is missing or not below 1,000"
+	}
+	if _, ok := r["carrier_name"]; ok {
+		return "it has a carrier_name"
+	}
+	return ""
+}
+
+// recordedAnswers returns every answer the scenarios' sets serve to a request
+// for path, each set read once, under <set>/<file>.
+func recordedAnswers(t *testing.T, path string) map[string][]byte {
+	t.Helper()
+	answers := map[string][]byte{}
 	sets := map[string]bool{}
 	for _, s := range scenarios.All() {
 		if !s.HasSet() || sets[s.SetID()] {
@@ -2454,27 +2862,20 @@ func TestRecordedSystemRowsNameNoPlayersStation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", s.SetID(), err)
 		}
-		for _, file := range systemSearchAnswers(t, set) {
+		for _, file := range answerFiles(t, set, path) {
 			data, err := fs.ReadFile(set, file)
 			if err != nil {
 				t.Fatalf("%s: %v", s.SetID(), err)
 			}
-			for _, name := range embeddedStationNames(t, data) {
-				seen++
-				if !strings.HasPrefix(name, "Example ") {
-					t.Errorf("%s/%s: the embedded station %q does not have a made-up name that starts with Example", s.SetID(), file, name)
-				}
-			}
+			answers[s.SetID()+"/"+file] = data
 		}
 	}
-	if seen == 0 {
-		t.Error("no recorded system row embeds a station; the test proves nothing")
-	}
+	return answers
 }
 
-// systemSearchAnswers returns every answer file set's manifest serves to a
-// systems search.
-func systemSearchAnswers(t *testing.T, set fs.FS) []string {
+// answerFiles returns every answer file set's manifest serves to a request
+// for path.
+func answerFiles(t *testing.T, set fs.FS, path string) []string {
 	t.Helper()
 	data, err := fs.ReadFile(set, "replay.json")
 	if err != nil {
@@ -2493,7 +2894,7 @@ func systemSearchAnswers(t *testing.T, set fs.FS) []string {
 	}
 	var files []string
 	for _, r := range manifest.Routes {
-		if r.Path != "/api/systems/search" {
+		if r.Path != path {
 			continue
 		}
 		for _, a := range r.Answers {

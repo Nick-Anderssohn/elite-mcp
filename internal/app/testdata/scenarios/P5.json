@@ -1,0 +1,64 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "stations": [
+    {
+      "arrival_ls": 960,
+      "distance_ly": 8.59,
+      "kind": "station",
+      "largest_pad": "large",
+      "name": "Stronghold Carrier",
+      "planetary": true,
+      "ships": [
+        {
+          "name": "Python",
+          "price_cr": 48431453
+        }
+      ],
+      "shipyard_age_days": 0,
+      "shipyard_updated_at": "2026-12-26T09:58:41Z",
+      "system": "Sirius",
+      "type": "Planetary Outpost"
+    },
+    {
+      "arrival_ls": 960,
+      "distance_ly": 8.59,
+      "kind": "station",
+      "largest_pad": "large",
+      "name": "Patterson Enterprise",
+      "planetary": false,
+      "ships": [
+        {
+          "name": "Python",
+          "price_cr": 48431453
+        }
+      ],
+      "shipyard_age_days": 0,
+      "shipyard_updated_at": "2026-12-26T10:28:30Z",
+      "system": "Sirius",
+      "type": "Coriolis Starport"
+    },
+    {
+      "arrival_ls": 2,
+      "distance_ly": 14.01,
+      "kind": "station",
+      "largest_pad": "large",
+      "name": "Example Base",
+      "planetary": false,
+      "ships": [
+        {
+          "name": "Python",
+          "price_cr": 48431453
+        }
+      ],
+      "shipyard_age_days": 1,
+      "shipyard_updated_at": "2026-12-24T20:06:43Z",
+      "system": "WISE 0410+1502",
+      "type": "Asteroid base"
+    }
+  ],
+  "total": 70,
+  "total_is_capped": false
+}

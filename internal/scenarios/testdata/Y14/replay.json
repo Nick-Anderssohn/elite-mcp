@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-26T06:40:05Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 06:39 and 06:41 UTC on 2026-12-26, by sending the requests the program builds for scenario Y14, the systems within 60 ly of Sol whose government is Anarchy, which the input calls criminal, and whose primary economy is Extraction or Refinery, then trimmed by hand: the system lookup keeps at most three systems; the two value lists of the systems search, government and primary_economy, are whole; the system search keeps all six of its rows, each with only the fields the adapter reads plus a few it does not (id, x, y, z, secondary_economy, body_count, controlling_minor_faction_state); the rest, including the bodies and stations a row embeds, is removed. Faction names are the game's minor factions as Spansh lists them; no station or body name is kept. requests/systems.json is the body the program sent. A system search has no freshness window, so nothing reads its times against the clock. recorded_at is when the system search was answered.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/government",
+      "answers": [{"file": "responses/government.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/primary_economy",
+      "answers": [{"file": "responses/primary_economy.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems.json",
+      "answers": [{"file": "responses/systems.json"}]
+    }
+  ]
+}

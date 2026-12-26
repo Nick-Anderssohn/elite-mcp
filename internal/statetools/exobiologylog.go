@@ -4,7 +4,6 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
@@ -13,11 +12,6 @@ import (
 
 // exobiologyLogName is the tool's name.
 const exobiologyLogName = "exobiology_log"
-
-// maxBodyNameRunes is the most characters, counted in runes, a name of
-// bodies may have: no_record echoes the names, so the answer's budget holds
-// them only within a bound.
-const maxBodyNameRunes = 100
 
 // exobiologyLogDescription is what the model reads to decide when and how to
 // call the tool. What the tool lists comes first, then what bodies checks;
@@ -107,7 +101,7 @@ var (
 		"Call again with bodies and without system and unsold_only, or without bodies."
 	blankBodyNameRefused = "A name of bodies is empty or only spaces. " +
 		"Give each body by its name, such as Mars, or leave bodies out."
-	longBodyNameRefused = "A name of bodies has more than " + strconv.Itoa(maxBodyNameRunes) + " characters, the most a name may have. " +
+	longBodyNameRefused = "A name of bodies has more than " + strconv.Itoa(maxNameRunes) + " characters, the most a name may have. " +
 		"Give each body by its name, such as Mars."
 )
 
@@ -225,13 +219,8 @@ func addExobiologyLog(s *mcp.Server, t Tracker, e errorTexts) error {
 // that is blank or too long, and bodies given with a system or unsold_only.
 // The words of a refusal hold nothing typed.
 func checkExobiologyArgs(in exobiologyLogInput) error {
-	for _, name := range in.Bodies {
-		if strings.TrimSpace(name) == "" {
-			return toolkit.UserError(blankBodyNameRefused)
-		}
-		if utf8.RuneCountInString(name) > maxBodyNameRunes {
-			return toolkit.UserError(longBodyNameRefused)
-		}
+	if err := refuseNames(in.Bodies, blankBodyNameRefused, longBodyNameRefused); err != nil {
+		return err
 	}
 	if len(in.Bodies) > 0 && (strings.TrimSpace(in.System) != "" || in.UnsoldOnly) {
 		return toolkit.UserError(bodiesAskedAloneRefused)
@@ -270,9 +259,7 @@ func exobiologyLogOut(v commander.ExobiologyView, limit, page int) exobiologyLog
 	if u := l.Unmatched; u.Items > 0 {
 		out.UnmatchedSales = &unmatchedSalesOutput{Items: u.Items, ValueCr: u.Value, BonusCr: u.Bonus}
 	}
-	if l.NamesNotMatched != nil {
-		out.NoRecord = ptr(append([]string{}, l.NamesNotMatched...))
-	}
+	out.NoRecord = listGiven(l.NamesNotMatched)
 	out.envelope = newEnvelope(v.Meta, nil)
 	return out
 }

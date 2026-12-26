@@ -1,0 +1,18 @@
+{
+  "recorded_at": "2026-12-26T11:35:50Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 11:34 and 11:36 UTC on 2026-12-26, one request at a time and at least 4 seconds apart, public names only, by sending the search the program builds for scenario Y15, the systems within 60 ly of Sol with a minor faction of 70 percent of the influence or more, sent as 0.7 to 1, then trimmed by hand. The system search found 68 systems and keeps the second, third and fourth rows of its page of ten; the first is left out, since Spansh marks the system as colonised and a player may have chosen its name. Each row keeps only the fields the adapter reads plus a few it does not (id, x, y, z, secondary_economy, body_count, controlling_minor_faction_state), every faction entry whole; the bodies and stations a row embeds, and every other key, are removed, so no station name is in it. Three minor factions named after players' groups were renamed: 'Example Society', 'Example Pilots Initiative' and 'Example Research Order'. requests/systems.json is the body the program sent. A system search has no freshness window, so nothing reads its times against the clock. recorded_at is when the system search was answered. responses/system_lookup.json is a copy of scenario Y14's system lookup for Sol, which does not change from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems.json",
+      "answers": [{"file": "responses/systems.json"}]
+    }
+  ]
+}

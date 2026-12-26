@@ -1,0 +1,24 @@
+{
+  "recorded_at": "2026-12-26T11:35:41Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 11:34 and 11:36 UTC on 2026-12-26, one request at a time and at least 4 seconds apart, public names only, by sending the search the program builds for scenario B8, the body Shinrarta Dezhra A 1, its name sent in a list, then trimmed by hand. The body search found one body and keeps its row, with only the fields the adapter reads plus a few it does not (body_id, id, signal_count, signals_updated_at, system_id64); the stations and landmarks a row embeds, its orbital and physical figures and every other key are removed. The body's name is the game's own. requests/bodies.json is the body the program sent. A body search has no freshness window, so nothing reads its times against the clock. recorded_at is when the body search was answered. responses/body_names.json is a copy of the body name lookup for shinrarta dezhra a 1 recorded at 10:22 UTC on the same day with the same User-Agent in internal/spansh/testdata/replay/responses/body_names, whole, only reformatted: every name in it is of the system Shinrarta Dezhra. responses/system_lookup.json is a copy of scenario S5's system lookup for Shinrarta Dezhra.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Shinrarta%20Dezhra",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/name",
+      "query": "q=shinrarta%20dezhra%20a%201",
+      "answers": [{"file": "responses/body_names.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies.json",
+      "answers": [{"file": "responses/bodies.json"}]
+    }
+  ]
+}

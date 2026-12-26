@@ -527,8 +527,8 @@ func TestExobiologyLogArguments(t *testing.T) {
 	if !reflect.DeepEqual(statetools.ExobiologyLogRefusals, wantExobiologyRefusals) {
 		t.Fatalf("the refusals = %v\nwant %v", statetools.ExobiologyLogRefusals, wantExobiologyRefusals)
 	}
-	if statetools.MaxBodyNameRunes != 100 {
-		t.Fatalf("the most characters of a name = %d, want 100", statetools.MaxBodyNameRunes)
+	if statetools.MaxNameRunes != 100 {
+		t.Fatalf("the most characters of a name = %d, want 100", statetools.MaxNameRunes)
 	}
 	accepted := func(t *testing.T, args map[string]any) {
 		t.Helper()
@@ -560,10 +560,10 @@ func TestExobiologyLogArguments(t *testing.T) {
 	})
 
 	t.Run("a_name_too_long", func(t *testing.T) {
-		refused(t, map[string]any{"bodies": []string{strings.Repeat("a", statetools.MaxBodyNameRunes+1)}}, "longBodyName")
+		refused(t, map[string]any{"bodies": []string{strings.Repeat("a", statetools.MaxNameRunes+1)}}, "longBodyName")
 		// Counted in characters, not bytes.
-		accepted(t, map[string]any{"bodies": []string{strings.Repeat("é", statetools.MaxBodyNameRunes)}})
-		refused(t, map[string]any{"bodies": []string{strings.Repeat("é", statetools.MaxBodyNameRunes+1)}}, "longBodyName")
+		accepted(t, map[string]any{"bodies": []string{strings.Repeat("é", statetools.MaxNameRunes)}})
+		refused(t, map[string]any{"bodies": []string{strings.Repeat("é", statetools.MaxNameRunes+1)}}, "longBodyName")
 	})
 
 	t.Run("bodies_with_system", func(t *testing.T) {
@@ -919,7 +919,7 @@ func largestExobiologyLog(t *testing.T) {
 	l.Unmatched = commander.ExobiologyUnmatched{Items: math.MaxInt64, Value: math.MinInt64, Bonus: math.MinInt64}
 	l.CountsFromReason = commander.CrimesCountFromLookBackLimit
 	for i := range commander.MaxNamedBodies {
-		l.NamesNotMatched = append(l.NamesNotMatched, longText(statetools.MaxBodyNameRunes-2)+fmt.Sprintf("%02d", i))
+		l.NamesNotMatched = append(l.NamesNotMatched, longText(statetools.MaxNameRunes-2)+fmt.Sprintf("%02d", i))
 	}
 	v.LoginArriving = true
 	v.Warnings = largestWarnings()

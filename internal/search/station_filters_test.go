@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -534,4 +535,152 @@ func TestProhibitedCommodityName(t *testing.T) {
 			}
 		}
 	})
+}
+
+// offerSource is filterSource with every open list that a station search with
+// an offer resolves a name from, and the name lookup of Mother Gaia.
+func offerSource(page search.StationPage) *fakeSource {
+	src := shipModuleSource(page)
+	src.names[search.VocabProhibitedCommodity] = prohibitedNames
+	src.factionNames = map[string][]string{"mother gaia": {"Mother Gaia"}}
+	return src
+}
+
+// TestStationFiltersWithOffers checks that a query with a market part, with
+// the stations rare goods come from, with ships or with modules takes the
+// eight station filters as any station query does: together, each reaches the
+// source, a row that meets all eight passes, and a row that fails any one of
+// them alone is a breach by the source, though its offer answers the query.
+func TestStationFiltersWithOffers(t *testing.T) {
+	after := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	filters := []struct {
+		name  string
+		ask   func(*search.StationQuery)
+		asked func(search.StationQuery) bool // whether the source received it
+		fail  func(*search.Station)
+		part  string // part of the breach
+	}{
+		{"services",
+			func(q *search.StationQuery) {
+				q.Services = []search.StationService{search.ServiceUniversalCartographics, search.ServiceBlackMarket}
+			},
+			func(q search.StationQuery) bool {
+				return slices.Equal(q.Services, []search.StationService{search.ServiceUniversalCartographics, search.ServiceBlackMarket})
+			},
+			func(s *search.Station) { s.Services = []search.StationService{search.ServiceUniversalCartographics} },
+			"does not offer the service black_market"},
+		{"material_trader",
+			func(q *search.StationQuery) { q.MaterialTraders = []search.MaterialTrader{search.TraderRaw} },
+			func(q search.StationQuery) bool {
+				return slices.Equal(q.MaterialTraders, []search.MaterialTrader{search.TraderRaw})
+			},
+			func(s *search.Station) { s.MaterialTrader = search.TraderEncoded },
+			`material trader "encoded" is not one of [raw]`},
+		{"technology_broker",
+			func(q *search.StationQuery) { q.TechBrokers = []search.TechBroker{search.BrokerHuman} },
+			func(q search.StationQuery) bool {
+				return slices.Equal(q.TechBrokers, []search.TechBroker{search.BrokerHuman})
+			},
+			func(s *search.Station) { s.TechBroker = "" },
+			`technology broker "" is not one of [human]`},
+		{"controlling_faction",
+			func(q *search.StationQuery) { q.ControllingFaction = "mother gaia" },
+			func(q search.StationQuery) bool { return q.ControllingFaction == "Mother Gaia" },
+			func(s *search.Station) { s.ControllingFaction = "Example Union" },
+			`is controlled by "Example Union"`},
+		{"government",
+			func(q *search.StationQuery) { q.Governments = []search.Government{search.GovernmentCriminal} },
+			func(q search.StationQuery) bool {
+				return slices.Equal(q.Governments, []search.Government{search.GovernmentCriminal})
+			},
+			func(s *search.Station) { s.Government = search.GovernmentDemocracy },
+			`government "democracy" is not one of [criminal]`},
+		{"station_types",
+			func(q *search.StationQuery) { q.StationTypes = []search.StationType{search.StationTypePlanetaryPort} },
+			func(q search.StationQuery) bool {
+				return slices.Equal(q.StationTypes, []search.StationType{search.StationTypePlanetaryPort})
+			},
+			func(s *search.Station) { s.Type, s.StationType = "Outpost", search.StationTypeOutpost },
+			`is of the type "outpost"`},
+		{"prohibited_commodity",
+			func(q *search.StationQuery) { q.ProhibitedCommodity = "narcotics" },
+			func(q search.StationQuery) bool { return q.ProhibitedCommodity == "Narcotics" },
+			func(s *search.Station) { s.ProhibitedCommodities = []string{"Slaves"} },
+			"does not list Narcotics among the 1 goods it prohibits"},
+		{"updated_after",
+			func(q *search.StationQuery) { q.UpdatedAfter = after },
+			func(q search.StationQuery) bool {
+				w, ok := q.UpdatedWindow()
+				return ok && w.From.Equal(after) && w.To.Equal(fixedNow())
+			},
+			func(s *search.Station) { s.UpdatedAt = after.Add(-time.Hour) },
+			"record data from 2026-11-30T23:00:00Z is outside the window"},
+	}
+	for _, offer := range []struct {
+		name  string
+		query search.StationQuery
+		row   search.Station // answers query, and none of the eight filters yet
+	}{
+		{"market", marketQuery("Gold", search.SideSell, 0),
+			marketRow(1, 5, search.MarketOffer{Commodity: "Gold", SellPrice: 50000, Demand: 800}, time.Hour)},
+		{"rare_goods", rareGoodsQuery(), rareRow(1, 5, time.Hour, homeGood("Indi Bourbon"))},
+		{"ships", search.StationQuery{ReferenceSystem: "Sol", Ships: []string{"Python"}}, search.Station{
+			MarketID: 1, Name: "Station B", Class: search.ClassStation, DistanceLY: 5, LargestPad: search.PadLarge,
+			Ships: []search.ShipOffer{shipOffer("Python", 56978179)}, ShipyardUpdatedAt: fixedNow().Add(-time.Hour),
+		}},
+		{"modules", search.StationQuery{ReferenceSystem: "Sol", Modules: []search.ModuleFilter{module("Fuel Scoop", 6, search.RatingA)}},
+			search.Station{
+				MarketID: 1, Name: "Station B", Class: search.ClassStation, DistanceLY: 5, LargestPad: search.PadLarge,
+				Modules:             []search.ModuleOffer{offer("Fuel Scoop", 6, search.RatingA, 25887249)},
+				OutfittingUpdatedAt: fixedNow().Add(-time.Hour),
+			}},
+	} {
+		t.Run(offer.name, func(t *testing.T) {
+			q := offer.query
+			for _, f := range filters {
+				f.ask(&q)
+			}
+			met := offer.row
+			met.Services = []search.StationService{search.ServiceBlackMarket, search.ServiceUniversalCartographics}
+			met.MaterialTrader, met.TechBroker = search.TraderRaw, search.BrokerHuman
+			met.ControllingFaction, met.Government = "Mother Gaia", search.GovernmentCriminal
+			met.Type, met.StationType = "Planetary Port", search.StationTypePlanetaryPort
+			met.ProhibitedCommodities = []string{"Slaves", "Narcotics"}
+			met.UpdatedAt = after.Add(time.Hour)
+			run := func(t *testing.T, row search.Station) (search.StationPage, *fakeSource, error) {
+				t.Helper()
+				src := offerSource(search.StationPage{Stations: []search.Station{row}, Total: 1})
+				p, err := search.NewService(src, fixedNow).Stations(context.Background(), q)
+				if len(src.queries) != 1 {
+					t.Fatalf("source queried %d times, want once (error %v)", len(src.queries), err)
+				}
+				return p, src, err
+			}
+
+			p, src, err := run(t, met)
+			if err != nil {
+				t.Fatalf("a row that meets all eight: %v", err)
+			}
+			if len(p.Stations) != 1 {
+				t.Errorf("%d rows, want the one that meets all eight", len(p.Stations))
+			}
+			for _, f := range filters {
+				if !f.asked(src.queries[0]) {
+					t.Errorf("%s did not reach the source as asked: %+v", f.name, src.queries[0])
+				}
+			}
+			for _, f := range filters {
+				row := met
+				f.fail(&row)
+				p, _, err := run(t, row)
+				var ce *search.SourceContractError
+				if !errors.As(err, &ce) || !strings.Contains(ce.Detail, f.part) {
+					t.Errorf("a row that fails %s: error = %v, want a breach with %q", f.name, err, f.part)
+				}
+				if !reflect.DeepEqual(p, search.StationPage{}) {
+					t.Errorf("a row that fails %s: page = %+v, want empty", f.name, p)
+				}
+			}
+		})
+	}
 }

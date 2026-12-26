@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 // The ids of the engineers these tests name, as the journal writes them.
@@ -28,8 +29,10 @@ func sentences(s string) int {
 }
 
 // checkEngineerRows checks what is particular to the engineers table: 38
-// rows, 25 who work on ships and 13 on foot; every id reads; and every text
-// is one or two plain sentences.
+// rows, 25 who work on ships and 13 on foot; every id reads; every text on
+// finding, invitation and unlocking is one or two plain sentences; and every
+// ship engineer, and no engineer on foot, says what raises the rank, with no
+// digit.
 func checkEngineerRows(t *testing.T, rows []row) {
 	if len(rows) != 38 {
 		t.Errorf("%d rows, want 38", len(rows))
@@ -41,6 +44,14 @@ func checkEngineerRows(t *testing.T, rows []row) {
 		}
 		if r.fields["on_foot"] == "yes" {
 			onFoot++
+		}
+		switch text := r.fields["how_rank_raised"]; {
+		case r.fields["on_foot"] == "yes" && text != "":
+			t.Errorf("line %d: how_rank_raised of an engineer on foot is %q, want it empty", r.line, text)
+		case r.fields["on_foot"] == "no" && text == "":
+			t.Errorf("line %d: how_rank_raised of a ship engineer is empty", r.line)
+		case strings.ContainsFunc(text, unicode.IsDigit):
+			t.Errorf("line %d: how_rank_raised %q holds a digit", r.line, text)
 		}
 		for _, c := range []string{"how_found", "how_invited", "how_unlocked"} {
 			if n := sentences(r.fields[c]); n < 1 || n > 2 || !strings.HasSuffix(r.fields[c], ".") {
@@ -113,6 +124,87 @@ func TestEveryEngineerSaysHowToUnlock(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestWhatRaisesTheRank checks what the table says raises the player's rank:
+// a text for every ship engineer, none for an engineer on foot, no amounts,
+// and for each ship engineer the activities that are theirs.
+func TestWhatRaisesTheRank(t *testing.T) {
+	t.Run("every_ship_engineer", func(t *testing.T) {
+		n := 0
+		for _, e := range AllEngineers() {
+			if e.OnFoot {
+				continue
+			}
+			n++
+			if e.HowRankRaised == "" {
+				t.Errorf("%s works on ships and nothing says what raises the rank", e.Name)
+			}
+		}
+		if n != 25 {
+			t.Errorf("%d ship engineers, want 25", n)
+		}
+	})
+	t.Run("none_on_foot", func(t *testing.T) {
+		n := 0
+		for _, e := range AllEngineers() {
+			if !e.OnFoot {
+				continue
+			}
+			n++
+			if e.HowRankRaised != "" {
+				t.Errorf("%s works on foot and has %q", e.Name, e.HowRankRaised)
+			}
+		}
+		if n != 13 {
+			t.Errorf("%d engineers on foot, want 13", n)
+		}
+	})
+	t.Run("no_amounts", func(t *testing.T) {
+		for _, e := range AllEngineers() {
+			if strings.ContainsFunc(e.HowRankRaised, unicode.IsDigit) {
+				t.Errorf("%s: %q holds a digit", e.Name, e.HowRankRaised)
+			}
+		}
+	})
+	t.Run("the_activities_of_each", func(t *testing.T) {
+		const workshop = "Engineering modules at the workshop"
+		want := map[string]string{}
+		for activities, names := range map[string][]string{
+			", and selling commodities at the base.": {
+				"Bill Turner", "Didi Vatermann", "Hera Tani", "Lei Cheung", "Liz Ryder",
+				"Marco Qwent", "The Dweller", "Tiana Fortune", "Zacariah Nemo",
+			},
+			", and selling exploration data at the base.": {
+				"Chloe Sedesi", "Elvira Martuuk", "Felicity Farseer", "Lori Jameson",
+				"Professor Palin", "Ram Tah",
+			},
+			", and selling commodities or exploration data at the base.":                {"Selene Jean"},
+			", and handing in bounty vouchers at the base.":                             {"Broo Tarquin", "Colonel Bris Dekker"},
+			", and handing in bounty vouchers or combat bonds at the base.":             {"Juri Ishmaak"},
+			", and selling exploration data or handing in bounty vouchers at the base.": {"The Sarge"},
+			", and handing in Alliance bounty vouchers at the base.":                    {"Tod 'The Blaster' McQuinn"},
+			"; the source names nothing else.": {
+				"Etienne Dorn", "Marsha Hicks", "Mel Brandon", "Petra Olmanova",
+			},
+		} {
+			for _, name := range names {
+				want[name] = workshop + activities
+			}
+		}
+		for _, e := range AllEngineers() {
+			if e.OnFoot {
+				continue
+			}
+			if e.HowRankRaised != want[e.Name] {
+				t.Errorf("%s: %q, want %q", e.Name, e.HowRankRaised, want[e.Name])
+			}
+			delete(want, e.Name)
+		}
+		for name := range want {
+			t.Errorf("%s is no ship engineer of the table", name)
+		}
+	})
 }
 
 // TestUnsureEngineerRowsAreMarked checks that the one row in doubt, Bill

@@ -64,6 +64,15 @@ func TestClosedSetsAreStable(t *testing.T) {
 			"all", "friends", "squadron", "squadron_friends", "none", "unknown",
 		})
 	})
+	t.Run("StationAllegiance", func(t *testing.T) {
+		// No station is guardian, so it is not in the list.
+		closedSet(t, search.AllStationAllegiances, []string{
+			"alliance", "empire", "federation", "independent", "pilots_federation", "thargoid",
+		})
+	})
+	t.Run("BodyType", func(t *testing.T) {
+		closedSet(t, search.AllBodyTypes, []string{"planet", "star"})
+	})
 	t.Run("PadSize", func(t *testing.T) {
 		closedSet(t, search.AllPadSizes, []string{"small", "medium", "large", "unknown"})
 	})

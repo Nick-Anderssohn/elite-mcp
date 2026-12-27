@@ -680,6 +680,24 @@ type MarketView struct {
 	Market Market
 }
 
+// JumpShipView answers what a jump of a ship depends on: of the ship the player
+// flies, or of the ship a question names by its id. Whose says which of the
+// four cases of whoseShip the view is of. A ship whose loadout is not held
+// gives its identity, and the reason on every figure; its hold is judged by
+// itself. A view of NotThePlayersShip or ShipCannotBeTold holds no ship, no
+// figure and no hold, and no reason: only its Meta is set.
+//
+// Its Meta carries no warning about the loadout: the time of the last module
+// change is among the figures, and a figure that is not known says why. A view
+// of a ship in storage carries no warning of Cargo.json.
+type JumpShipView struct {
+	Meta
+	Whose   WhoseShip
+	Ship    ShipIdentity
+	Figures JumpFigures
+	Hold    JumpHold
+}
+
 // CargoView answers what the ship's hold holds, how much room is left in
 // it, how much of it is stolen, and the player's legal state.
 type CargoView struct {

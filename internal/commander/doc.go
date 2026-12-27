@@ -14,8 +14,10 @@
 // journal line: the journal package decodes the lines into the events declared
 // here. It asks gamedata for the normal form of a symbol, which vessel codes
 // are not a ship, the kind of a slot, what the tables say of a module code and
-// a star class, a stock power plant's capacity, an organic species' base value
-// and a genus's name.
+// a star class, a stock power plant's capacity, a frame shift drive's figures,
+// a Guardian FSD booster's bonus, an organic species' base value and a genus's
+// name. It asks jumprange for the optimal mass that a loadout line's jump
+// range contains, and holds no formula of the range itself.
 //
 // # The contract and its events
 //
@@ -207,6 +209,41 @@
 // not known, `PowerPlantNotListed`; a ship in storage, asked by its id, gets
 // no draw, `NotTheShipFlown`, whatever state the file is in) and the plotted
 // route from `NavRoute.json`.
+//
+// # What a jump depends on
+//
+// What a jump of a ship depends on, in `jump_ship.go`, is a set of figures
+// (`JumpFigures`), each known, or not known with one of the closed list
+// `AllJumpReasons`: `no_loadout`, no loadout line of the ship in any journal
+// file; `no_loadout_in_look_back`, none in the last 180 days;
+// `not_written_yet`; `changed_since_loadout`; `not_given_by_loadout`;
+// `not_in_table`, a code the server's table lacks; and `ship_not_flown`, for
+// the hold of a ship in storage. A figure a change left unknown stays unknown:
+// no stock figure takes its place, since a route plotted on a guessed drive can
+// strand the player.
+//
+// The unladen mass and the main tank are the last loadout line's, also after a
+// module change, whose time stands beside them. The drive is the module in the
+// drive's slot, as its row of `gamedata`'s table. The optimal mass is the
+// `FSDOptimalMass` among the drive's own modified values, of the loadout line or
+// a later roll, when those are known and hold one. Otherwise it is the one the
+// line's `MaxJumpRange` contains, worked out through `jumprange` when the line
+// is applied, from that line's range, masses, drive and booster alone, and it
+// holds only while no module line has touched the drive's slot; after that it
+// is not known until the next loadout line, which the game does not write after
+// a roll. The maximum fuel per jump is the drive's own `MaxFuelPerJump`, or,
+// when its values are known and hold none, the table's, which
+// `MaxFuelFromTable` says; a value of its own that is no number above 0 is not
+// replaced by the table's. The booster's bonus is the table's for the Guardian
+// FSD booster held, 0 with none, and 0 for one the loadout line gave as switched
+// off, also once a swap has moved it. A fuel scoop is fitted when one is held,
+// and is not when at least one module is held, none is a scoop and the module
+// table holds every one that is not cosmetic; otherwise it is not known.
+//
+// `State.JumpFiguresOf` gives these for a ship's id, flown or not, and is what
+// a replay reads after each event. `Tracker.JumpShip` gives the same, from the
+// same code, with whose ship it is, its identity and the tonnes in its hold
+// (`JumpHold`): what the rules of the cargo give for the ship flown.
 //
 // # Materials
 //
@@ -840,10 +877,12 @@
 // file: a station's name, the line that sent a thing in transit, a ship's
 // redemption and a stored ship's name and ident can each be older than the
 // list, and the answer does not depend on what was asked before; no other
-// question walks further for it but `FinesAndBounties` and `Trades`, which
-// name a ship by its id, `Exobiology`, which counts every exobiology line
-// inside the look-back, and `FactionReputation`, which takes the last figure of
-// every place line inside it; they take the same need. Their pages are
+// question walks further for it but `LoadoutOfShip`, `EngineeringInputsOfShip`
+// and `JumpShip` given an id, which name a ship by its id, `FinesAndBounties`
+// and `Trades`, which count every crime, payment and trade line inside the
+// look-back, `Exobiology`, which counts every exobiology line inside it, and
+// `FactionReputation`, which takes the last figure of every place line inside
+// it; they take the same need. The pages of the stored questions are
 // `DefaultStoredRows` and `MaxStoredRows`, 50, set as the most whose largest
 // answer fit the result budget of 45,000 characters the tools then had; the
 // budget has been raised to 70,000 since, and the page was not raised with it.
@@ -897,6 +936,23 @@
 // side file, and gives the materials and the engineers, with their warnings,
 // as `EngineeringInputs` does, whatever the ship.
 //
+// `Tracker.JumpShip` takes an id or none, and answers for the ship flown or for
+// the ship of the id, by the same four cases; the ship flown by its id gives
+// what no id gives. With an id its needs are those of `LoadoutOfShip`, so it
+// reads every journal file inside the look-back. With none they are a login,
+// the ship, its loadout and its hold (`needHold`): a cargo line that listed the
+// hold since the ship was first shown, or a switch to the ship, which dropped
+// the hold of the ship left. The last is needed because a hold listed in an
+// older file counts while no newer line lists it, so without it the answer
+// would depend on whether another question had read that file. It reads
+// `Cargo.json` and no other side file. A ship whose loadout is not held gives
+// its identity, with the reason on every figure; a view of a ship in storage
+// gives its hold as `ship_not_flown` and carries no warning of `Cargo.json`;
+// and a view of `NotThePlayersShip` or `ShipCannotBeTold` holds no ship, no
+// figure and no reason. Its `Meta` carries no warning about the loadout, whose
+// times are in the view. It takes an argument, so the reflection over the
+// questions that take a context alone passes it by.
+//
 // # The Tracker
 //
 // The `Tracker` runs every question through the same five steps under one lock
@@ -918,5 +974,6 @@
 // server was checked against; a hotfix of that version gives none, and the
 // warning holds no value, not the version read. A part not found says why,
 // never empty. The account id never leaves the package. Is given the time as a
-// function. Imports `gamedata`, and no file access, no MCP and no adapter.
+// function. Imports `gamedata` and `jumprange`, and no file access, no MCP and
+// no adapter.
 package commander

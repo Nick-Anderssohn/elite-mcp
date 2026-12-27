@@ -216,6 +216,18 @@
 // row shows a value inside the limit asked for, in the one offer, faction or
 // station the question is about, and not in several of them together.
 //
+// # The sorted search
+//
+// The check of `Y17`, the systems being undermined the most, asserts what any
+// correct answer holds, also just after a weekly reset, when every figure can be
+// 0: each row within the distance asked for, with a controlling Power, a
+// `power_undermining` and a `sort_value` equal to it, and the rows in falling
+// order of `sort_value`. A row for which Spansh has no figure to sort by has no
+// `sort_value`, and fails the check: such rows stand last, after the many
+// systems near Sol that a Power controls. Its set is recorded and trimmed as the sets above are, and holds
+// Spansh's list of the fields a system search can be sorted by, a copy of the
+// one in `spansh`'s replay set, which the server asks for before the search.
+//
 // # The sets with fleet carriers
 //
 // The sets of `S10` and `M7`, the searches narrowed by who may dock at a fleet

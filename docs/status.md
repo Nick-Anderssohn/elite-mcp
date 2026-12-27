@@ -8,14 +8,14 @@ Slimmed on 2026-12-13: the history of runs, rebuilds and reviews was dropped. Gi
 
 ## Current state
 
-**The server** offers 32 tools, listed with what each does in `docs/tools.md`:
+**The server** offers 33 tools, listed with what each does in `docs/tools.md`:
 
-- Searches, from Spansh (9): `find_stations`, `find_commodity_markets`, `station_market`, `find_ships_and_modules`, `find_bodies`, `find_systems`, `system_factions`, `find_stars`, `system_distance`.
+- Searches, from Spansh (10): `find_stations`, `find_commodity_markets`, `station_market`, `find_ships_and_modules`, `find_bodies`, `find_systems`, `system_factions`, `find_stars`, `system_distance`, `plan_route`.
 - Player state, from the journal files on this PC (23): `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `current_market`, `engineers`, `engineering_plan`, `material_trade`, `synthesis`, `missions`, `commander_ranks`, `career_statistics`, `faction_reputation`, `unclaimed_vouchers`, `fines_and_bounties`, `trade_log`, `exobiology_log`, `stored_ships`, `stored_modules`, `powerplay_status`, `current_system_politics`, `current_system_signals`.
 
-Its tables and rule texts were last checked against the game's version 4.5.0.0 (`gamedata.CheckedGameVersion`). Its instructions are an overview by area, not a list of tools: 2,537 characters, of the 4,089 they may have (`maxInstructionsChars` 4,090). The answer budget is 70,000 characters.
+Its tables and rule texts were last checked against the game's version 4.5.0.0 (`gamedata.CheckedGameVersion`). Its instructions are an overview by area, not a list of tools: 2,656 characters, of the 4,089 they may have (`maxInstructionsChars` 4,090). The answer budget is 70,000 characters.
 
-**Built so far:** cycles 1 to 49, all in `main`. The latest run was `requests-45-49`, finished on 2026-12-26 without a stop: the same station filters in the three station searches, who may dock at a fleet carrier, engineer rank rises in `engineering_plan`, the tools `career_statistics` and `faction_reputation`, and an argument for every row field Spansh can filter on. What was built differently from its plans is in `docs/plans/README.md`.
+**Built so far:** cycles 1 to 51, all in `main`. The latest run was `requests-50-51`, finished on 2026-12-26 without a stop: the jump figures of a ship (`internal/jumprange`, with the drive and booster tables of `gamedata`), and `plan_route`, a route through Spansh's exact plotter with or without neutron star boosts. GitHub shows its second pull request, #78, as closed and not merged: the merge landed, as `e037158`, and GitHub's answer to it was an error. What was built differently from its plans is in `docs/plans/README.md`.
 
 On 2026-12-14 `commander_status` gained a warning, made in the session without a cycle: once the game has closed, `Status.json` holds no balance, and the credits are the last login's, with no journal line since applied to them. The answer now says they may be out of date (`commander.WarnCreditsFromLogin`). Adding the lines up is not built (`docs/features.md`).
 
@@ -25,14 +25,21 @@ On 2026-12-17 `record_cleaner` was mapped to Spansh's new name for the service, 
 
 **The v0.2 release** is out: `v0.2.0`, on `main` at `494e5b3`, was tagged and published on 2026-12-26 (https://github.com/Nick-Anderssohn/elite-mcp/releases/tag/v0.2.0) and holds cycles 45 to 49. The four live tests of the built program passed on that commit before it was tagged.
 
+**The v0.3 release** is out: `v0.3.0`, on `main` at `5bade35`, was tagged and published on 2026-12-26 (https://github.com/Nick-Anderssohn/elite-mcp/releases/tag/v0.3.0) and holds cycles 50 and 51. The four live tests of the built program passed on that commit before it was tagged. The owner tried the draft in the Claude desktop app before publishing it:
+
+- A model that was given only a player's request for a route asked about neutron stars first, and plotted nothing.
+- A second route was refused while the first was being plotted, both before Spansh had given the first an id and after.
+- The MAX range and the cargo were those of outfitting. Outfitting's current range came out 0.02 ly lower than `full_tank_jump_range_ly`, because it counts the reserve tank as mass. A jump does not: of 321 jumps in the owner's journals, 317 leave a whole number of tonnes for the cargo when the reserve is left out, and 4 when it is counted.
+- Two jumps of a route, the second after a refuel stop, used the fuel the answer said, to the hundredth of a tonne.
+- Not tried in the game: a route asked for right after an engineering roll, before the game writes a new loadout. The journal check `TestLiveJumpFigures` covers the figures on past rolls.
+
 **Branches:**
 
-- `main` is at `9c4bf05`, the merge of PR #75. `v0.2.0` is built from `494e5b3`, the merge of PR #70.
-- `feat/searches` was fast-forwarded to `9c4bf05`. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
+- `main` is at `5bade35`, the merge of PR #77, and `v0.3.0` is built from it.
+- `feat/searches` was fast-forwarded to `5bade35`. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
 - No standing PR of a run is open; the next run's first stable point opens one from `feat/searches-main`, which the owner merges with a merge commit. The cycle branches of every run are still on GitHub.
 
 ## Next steps, in order
 
 1. Minor points the run's reviews left open: the largest `exobiology_log` answer is 68,901 characters of the 70,000 budget, and the 100-character cap on a body name does not bound it once JSON-encoded; the server instructions do not mention `find_bodies`' genus filter; `do_first` of `engineering_plan` cannot tell two entries apart that were given the same label; and the list "When the game updates" in `CLAUDE.md` does not name the schema text that states the engineer rank rule's figure.
-2. `plan_route`, a route plotter through Spansh, with or without neutron star boosts, is planned as cycles 50 and 51 (`docs/decisions.md`, "The route plotter, `plan_route`"). They run on the owner's word.
-3. Choose what to build after it. `docs/features.md` holds candidates, such as the data of the game's files that no tool reads yet.
+2. Choose what to build next. `docs/features.md` holds candidates, such as the data of the game's files that no tool reads yet.

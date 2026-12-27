@@ -474,6 +474,25 @@ func All() []Scenario {
 			),
 		},
 		{
+			// Sorted by a visit figure, the highest first. A row shows the
+			// figure in sort_value alone, since the call sorts by it and sets
+			// no limit on it.
+			ID:       "S12",
+			Question: "Which stations within 50 ly of Sol were visited most in the last six hours?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"sort_by":          "visits_6h",
+				"sort_direction":   "descending",
+			},
+			WantRows: true,
+			Check: eachRow(falling("sort_value"),
+				atMost("distance_ly", 50),
+				atLeast("sort_value", 0),
+			),
+		},
+		{
 			ID:       "M1",
 			Question: "Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock?",
 			Tool:     "find_commodity_markets",
@@ -585,8 +604,9 @@ func All() []Scenario {
 		},
 		{
 			// Station filters joined with a commodity, in one search. A row
-			// shows neither the services nor the trader, so the golden
-			// request and the adapter's own check of each row hold those.
+			// shows the trader it was matched on and not the services, so the
+			// golden request and the server's own check of each row hold
+			// them.
 			ID:       "M6",
 			Question: "Where within 60 ly of Sol can I sell Gold at a station that also has Universal Cartographics and a raw material trader?",
 			Tool:     "find_commodity_markets",
@@ -606,6 +626,7 @@ func All() []Scenario {
 					atLeast("quantity", 2),
 					atMost("market_age_hours", 72),
 					fieldIs("kind", "station"),
+					fieldIs("material_trader", "raw"),
 				),
 			),
 		},
@@ -765,8 +786,7 @@ func All() []Scenario {
 		},
 		{
 			// A station filter joined with a module, in one search. A row
-			// does not show the broker, so the golden request and the
-			// adapter's own check of each row hold it.
+			// shows the broker it was matched on.
 			ID:       "P4",
 			Question: "Which stations within 60 ly of Sol sell a 5A frame shift drive and have a human technology broker?",
 			Tool:     "find_ships_and_modules",
@@ -781,6 +801,7 @@ func All() []Scenario {
 				atMost("distance_ly", 60),
 				listHasEntry("modules", map[string]any{"name": "Frame Shift Drive", "class": 5.0, "rating": "A"}),
 				atMost("outfitting_age_days", 30),
+				fieldIs("technology_broker", "human"),
 			),
 		},
 		{

@@ -216,7 +216,7 @@
 // row shows a value inside the limit asked for, in the one offer, faction or
 // station the question is about, and not in several of them together.
 //
-// # The sorted search
+// # The sorted searches
 //
 // The check of `Y17`, the systems being undermined the most, asserts what any
 // correct answer holds, also just after a weekly reset, when every figure can be
@@ -227,6 +227,23 @@
 // systems near Sol that a Power controls. Its set is recorded and trimmed as the sets above are, and holds
 // Spansh's list of the fields a system search can be sorted by, a copy of the
 // one in `spansh`'s replay set, which the server asks for before the search.
+//
+// The check of `S12`, the stations visited most in the last six hours, asserts
+// no figure and no number of rows either: each row within the distance asked
+// for, with a `sort_value` that is a number of 0 or more, and the rows in
+// falling order of it. The figure stands in `sort_value` alone, since a row's
+// `visits` holds only what a call limits, so no other property is compared
+// with it. A station for which Spansh gives no visits has no `sort_value`, and
+// fails the check: such stations stand last, after the many near Sol that have
+// the figure, and 0 is a figure like any other. Its set is recorded, trimmed
+// and completed with a copied list as `Y17`'s is.
+//
+// # What a row was matched on
+//
+// `M6` and `P4` join a station filter with an offer, and a row then shows what
+// the filter matched: their checks read the raw material trader and the human
+// technology broker off each row. The services `M6` also asks for stand on no
+// row, so its golden request and the server's own check of each row hold them.
 //
 // # The sets with fleet carriers
 //

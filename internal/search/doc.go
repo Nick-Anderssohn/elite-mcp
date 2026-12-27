@@ -8,6 +8,8 @@
 // between two systems, closed vocabularies, every limit and default,
 // validation, the check that results satisfy the query, typed errors, and the
 // `Source` interface a data source implements. Matches names through `match`.
+// It also owns the rules of the ship a route is plotted for (see "The ship of a
+// route"), whose ranges and optimal masses it asks `jumprange` for.
 //
 // # Reading typed names
 //
@@ -591,7 +593,71 @@
 // holds none of them, so a star, which never holds a genus, breaks it, and a
 // row of a query that does not read genera that holds any.
 //
+// # The ship of a route
+//
+// `CompleteRouteShip` makes the complete ship of a route, a `RouteShip`, out of
+// three things: the figures the caller typed (`TypedFigures`, each a pointer,
+// so that a given 0 is one), a drive named (`Drive`) and a ship of the
+// player's (`PlayerShip`), the last two nil for none. It holds every figure a
+// route needs with its origin, one of `AllFigureOrigins`, the name of the drive
+// used when it has one, whether the maximum fuel used is a stock figure that
+// rests on one source, and the two ranges that result, the game's MAX and the
+// one with the cargo and a full tank. Every range and every optimal mass is
+// worked out by `jumprange`, never here.
+//
+// A `PlayerShip` holds each figure as its value or a reason of
+// `AllFigureReasons`, and the drive and the hold likewise. It has no field for
+// the name or the ident of the ship, since what is sent to a source is built
+// from this package's values and those two are never sent;
+// `TestPlayerShipHasNoNameField` holds it so. `search` knows no table of
+// drives: the caller fills a `Drive`, and two are the same when their names are
+// equal.
+//
+// The ship's own drive is in force unless no ship is given; or a drive is named
+// and the ship's is another or not known; or a typed fuel power or fuel
+// multiplier differs from the ship's drive's; or all three figures of a drive
+// are typed and one differs from the ship's. A figure not known differs from
+// nothing, and a typed maximum fuel alone keeps the ship's drive, since
+// engineering can change that figure. Each figure comes from the first of
+// these that gives it:
+//
+//   - the unladen mass and the main tank: typed, the ship's;
+//   - the fuel power and the fuel multiplier: typed, the named drive's, the
+//     ship's own drive's when in force;
+//   - the maximum fuel per jump: typed, the ship's when its own drive is in
+//     force, the named drive's;
+//   - the neutron star's factor: as the fuel power, and then
+//     `DefaultNeutronFactor`, 4, when the ship's own drive is not in force;
+//   - the booster's bonus: typed, the ship's, and 0 with no ship;
+//   - the cargo: typed, the ship's, and 0, which keeps the ship's reason when a
+//     ship's hold is not known;
+//   - the optimal mass: typed, or worked out from the typed jump range, which
+//     changes nothing else and comes back as the MAX range; the ship's when its
+//     own drive is in force.
+//
+// A figure none of them gives is missing, and no stock figure is put in its
+// place: a route plotted on a guessed drive can strand the player. So a drive
+// that is not the ship's own needs a typed range or optimal mass. A stock
+// figure of a drive, the ship's own drive's included, has the drive table as
+// its origin.
+//
+// A refusal is a `*RouteShipError`, whose faults (`ShipFault`, of a kind of
+// `AllShipFaultKinds`, naming figures of `AllShipFigures`) are every one of the
+// first stage that has any: the typed figures by themselves, each outside its
+// limits and a jump range typed together with an optimal mass; a ship that is
+// not the player's or cannot be told, whatever is typed; every figure missing,
+// each with its reason, a missing optimal mass as
+// `FigureJumpRangeOrOptimalMass`; and a typed range that the booster alone
+// reaches. The limits are constants beside the package's others.
+//
+// `NeedsPlayerShip` says whether a ship of the player's has to be read: when
+// the call names one by its id, and otherwise exactly when completing the ship
+// without one would name a figure missing, which is the same code. It refuses
+// the first stage itself, so that such a call is refused before anything is
+// read. `TestNeedAgreesWithTheRefusal` walks every set of typed figures.
+//
 // # Imports
 //
-// Imports no HTTP, no MCP and no adapter.
+// Imports no HTTP, no MCP and no adapter; of the project, `match` and
+// `jumprange` alone.
 package search

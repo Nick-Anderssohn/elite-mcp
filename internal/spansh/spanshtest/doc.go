@@ -1,10 +1,11 @@
 // Package spanshtest is the replay server that stands in for Spansh in every
 // test. Serves a set of recorded files by request path and body, fails the
-// test on a request body that differs from its golden file, ignores timestamp
-// values when comparing, can re-base response timestamps for tests on the real
-// clock, and serves non-200 statuses and series of answers. It is the only
-// source of HTTP answers for test files whose package may not import
-// `net/http`. It is test support: only test files import it.
+// test on a request body, JSON or a form, that differs from its golden file,
+// ignores timestamp values when comparing JSON, can re-base response
+// timestamps for tests on the real clock, and serves non-200 statuses and
+// series of answers. It is the only source of HTTP answers for test files
+// whose package may not import `net/http`. It is test support: only test files
+// import it.
 //
 // It is the one stand-in for Spansh at every test level, and the only source
 // of HTTP answers for the test files of spansh, app and cmd/elite-mcp: those
@@ -32,6 +33,18 @@
 //	     "answers": [{"status": 503}, {"file": "responses/types.json"}]}
 //	  ]
 //	}
+//
+// A request that sends a form names its golden file under "form" in place of
+// "body". That file is JSON too, one object with a string for each field, so it
+// reads as the other golden files do:
+//
+//	{"method": "POST", "path": "/api/generic/route",
+//	 "form": "requests/routes/example.json",
+//	 "answers": [{"status": 202, "file": "responses/route_starts/queued.json"}]}
+//
+// Such a request matches when it holds exactly the fields of the file, each
+// with the same text, in any order. A form and a JSON body never match each
+// other.
 //
 // See Route for how a request is matched and how a series of answers is
 // served. A test can add or replace a route with Server.Handle, for example to

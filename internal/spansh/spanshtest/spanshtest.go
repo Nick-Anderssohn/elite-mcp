@@ -193,7 +193,7 @@ func (s *Server) match(r *http.Request, body []byte) (int, []byte, string) {
 	if len(same) == 0 {
 		return 0, nil, fmt.Sprintf("no recorded answer for %s %s", r.Method, r.URL)
 	}
-	got, err := canonicalBody(body)
+	got, err := canonicalRequest(r.Header.Get("Content-Type"), body)
 	if err != nil {
 		return 0, nil, fmt.Sprintf("%s %s: request body %q: %v", r.Method, r.URL, body, err)
 	}

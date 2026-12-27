@@ -1,0 +1,279 @@
+{
+  "count": 269,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "body_gravity": 0.242233812582849,
+      "body_has_atmosphere": true,
+      "body_has_rings": false,
+      "body_id64": 360288641144202673,
+      "body_name": "LFT 1061 A 5",
+      "body_subtype": "Icy body",
+      "body_type": "Planet",
+      "controlling_minor_faction": "The Dark Wheel",
+      "controlling_minor_faction_influence": 0.709742,
+      "controlling_minor_faction_state": "Expansion",
+      "distance": 32.6782670994807,
+      "distance_to_arrival": 284.639121,
+      "economies": [
+        {
+          "name": "Agriculture",
+          "share": 110.0
+        },
+        {
+          "name": "High Tech",
+          "share": 380.0
+        },
+        {
+          "name": "Industrial",
+          "share": 140.0
+        },
+        {
+          "name": "Military",
+          "share": 15.0
+        },
+        {
+          "name": "Terraforming",
+          "share": 100.0
+        }
+      ],
+      "government": "Democracy",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "has_shipyard": true,
+      "id": "4297313539",
+      "is_planetary": true,
+      "large_pads": 8,
+      "latitude": 0.987623,
+      "longitude": -121.894867,
+      "market": [
+        {
+          "buy_price": 2766,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 1,
+          "sell_price": 2670,
+          "supply": 5773333
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Gold",
+          "demand": 13987138,
+          "sell_price": 50966,
+          "supply": 0
+        }
+      ],
+      "market_id": 4297313539,
+      "market_updated_at": "2026-12-26T18:07:39Z",
+      "medium_pads": 8,
+      "name": "Example Expedition",
+      "outfitting_updated_at": "2026-12-26T18:07:39Z",
+      "primary_economy": "High Tech",
+      "secondary_economy": "Agriculture",
+      "shipyard_updated_at": "2026-12-26T18:07:39Z",
+      "small_pads": 8,
+      "system_controlling_power": "Edmund Mahon",
+      "system_id64": 670954562993,
+      "system_is_colonised": true,
+      "system_name": "LFT 1061",
+      "system_population": 498519361,
+      "system_power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Zemina Torval",
+        "Nakato Kaine",
+        "Jerome Archer"
+      ],
+      "system_power_state": "Fortified",
+      "system_primary_economy": "High Tech",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Industrial",
+      "system_x": 7.59375,
+      "system_y": 26.875,
+      "system_z": 16.96875,
+      "type": "Planetary Port",
+      "updated_at": "2026-12-26T18:09:22Z",
+      "visits_12h": 0,
+      "visits_24h": 2,
+      "visits_30d": 2,
+      "visits_6h": 0,
+      "visits_7d": 2,
+      "visits_all_time": 9
+    },
+    {
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Example Defense Fleet",
+      "controlling_minor_faction_influence": 0.432512,
+      "controlling_minor_faction_state": "Bust",
+      "distance": 32.4995192272132,
+      "distance_to_arrival": 61.007207,
+      "economies": [
+        {
+          "name": "Industrial",
+          "share": 50.0
+        },
+        {
+          "name": "Service",
+          "share": 999.0
+        }
+      ],
+      "government": "Corporate",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "has_shipyard": true,
+      "id": "3228029952",
+      "is_planetary": false,
+      "large_pads": 7,
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 1273521,
+          "sell_price": 1675,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Gold",
+          "demand": 2103127,
+          "sell_price": 50830,
+          "supply": 0
+        }
+      ],
+      "market_id": 3228029952,
+      "market_updated_at": "2026-12-27T07:31:33Z",
+      "medium_pads": 10,
+      "name": "Bennett Gateway",
+      "outfitting_updated_at": "2026-12-27T07:31:33Z",
+      "primary_economy": "Service",
+      "secondary_economy": "Industrial",
+      "shipyard_updated_at": "2026-12-27T07:31:33Z",
+      "small_pads": 8,
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 7505556017866,
+      "system_is_being_colonised": false,
+      "system_is_colonised": false,
+      "system_name": "Okinura",
+      "system_population": 4729900750,
+      "system_power": [
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "system_power_state": "Stronghold",
+      "system_primary_economy": "Service",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Agriculture",
+      "system_x": 11.875,
+      "system_y": 0.375,
+      "system_z": -30.25,
+      "type": "Orbis Starport",
+      "updated_at": "2026-12-27T07:31:33Z",
+      "visits_12h": 9,
+      "visits_24h": 9,
+      "visits_30d": 183,
+      "visits_6h": 7,
+      "visits_7d": 31,
+      "visits_all_time": 30133
+    },
+    {
+      "allegiance": "Alliance",
+      "controlling_minor_faction": "Nobles of Dagr",
+      "controlling_minor_faction_influence": 0.483101,
+      "distance": 37.057888625433,
+      "distance_to_arrival": 1410.062999,
+      "economies": [
+        {
+          "name": "High Tech",
+          "share": 95.0
+        },
+        {
+          "name": "Industrial",
+          "share": 165.0
+        },
+        {
+          "name": "Refinery",
+          "share": 10.0
+        }
+      ],
+      "government": "Feudal",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "has_shipyard": true,
+      "id": "4353466883",
+      "is_planetary": false,
+      "large_pads": 7,
+      "market": [
+        {
+          "buy_price": 2442,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 1,
+          "sell_price": 2358,
+          "supply": 60393
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Gold",
+          "demand": 1376686,
+          "sell_price": 51079,
+          "supply": 0
+        }
+      ],
+      "market_id": 4353466883,
+      "market_updated_at": "2026-12-25T00:37:01Z",
+      "medium_pads": 14,
+      "name": "Example Horizons",
+      "outfitting_updated_at": "2026-12-07T20:50:14Z",
+      "primary_economy": "Industrial",
+      "secondary_economy": "High Tech",
+      "shipyard_updated_at": "2026-12-07T20:50:14Z",
+      "small_pads": 7,
+      "state": "Construction",
+      "system_controlling_power": "Nakato Kaine",
+      "system_id64": 7267487393193,
+      "system_is_colonised": true,
+      "system_name": "Caer Bran",
+      "system_population": 217737097,
+      "system_power": [
+        "Edmund Mahon",
+        "Yuri Grom",
+        "Nakato Kaine",
+        "Jerome Archer"
+      ],
+      "system_power_state": "Stronghold",
+      "system_primary_economy": "Industrial",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "High Tech",
+      "system_x": -31.28125,
+      "system_y": 14.3125,
+      "system_z": 13.78125,
+      "type": "Orbis Starport",
+      "updated_at": "2026-12-25T00:37:01Z",
+      "visits_12h": 0,
+      "visits_24h": 0,
+      "visits_30d": 15,
+      "visits_6h": 0,
+      "visits_7d": 1,
+      "visits_all_time": 316
+    }
+  ]
+}

@@ -175,7 +175,7 @@
 // {"value": ["<name>"]}`, the name checked against the commodity list, and the
 // ranges `supply` and `buy_price`, each only when given. The filter goes
 // beside the `market_updated_at` range of the window, the `type` list, the
-// sort by distance and the station filters the query asks for; a query without
+// sort and the station filters the query asks for; a query without
 // its window is the caller's bug, as a market query's is. The filter of a
 // named commodity stays `market`, in its own shape, so its request has no new
 // key.
@@ -384,49 +384,98 @@
 // sorts by the next one. So a field is asked for only while Spansh's own list
 // of sortable fields holds it, and `search` checks the order of every page.
 //
-// All of it is in `sort.go`. `systemSortFields` maps each order of a system
-// search (`search.SystemOrder`) to Spansh's field and to the way the field's key
-// is read from a row. `sortKeys` is the one place the two keys of a sort are
-// written: `[{"<field>": {"direction": "desc"}}, {"distance": {"direction":
-// "asc"}}]`, the direction asked for in the first and always nearest first in
-// the second; by distance, one key, `asc` or `desc`. It asks the list for the
-// field before it writes it, and a field the list lacks is a
-// `*search.SourceOrderMissingError`, with no search sent. A station search still
-// writes its sort from `sortRules`, and a body and a star search `nearestFirst`.
+// What every sorted search shares is in `sort.go`, and what is a station
+// search's own in `station_sort.go`. `systemSortFields` maps each order of a
+// system search (`search.SystemOrder`) to Spansh's field and to the way the
+// field's key is read from a row. `sortKeys` is the one place the two keys of
+// a sort are written: `[{"<field>": {"direction": "desc"}}, {"distance":
+// {"direction": "asc"}}]`, the direction asked for in the first and always
+// nearest first in the second; by distance, one key, `asc` or `desc`. It asks
+// the list for the field before it writes it, and a field the list lacks is a
+// `*search.SourceOrderMissingError`, with no search sent. A body and a star
+// search write `nearestFirst`.
 //
-// The list is `GET /api/systems/sortable_fields`, `{"fields": [{"field":
-// "<name>", "type": "<type>"}, ...]}`: its names stand under `fields` and not
-// under `values`, so it is no value list and none of `listFields`. It is asked
-// for by the first order but distance of the process, before its search, and
-// kept by its path as the value lists are kept: one request for all callers, and
-// an answer that fails, does not decode, lists nothing or holds an entry with no
-// name is not kept. A search by distance never asks for it. A `sortableList` is
-// one kind of search's list, so that another kind can join with its own.
+// Each kind of search has a mapping of its own, though the fields of two can
+// have one name: an order added to one touches no other. A station search's
+// (`search.StationSort`) is `stationSortFields` for the orders by a field of a
+// row's own, `stationEntryFields` for those that take a name, and
+// `marketSortField` for the two by a figure of the query's commodity, `price`
+// and `quantity`, whose field depends on the side of the trade:
+// `market_buy_price` or `market_sell_price`, and `market_supply` or
+// `market_demand`. `stationOrderOf` picks the one a query is by.
 //
-// What a row was sorted by, its `search.SortValue`, is read by `decodeSortValues`
-// from the key Spansh sorted by and from no other field of the row, for a search
-// by any order but distance alone, so no other search can fail on a key that
-// only sorting needs, such as `body_count` or `region`. A missing key, null, an
-// empty word and an empty list are no value; 0 is one. Spansh gives none of the
-// three control figures of a system no Power controls, so such a row has no
-// value there, whatever `search.SystemInfo` holds. A word is Spansh's own, never
-// the domain's for it; the control progress is Spansh's fraction times 100; a
-// list, `power`, gives the entry Spansh sorts by, the lowest by its bytes when
-// ascending and the highest when descending. A key of another type is a
-// `*search.SourceContractError` that names the row.
+// A field Spansh sorts by one named entry of a list for, an economy's share or
+// a commodity's figure, has the shape `[{"economies": [{"name": "Refinery",
+// "direction": "asc"}]}, {"distance": {"direction": "asc"}}]`, which `byEntry`
+// alone writes, whatever the name is of. The name is checked first against the
+// list of its vocabulary, `economies` for `search.VocabEconomy`, a simple
+// list, or `market` for a commodity, so none Spansh does not list is sent. By
+// price, in either direction, the key stands alone with no second one and the
+// list of sortable fields is not asked for, as it was before there were other
+// orders.
 //
-// The recorded list is `responses/sortable_fields/systems.json`, and
-// `sortedSystemCases` are the recorded sorted searches, whose rows between them
-// hold a value for each of the 25 orders. `TestEverySortableFieldIsCovered`
-// holds every field of a recorded list to be an order of each tool of its kind,
-// by the adapter's own mapping, or to stand with a reason in the table of
-// `docs/features.md`, "Sort orders of Spansh no search offers", never both and
-// never neither. `compareSortable` compares a recorded list with Spansh's of
-// today: a field an order uses that is gone is a failure, and a new field, or a
-// field with a reason that is gone, a note; `TestLiveSortableFields` makes the
-// comparison. `TestLiveSortedSystems` asks the real Spansh for one order of each
-// kind of value. A kind of search joins the check and the comparison by its
-// recorded list and its tools in `sortedKinds`.
+// The lists are `GET /api/systems/sortable_fields` and `GET
+// /api/stations/sortable_fields`, each `{"fields": [{"field": "<name>",
+// "type": "<type>"}, ...]}`: the names stand under `fields` and not under
+// `values`, so neither is a value list nor one of `listFields`. Each is asked
+// for by the first order of its kind of search but distance and price of the
+// process, before its search, and kept by its path as the value lists are
+// kept: one request for all callers, and an answer that fails, does not
+// decode, lists nothing or holds an entry with no name is not kept. A search
+// by distance or by price never asks for one. A `sortableList` is one kind of
+// search's list, so that another kind can join with its own.
+//
+// What a row was sorted by, its `search.SortValue`, is read by
+// `decodeSortValues` from the key Spansh sorted by and from no other field of
+// the row, for a search by any order but distance and price alone, so no other
+// search can fail on a key that only sorting needs, such as `body_count` or
+// `region`. A missing key, null, an empty word and an empty list are no value;
+// 0 is one. Spansh gives none of the three control figures of a system no
+// Power controls, so such a row has no value there, whatever
+// `search.SystemInfo` holds. A word is Spansh's own, never the domain's for
+// it, so a station's `government` is `Anarchy` there and `criminal` on the
+// row; the control progress and a faction's influence are Spansh's fraction
+// times 100; a list of words, `power` or `system_power`, gives the entry
+// Spansh sorts by, the lowest by its bytes when ascending and the highest when
+// descending. By one entry of a list, `readEntry` finds the first of that name
+// in the row's list, `economies` or `market`, and takes its figure; a list
+// without the entry, and an entry without the figure, are no value. A key of
+// another type is a `*search.SourceContractError` that names the row.
+//
+// The recorded lists are `responses/sortable_fields/systems.json` and
+// `stations.json`, and `sortedSystemCases` and `sortedStationCases` are the
+// recorded sorted searches. The rows of the first hold between them a value
+// for each of the 25 orders of a system search. Of the 42 of a station search
+// and `quantity`, each has a recorded row, among all the station answers, that
+// it is read from (`TestStationSortValues`), but `carrier_name`, whose row is
+// made up in the test, since no real carrier may be recorded.
+// `TestEverySortableFieldIsCovered` holds every field of a recorded list to be
+// an order of each tool of its kind, by the adapter's own mapping, or to stand
+// with a reason in the table of `docs/features.md`, "Sort orders of Spansh no
+// search offers", never both and never neither; `price` and `quantity` each
+// stand for two fields. `compareSortable` compares a recorded list with
+// Spansh's of today: a field an order uses that is gone is a failure, and a
+// new field, or a field with a reason that is gone, a note;
+// `TestLiveSortableFields` makes the comparison. `TestLiveSortedSystems` asks
+// the real Spansh for one order of each kind of value, and
+// `TestLiveSortedStations` for each recorded station search again. A kind of
+// search joins the check and the comparison by its recorded list and its tools
+// in `sortedKinds`.
+//
+// # Visit figures
+//
+// A limit on one of a station's visit figures (`search.VisitLimit`) is a range
+// under the figure's own name, `"visits_6h": {"comparison": "<=>", "value":
+// [5, 20]}`, an open least sent as 0 and an open most as `search.MaxVisits`,
+// 999999999 (`visitsBetween`). Spansh finds no station without the figure by
+// such a range. It is written beside any offer the query asks for, and only
+// for a figure the query limits.
+//
+// The figures a query's limits name are read from each row by `decodeVisits`
+// into `search.Station.Visits`, a figure Spansh does not give left out and
+// never read as 0; `search` checks and trims them. No other search reads them,
+// so a figure Spansh writes otherwise one day fails only a search that limits
+// or sorts by it, and never a plain one or that of one station's market.
 //
 // # Route plots
 //

@@ -169,6 +169,20 @@ func priceFrom(least *int) *rangeFilter[float64] {
 	return between(float64(*least), search.MaxPriceCR)
 }
 
+// visitsBetween builds the range of a limit on a visit figure: an open least is
+// 0, and an open most search.MaxVisits. Spansh finds no station without the
+// figure by one, whatever its ends.
+func visitsBetween(least, most *float64) *rangeFilter[float64] {
+	f := between[float64](0, search.MaxVisits)
+	if least != nil {
+		f.min = *least
+	}
+	if most != nil {
+		f.max = *most
+	}
+	return f
+}
+
 // namedEntry is one entry of a combined field such as services:
 // {"name": {"value": [...]}}. Two entries in one list must both match; two
 // values in one entry match either.
@@ -578,13 +592,13 @@ func populationAtLeast(min int64) *rangeFilter[float64] {
 }
 
 // sortKey is one sort key, in one of two shapes. By a field:
-// {"<field>": {"direction": "asc"}}. By a field of one commodity's market
-// entry, such as its price:
-// {"<field>": [{"name": "<commodity>", "direction": "asc"}]}.
+// {"<field>": {"direction": "asc"}}. By one entry of a list, such as the price
+// of one commodity or the share of one economy:
+// {"<field>": [{"name": "<entry>", "direction": "asc"}]}.
 type sortKey struct {
 	field, direction string
-	commodity        string
-	perCommodity     bool
+	entry            string
+	named            bool
 }
 
 // byField builds a sort by a field.
@@ -592,22 +606,29 @@ func byField(field, direction string) sortKey {
 	return sortKey{field: field, direction: direction}
 }
 
-// byCommodity builds a sort by a field of commodity's market entry.
-func byCommodity(field, direction, commodity string) sortKey {
-	return sortKey{field: field, direction: direction, commodity: commodity, perCommodity: true}
+// byEntry builds a sort by the entry of a list that is named entry. It is the
+// one builder of a sort that takes a name, whatever the name is of.
+func byEntry(field, direction, entry string) sortKey {
+	return sortKey{field: field, direction: direction, entry: entry, named: true}
 }
+
+// nearestFirst is the sort by distance from the reference system, nearest
+// first: the one sort of a body search and a star search, and the second key of
+// a search by any order but distance and price, which puts rows of one value
+// nearest first (see sortKeys).
+var nearestFirst = byField(distanceField, "asc")
 
 func (k sortKey) MarshalJSON() ([]byte, error) {
 	type direction struct {
 		Direction string `json:"direction"`
 	}
-	type named struct {
+	type entry struct {
 		Name      string `json:"name"`
 		Direction string `json:"direction"`
 	}
 	var value any = direction{k.direction}
-	if k.perCommodity {
-		value = []named{{k.commodity, k.direction}}
+	if k.named {
+		value = []entry{{k.entry, k.direction}}
 	}
 	return json.Marshal(map[string]any{k.field: value})
 }
@@ -653,7 +674,37 @@ type stationFilters struct {
 	ProhibitedCommodities []namedEntry `json:"prohibited_commodities,omitempty"`
 	// UpdatedAt is the range the station's record was last updated in.
 	UpdatedAt *rangeFilter[rangeTime] `json:"updated_at,omitempty"`
-	Type      *groupFilter            `json:"type"`
+	// The seven visit figures, each a range (see visitsBetween and visits).
+	Visits6h      *rangeFilter[float64] `json:"visits_6h,omitempty"`
+	Visits12h     *rangeFilter[float64] `json:"visits_12h,omitempty"`
+	Visits24h     *rangeFilter[float64] `json:"visits_24h,omitempty"`
+	Visits7d      *rangeFilter[float64] `json:"visits_7d,omitempty"`
+	Visits30d     *rangeFilter[float64] `json:"visits_30d,omitempty"`
+	VisitsAllTime *rangeFilter[float64] `json:"visits_all_time,omitempty"`
+	Trending24h   *rangeFilter[float64] `json:"trending_24h,omitempty"`
+	Type          *groupFilter          `json:"type"`
+}
+
+// visits returns where the filter on figure stands in f, or nil for a figure
+// that has none.
+func (f *stationFilters) visits(figure search.VisitFigure) **rangeFilter[float64] {
+	switch figure {
+	case search.FigureVisits6h:
+		return &f.Visits6h
+	case search.FigureVisits12h:
+		return &f.Visits12h
+	case search.FigureVisits24h:
+		return &f.Visits24h
+	case search.FigureVisits7d:
+		return &f.Visits7d
+	case search.FigureVisits30d:
+		return &f.Visits30d
+	case search.FigureVisitsAllTime:
+		return &f.VisitsAllTime
+	case search.FigureTrending24h:
+		return &f.Trending24h
+	}
+	return nil
 }
 
 // stationSearch is the body of a station search request.

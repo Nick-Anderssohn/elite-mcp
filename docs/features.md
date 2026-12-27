@@ -53,13 +53,17 @@ Every field that a row of `find_stations`, `find_commodity_markets`, `find_ships
 
 ## Sort orders of Spansh no search offers
 
-A search sorts by every field that Spansh was shown to sort it by: the owner's rule of 2026-12-27. Spansh keeps a list of the fields it can sort by for each kind of search, and a field on it that a search does not offer stands here with what was seen of it. `TestEverySortableFieldIsCovered` holds the recorded list to the orders and to this table: it fails on a field with neither an order nor a reason, and on one with both. The rule covers `find_systems`. The other searches do not take these orders yet, so nothing stands here of them.
+A search sorts by every field that Spansh was shown to sort it by: the owner's rule of 2026-12-27. Spansh keeps a list of the fields it can sort by for each kind of search, and a field on it that a search does not offer stands here with what was seen of it. `TestEverySortableFieldIsCovered` holds the recorded list to the orders and to this table: it fails on a field with neither an order nor a reason, and on one with both. The rule covers `find_systems` and the three station searches, `find_stations`, `find_commodity_markets` and `find_ships_and_modules`. Only `find_bodies` and `find_stars` do not take these orders yet, so nothing stands here of them.
 
 | Tools | Spansh's field | Why |
 |---|---|---|
 | `find_systems` | `bodies`, `landmarks`, `minor_faction_presences`, `stations`, `synthesis_recipes` | A list, which Spansh ignores: a sort by one of the five without a name is refused, and one with a name gives the same rows in the same order whichever of the five is asked. |
 | `find_systems` | `state`, `thargoid_war_days_remaining`, `thargoid_war_ports_remaining`, `thargoid_war_progress` | Nothing to sort by: over the whole galaxy, no system had a value on 2026-12-27. |
 | `find_systems` | `thargoid_war_failure_state`, `thargoid_war_state`, `thargoid_war_success_state` | Nothing to sort by: the value was `None` for every system of the galaxy on 2026-12-27. |
+| `find_stations`, `find_commodity_markets`, `find_ships_and_modules` | `modules`, `ships`, `services`, `prohibited_commodities`, `import_commodities`, `export_commodities` | A list, which Spansh ignores: a sort by one of the six gave the same rows in both directions on 2026-12-27. |
+| `find_stations`, `find_commodity_markets`, `find_ships_and_modules` | `marketplace` | Nothing to sort by: a sort by it gave no row a value on 2026-12-27. |
+| `find_stations`, `find_commodity_markets`, `find_ships_and_modules` | `body_name` | Spansh cannot sort by it: such a search was answered with an error, HTTP 500, on 2026-12-27. |
+| `find_stations`, `find_ships_and_modules` | `market_buy_price`, `market_sell_price`, `market_supply`, `market_demand` | A figure of one commodity, and this search names none. `find_commodity_markets` sorts by the four, as `price` and `quantity`. |
 
 ## Not in the game's files
 

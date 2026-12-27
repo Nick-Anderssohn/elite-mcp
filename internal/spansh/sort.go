@@ -41,6 +41,17 @@ type sortField struct {
 	read func(raw json.RawMessage, d search.SortDirection) (search.SortValue, error)
 }
 
+// spanshOrder is the order of one search at Spansh, for a kind of search with
+// orders by an entry of a list.
+type spanshOrder struct {
+	field string // Spansh's field
+	entry string // the entry of a list it is sorted by; "" for a field of its own
+	// value is the key of a row that holds what it was sorted by, and how it is
+	// read. Its read is nil for distance and price: the domain checks those from
+	// the row's own distance and offer, so no value is read for them.
+	value sortField
+}
+
 // systemSortFields maps each order of a system search to Spansh's field.
 var systemSortFields = map[search.SystemOrder]sortField{
 	search.SystemOrderDistance:                 {name: distanceField},
@@ -122,6 +133,25 @@ func (c *Client) sortKeys(ctx context.Context, list sortableList, order, field, 
 		first = byEntry(field, direction, entry)
 	}
 	return []sortKey{first, nearestFirst}, nil
+}
+
+// sortNameListed checks that name, the name of an order that takes one of v, is
+// a name of v's list, and nothing for an order that takes none, whose v is "".
+// One that is not did not come through Names: the caller's bug, so not a
+// contract error. It is checked before a sort key is written, so a name Spansh
+// does not list is never sent.
+func (c *Client) sortNameListed(ctx context.Context, v search.OpenVocabulary, name string) error {
+	if v == "" {
+		return nil
+	}
+	names, err := c.Names(ctx, v)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(names, name) {
+		return fmt.Errorf("spansh: %q is no %s Spansh lists; was it resolved through Names?", name, v)
+	}
+	return nil
 }
 
 // noDirection is the error for a direction Spansh has no word for, the caller's

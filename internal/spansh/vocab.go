@@ -378,7 +378,8 @@ var injectionStrengths = map[search.InjectionGrade]float64{
 	search.GradePremium:  2,
 }
 
-// vocabFields is the value list that holds each open vocabulary's names.
+// vocabFields is the value list that holds each open vocabulary's names, in one
+// case among others (see vocabWithout).
 // Hotspot minerals come from ring_signals, not from signals, which also
 // holds the surface signal kinds. Power names come from controlling_power,
 // and faction states from the states of minor_faction_presences. Station
@@ -401,6 +402,16 @@ var vocabFields = map[search.OpenVocabulary]listField{
 	search.VocabSpectralClass:       fieldSpectralClass,
 	search.VocabLuminosityClass:     fieldLuminosityClass,
 	search.VocabEconomy:             fieldEconomies,
+	search.VocabAtmosphereGas:       fieldAtmosphereComposition,
+	search.VocabSolidPart:           fieldSolidComposition,
+	search.VocabSurfaceSignal:       fieldSignals,
+}
+
+// vocabWithout is, for an open vocabulary whose list in vocabFields mixes its
+// names with others, the list of the others, which Names leaves out: Spansh's
+// signals hold the kinds of surface signal and the minerals of ring_signals.
+var vocabWithout = map[search.OpenVocabulary]listField{
+	search.VocabSurfaceSignal: fieldRingSignals,
 }
 
 // classOf returns the class of a station of Spansh's type t.

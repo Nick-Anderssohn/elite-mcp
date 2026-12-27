@@ -1,0 +1,296 @@
+{
+  "count": 3743,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "arg_of_periapsis": 323.694358,
+      "ascending_node": 9.544926,
+      "atmosphere": "No atmosphere",
+      "atmosphere_composition": [
+        {
+          "name": "Helium",
+          "share": 30.67547
+        },
+        {
+          "name": "Hydrogen",
+          "share": 69.324524
+        }
+      ],
+      "axis_tilt": 0.092462,
+      "body_id": 45,
+      "distance": 18.5553963680381,
+      "distance_to_arrival": 2481.817017,
+      "earth_masses": 98.843849,
+      "estimated_mapping_value": 17353,
+      "estimated_scan_value": 4004,
+      "gravity": 2.29142122973386,
+      "id": "1621305332900832689",
+      "id64": 1621305332900832689,
+      "is_landable": false,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": false,
+      "mean_anomaly": 148.933369,
+      "name": "Luyten 347-14 8",
+      "orbital_eccentricity": 0.000689,
+      "orbital_inclination": 0.304718,
+      "orbital_period": 6071.2554388576,
+      "orbital_synchronicity": 6068.46002476223,
+      "parents": [
+        {
+          "id64": 9467047454129,
+          "subtype": "M (Red dwarf) Star",
+          "type": "Star"
+        }
+      ],
+      "radius": 41870.58,
+      "reserve_level": "Depleted",
+      "rings": [
+        {
+          "inner_radius": 69086000.0,
+          "mass": 35970000000.0,
+          "name": "Luyten 347-14 8 A Ring",
+          "outer_radius": 169260000.0,
+          "signal_count": 1,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Void Opal"
+            }
+          ],
+          "signals_updated_at": "2026-03-19T10:29:16Z",
+          "type": "Icy"
+        },
+        {
+          "inner_radius": 2246200000.0,
+          "mass": 382360000000.0,
+          "name": "Luyten 347-14 8 B Ring",
+          "outer_radius": 8960000000.0,
+          "type": "Icy"
+        }
+      ],
+      "rotational_period": 2.79541409537037,
+      "semi_major_axis": 4.97059861459161,
+      "subtype": "Class I gas giant",
+      "surface_pressure": 0.0,
+      "surface_temperature": 59.56197,
+      "system_controlling_power": "Yuri Grom",
+      "system_id64": 9467047454129,
+      "system_name": "Luyten 347-14",
+      "system_power_state": "Exploited",
+      "system_region": "Inner Orion Spur",
+      "system_x": 2.21875,
+      "system_y": -7.53125,
+      "system_z": 16.8125,
+      "terraforming_state": "Not terraformable",
+      "type": "Planet",
+      "updated_at": "2026-11-29T19:15:57Z",
+      "volcanism_type": "No volcanism"
+    },
+    {
+      "arg_of_periapsis": 312.759734,
+      "ascending_node": -120.869353,
+      "atmosphere": "No atmosphere",
+      "atmosphere_composition": [
+        {
+          "name": "Helium",
+          "share": 27.711916
+        },
+        {
+          "name": "Hydrogen",
+          "share": 72.288078
+        }
+      ],
+      "axis_tilt": 0.338048,
+      "body_id": 27,
+      "distance": 17.5180152807046,
+      "distance_to_arrival": 1718.971229,
+      "earth_masses": 70.346436,
+      "estimated_mapping_value": 16683,
+      "estimated_scan_value": 3850,
+      "gravity": 1.03132191291934,
+      "id": "972795782652568993",
+      "id64": 972795782652568993,
+      "is_landable": false,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": false,
+      "mean_anomaly": 217.001435,
+      "name": "G 99-49 4",
+      "orbital_eccentricity": 0.000928,
+      "orbital_inclination": 0.06703,
+      "orbital_period": 3718.55035148285,
+      "orbital_synchronicity": 3717.64048755139,
+      "parents": [
+        {
+          "id64": 18263140541857,
+          "subtype": "M (Red dwarf) Star",
+          "type": "Star"
+        }
+      ],
+      "radius": 52651.472,
+      "reserve_level": "Low",
+      "rings": [
+        {
+          "inner_radius": 509770000.0,
+          "mass": 7230000000000.0,
+          "name": "G 99-49 4 A Ring",
+          "outer_radius": 5138200000.0,
+          "signal_count": 1,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Bromellite"
+            }
+          ],
+          "signals_updated_at": "2026-12-26T06:15:13Z",
+          "type": "Icy"
+        }
+      ],
+      "rotational_period": 0.909863931458333,
+      "semi_major_axis": 3.4422475505594,
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2021-08-22T16:04:11Z",
+      "subtype": "Class I gas giant",
+      "surface_pressure": 0.0,
+      "surface_temperature": 59.959446,
+      "system_controlling_power": "Yuri Grom",
+      "system_id64": 18263140541857,
+      "system_name": "G 99-49",
+      "system_power_state": "Fortified",
+      "system_region": "Inner Orion Spur",
+      "system_x": 7.15625,
+      "system_y": -3.09375,
+      "system_z": -15.6875,
+      "terraforming_state": "Not terraformable",
+      "type": "Planet",
+      "updated_at": "2026-12-27T00:45:06Z"
+    },
+    {
+      "arg_of_periapsis": 127.836491,
+      "ascending_node": -79.225376,
+      "atmosphere": "No atmosphere",
+      "atmosphere_composition": [
+        {
+          "name": "Helium",
+          "share": 27.422356
+        },
+        {
+          "name": "Hydrogen",
+          "share": 72.577637
+        }
+      ],
+      "axis_tilt": 0.693355,
+      "body_id": 14,
+      "distance": 12.3944370712227,
+      "distance_to_arrival": 710.599318,
+      "earth_masses": 668.34906,
+      "estimated_mapping_value": 22091,
+      "estimated_scan_value": 5098,
+      "gravity": 4.76362434995411,
+      "id": "504410426289759649",
+      "id64": 504410426289759649,
+      "is_landable": false,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": false,
+      "mean_anomaly": 52.126466,
+      "name": "Luyten's Star 3",
+      "orbital_eccentricity": 0.000161,
+      "orbital_inclination": 0.022867,
+      "orbital_period": 1193.19282196186,
+      "orbital_synchronicity": 1191.94162513899,
+      "parents": [
+        {
+          "id64": 7268024264097,
+          "subtype": "M (Red dwarf) Star",
+          "type": "Star"
+        }
+      ],
+      "radius": 75512.616,
+      "reserve_level": "Common",
+      "rings": [
+        {
+          "inner_radius": 116470000.0,
+          "mass": 2482300000000.0,
+          "name": "Luyten's Star 3 A Ring",
+          "outer_radius": 304380000.0,
+          "type": "Icy"
+        },
+        {
+          "inner_radius": 760800000.0,
+          "mass": 631790000000.0,
+          "name": "Luyten's Star 3 B Ring",
+          "outer_radius": 3043200000.0,
+          "type": "Icy"
+        }
+      ],
+      "rotational_period": 1.25119682287037,
+      "semi_major_axis": 1.42417373057681,
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-08-19T02:39:28Z",
+      "subtype": "Class I gas giant",
+      "surface_pressure": 0.0,
+      "surface_temperature": 141.031952,
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 7268024264097,
+      "system_name": "Luyten's Star",
+      "system_power_state": "Stronghold",
+      "system_region": "Inner Orion Spur",
+      "system_x": 6.5625,
+      "system_y": 2.34375,
+      "system_z": -10.25,
+      "terraforming_state": "Not terraformable",
+      "type": "Planet",
+      "updated_at": "2026-12-27T15:26:49Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 30,
+        "min": 0
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "rings_outer_radius": {
+          "direction": "desc"
+        }
+      },
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "F08EE18C-020D-11F2-895E-ED751269008F",
+  "size": 3
+}

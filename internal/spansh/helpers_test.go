@@ -365,6 +365,10 @@ func recordedSource(t testing.TB) *querySource {
 	names := map[search.OpenVocabulary][]string{}
 	for v, field := range vocabFields {
 		names[v] = recordedList(t, field)
+		if without, ok := vocabWithout[v]; ok {
+			others := recordedList(t, without)
+			names[v] = slices.DeleteFunc(names[v], func(name string) bool { return slices.Contains(others, name) })
+		}
 	}
 	return &querySource{names: names}
 }

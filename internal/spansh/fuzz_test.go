@@ -195,7 +195,7 @@ func FuzzDecodeStations(f *testing.F) {
 // seedOrder is the order, the direction and, for a figure of commodity, the side
 // that n picks: the orders come first, then the directions, then the sides, so a
 // small n is an ascending order by its place in search.AllStationSorts.
-func seedOrder(t *testing.T, n uint8, commodity string) (stationOrder, search.SortDirection) {
+func seedOrder(t *testing.T, n uint8, commodity string) (spanshOrder, search.SortDirection) {
 	orders, directions, sides := search.AllStationSorts(), search.AllSortDirections(), search.AllTradeSides()
 	i := int(n)
 	q := search.StationQuery{Sort: search.SortOrder[search.StationSort]{By: orders[i%len(orders)], Name: "Refinery"}}
@@ -292,17 +292,22 @@ var writtenStationAnswers = []string{
 // the domain knows or none, and genera each of the domain's set, none twice.
 // It decodes each input both ways, for a query that reads genera and for one
 // that does not: the second never holds a genus and fails on no answer the
-// first decodes, and the two give the same rows apart from their genera.
+// first decodes, and the two give the same rows apart from their genera. It
+// also reads what each row was sorted by, for one order, which which picks (see
+// fuzzedBodySort): one value for each row.
 func FuzzDecodeBodies(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindBodies) {
-		f.Add(s.data)
+		for i := range search.AllBodyOrders() {
+			f.Add(s.data, uint8(i))
+		}
 	}
 	// The recorded answers with genera hold neither a repeated nor an
 	// unknown name, nor a genuses of another shape; these written ones do.
 	for _, data := range writtenBodyAnswers {
-		f.Add([]byte(data))
+		f.Add([]byte(data), uint8(0))
 	}
-	f.Fuzz(func(t *testing.T, data []byte) {
+	f.Fuzz(func(t *testing.T, data []byte, which uint8) {
+		sorted, sortedErr := fuzzedBodySort(t, data, which)
 		withGenera, generaErr := decodeBodies(data, true)
 		if generaErr != nil {
 			var ce *search.SourceContractError
@@ -326,6 +331,9 @@ func FuzzDecodeBodies(f *testing.F) {
 		}
 		if page.Bodies == nil {
 			t.Error("rows are nil, not an empty list")
+		}
+		if sortedErr == nil && sorted != nil && len(sorted) != len(page.Bodies) {
+			t.Errorf("%d sort values for %d rows", len(sorted), len(page.Bodies))
 		}
 		for i, b := range page.Bodies {
 			if b.Genera != nil {
@@ -366,6 +374,40 @@ func FuzzDecodeBodies(f *testing.F) {
 			}
 		}
 	})
+}
+
+// fuzzedBodySort reads what each row of data was sorted by, for the order and
+// the direction which picks, by the body search's list, which holds every order
+// of a star search too. It checks that a failure is a contract error with no
+// value beside it, and that no value is an empty word; by distance there is
+// none.
+func fuzzedBodySort(t *testing.T, data []byte, which uint8) ([]search.SortValue, error) {
+	t.Helper()
+	orders, directions := search.AllBodyOrders(), search.AllSortDirections()
+	o := search.SortOrder[search.BodyOrder]{
+		By:        orders[int(which)%len(orders)],
+		Direction: directions[int(which)/len(orders)%len(directions)],
+	}
+	o.Name = map[search.OpenVocabulary]string{
+		search.VocabMaterial: "Iron", search.VocabRingHotspot: "Painite", search.VocabAtmosphereGas: "Helium",
+		search.VocabSolidPart: "Rock", search.VocabSurfaceSignal: "Human",
+	}[o.By.NameVocabulary()]
+	sorted, err := decodeBodySortValues(data, o)
+	if err != nil {
+		var ce *search.SourceContractError
+		if !errors.As(err, &ce) || sorted != nil {
+			t.Fatalf("error %v (%T) is not a contract error, or has %d values beside it", err, err, len(sorted))
+		}
+	}
+	if o.By == search.BodyOrderDistance && sorted != nil {
+		t.Errorf("%d values of a search by distance", len(sorted))
+	}
+	for i, v := range sorted {
+		if w, ok := v.Word(); ok && w == "" {
+			t.Errorf("row %d was sorted by an empty word", i)
+		}
+	}
+	return sorted, err
 }
 
 // writtenBodyAnswers are body search answers written by hand, with made-up
@@ -508,12 +550,16 @@ func FuzzDecodeSystems(f *testing.F) {
 // a kind of the domain's closed set, the one its subtype maps to, or none for
 // a subtype the mapping lacks. Its seeds are the body search answers, the
 // star answers among them: a star search is a body search, and its answers
-// are kept in the same folder.
+// are kept in the same folder. It also reads what each row was sorted by, as
+// FuzzDecodeBodies does.
 func FuzzDecodeStars(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindBodies) {
-		f.Add(s.data)
+		for i := range search.AllBodyOrders() {
+			f.Add(s.data, uint8(i))
+		}
 	}
-	f.Fuzz(func(t *testing.T, data []byte) {
+	f.Fuzz(func(t *testing.T, data []byte, which uint8) {
+		sorted, sortedErr := fuzzedBodySort(t, data, which)
 		page, err := decodeStars(data)
 		if err != nil {
 			var ce *search.SourceContractError
@@ -530,6 +576,9 @@ func FuzzDecodeStars(f *testing.F) {
 		}
 		if page.Stars == nil {
 			t.Error("rows are nil, not an empty list")
+		}
+		if sortedErr == nil && sorted != nil && len(sorted) != len(page.Stars) {
+			t.Errorf("%d sort values for %d rows", len(sorted), len(page.Stars))
 		}
 		for _, s := range page.Stars {
 			if s.Kind != "" && !slices.Contains(search.AllStarKinds(), s.Kind) {
@@ -849,7 +898,7 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindFactionNames
 	case strings.HasPrefix(r.Path, systemFieldValuesPath):
 		return kindSystemFieldValues
-	case r.Path == sortableSystems.path, r.Path == sortableStations.path:
+	case r.Path == sortableSystems.path, r.Path == sortableStations.path, r.Path == sortableBodies.path:
 		return kindSortableFields
 	case r.Path == routeStartPath:
 		return kindRouteStarts

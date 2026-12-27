@@ -1,0 +1,26 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 150
+    }
+  },
+  "sort": [
+    {
+      "atmosphere_composition": [
+        {
+          "name": "Carbon dioxide",
+          "direction": "asc"
+        }
+      ]
+    },
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 25,
+  "page": 0,
+  "reference_system": "Sol"
+}

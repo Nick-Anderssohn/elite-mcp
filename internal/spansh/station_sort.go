@@ -104,26 +104,16 @@ func marketSortField(by search.StationSort, side search.TradeSide) (field entryF
 	return entryField{name: "market_" + value, list: "market", entryName: "commodity", value: value}, true
 }
 
-// stationOrder is the order of one station search at Spansh.
-type stationOrder struct {
-	field string // Spansh's field
-	entry string // the entry of a list it is sorted by; "" for a field of its own
-	// value is the key of a row that holds what it was sorted by, and how it is
-	// read. Its read is nil for distance and price: the domain checks those from
-	// the row's own distance and offer, so no value is read for them.
-	value sortField
-}
-
 // stationOrderOf returns the order of q. An order with no field, one by a
 // figure of a commodity with no market part among them, is the caller's bug,
 // not a contract error: Normalize lets none through.
-func stationOrderOf(q search.StationQuery) (stationOrder, error) {
+func stationOrderOf(q search.StationQuery) (spanshOrder, error) {
 	by, side := q.Sort.By, search.TradeSide("")
 	if q.Market != nil {
 		side = q.Market.Side
 	}
 	if f, ok := stationSortFields[by]; ok {
-		return stationOrder{field: f.name, value: f}, nil
+		return spanshOrder{field: f.name, value: f}, nil
 	}
 	if f, ok := stationEntryFields[by]; ok {
 		return f.of(q.Sort.Name), nil
@@ -135,12 +125,12 @@ func stationOrderOf(q search.StationQuery) (stationOrder, error) {
 		}
 		return o, nil
 	}
-	return stationOrder{}, fmt.Errorf("spansh: no field for the station order %q with the side %q; was the query normalised?", by, side)
+	return spanshOrder{}, fmt.Errorf("spansh: no field for the station order %q with the side %q; was the query normalised?", by, side)
 }
 
 // of returns the order by the entry of f named entry.
-func (f entryField) of(entry string) stationOrder {
-	return stationOrder{field: f.name, entry: entry, value: sortField{f.list, readEntry(f.entryName, f.value, entry)}}
+func (f entryField) of(entry string) spanshOrder {
+	return spanshOrder{field: f.name, entry: entry, value: sortField{f.list, readEntry(f.entryName, f.value, entry)}}
 }
 
 // decodeVisits reads the visit figures of each row of data, a station search's

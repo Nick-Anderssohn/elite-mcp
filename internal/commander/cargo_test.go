@@ -428,3 +428,35 @@ func TestCargoCapacityComesFromTheLoadout(t *testing.T) {
 		}
 	})
 }
+
+func TestCargoGivesTheShipFlown(t *testing.T) {
+	// ask asks one Tracker for the cargo and the status, and requires that both
+	// give the same ship.
+	ask := func(t *testing.T, events ...Event) ShipIdentity {
+		t.Helper()
+		tr := track(source(file(0, events...)))
+		ship := askCargo(t, tr).Ship
+		if want := status(t, tr).Ship; ship != want {
+			t.Errorf("the cargo is of %+v, the status of %+v", ship, want)
+		}
+		return ship
+	}
+	t.Run("the_ship_flown", func(t *testing.T) {
+		if s := ask(t, aboard()...); s.Known != KnownYes || s.TypeCode != "sidewinder" || s.TypeName != "Sidewinder" || s.ID != Some(ShipID(1)) {
+			t.Errorf("ship %+v, want the Sidewinder of id 1", s)
+		}
+	})
+	t.Run("after_a_switch", func(t *testing.T) {
+		if s := ask(t, aboard(ShipSwitched{Stamp: st(10), TypeCode: "Eagle", ShipID: 2})...); s.Known != KnownYes || s.TypeCode != "eagle" || s.ID != Some(ShipID(2)) {
+			t.Errorf("ship %+v, want the Eagle of id 2", s)
+		}
+	})
+	t.Run("no_ship_known", func(t *testing.T) {
+		if s := ask(t, onFootLogin(0, "Sol")...); s != (ShipIdentity{Known: NotInJournals}) {
+			t.Errorf("ship %+v, want not in journals", s)
+		}
+		if s := ask(t, login(0, pilot, pilotFID)); s != (ShipIdentity{Known: NotWrittenYet}) {
+			t.Errorf("ship %+v while the login arrives, want not written yet", s)
+		}
+	})
+}

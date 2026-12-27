@@ -278,7 +278,9 @@
 // its display name, joined where the cargo is built, and
 // `Cargo.PowerplayTotal` is the units of such goods of every kind, those past
 // `MaxCargoRows` included, counted as `UsedT` counts a row; no warning comes
-// of it.
+// of it. The cargo view carries the ship flown (`CargoView.Ship`), the one the
+// status gives, from the snapshot the hold is of, or why it is not known: the
+// `ship` of `ship_cargo`.
 //
 // # Engineer progress
 //

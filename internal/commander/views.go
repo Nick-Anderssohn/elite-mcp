@@ -698,10 +698,13 @@ type JumpShipView struct {
 	Hold    JumpHold
 }
 
-// CargoView answers what the ship's hold holds, how much room is left in
-// it, how much of it is stolen, and the player's legal state.
+// CargoView answers which ship the player flies, what its hold holds, how
+// much room is left in it, how much of it is stolen, and the player's legal
+// state.
 type CargoView struct {
 	Meta
+	// Ship is the ship flown, whose hold this is, from the same snapshot.
+	Ship     ShipIdentity
 	Cargo    Cargo
 	Capacity HoldCapacity
 	// RoomT is Capacity.Tons minus Cargo.UsedT: given when both are known

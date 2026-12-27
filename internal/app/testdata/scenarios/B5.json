@@ -10,6 +10,24 @@
       "name": "Lopu Maris 2",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 6,
+              "mineral": "Void Opal"
+            },
+            {
+              "count": 4,
+              "mineral": "Bromellite"
+            },
+            {
+              "count": 4,
+              "mineral": "Grandidierite"
+            },
+            {
+              "count": 2,
+              "mineral": "Low Temperature Diamonds"
+            }
+          ],
           "name": "Lopu Maris 2 B Ring",
           "type": "icy"
         }
@@ -64,6 +82,24 @@
       "name": "Lopu Maris 4",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 3,
+              "mineral": "Grandidierite"
+            },
+            {
+              "count": 2,
+              "mineral": "Alexandrite"
+            },
+            {
+              "count": 2,
+              "mineral": "Tritium"
+            },
+            {
+              "count": 1,
+              "mineral": "Bromellite"
+            }
+          ],
           "name": "Lopu Maris 4 A Ring",
           "type": "icy"
         }
@@ -91,6 +127,24 @@
       "name": "LP 525-39 A 1",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 4,
+              "mineral": "Grandidierite"
+            },
+            {
+              "count": 3,
+              "mineral": "Low Temperature Diamonds"
+            },
+            {
+              "count": 2,
+              "mineral": "Alexandrite"
+            },
+            {
+              "count": 1,
+              "mineral": "Bromellite"
+            }
+          ],
           "name": "LP 525-39 A 1 B Ring",
           "type": "icy"
         }
@@ -144,6 +198,24 @@
       "name": "LP 525-39 A 4",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 3,
+              "mineral": "Low Temperature Diamonds"
+            },
+            {
+              "count": 1,
+              "mineral": "Bromellite"
+            },
+            {
+              "count": 1,
+              "mineral": "Grandidierite"
+            },
+            {
+              "count": 1,
+              "mineral": "Void Opal"
+            }
+          ],
           "name": "LP 525-39 A 4 B Ring",
           "type": "icy"
         }
@@ -170,6 +242,12 @@
       "name": "LP 525-39 A 5",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 1,
+              "mineral": "Void Opal"
+            }
+          ],
           "name": "LP 525-39 A 5 A Ring",
           "type": "icy"
         }
@@ -196,6 +274,24 @@
       "name": "Arinack 2",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 3,
+              "mineral": "Bromellite"
+            },
+            {
+              "count": 2,
+              "mineral": "Grandidierite"
+            },
+            {
+              "count": 2,
+              "mineral": "Tritium"
+            },
+            {
+              "count": 1,
+              "mineral": "Low Temperature Diamonds"
+            }
+          ],
           "name": "Arinack 2 A Ring",
           "type": "icy"
         }
@@ -217,6 +313,16 @@
       "name": "Arinack 3",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 1,
+              "mineral": "Alexandrite"
+            },
+            {
+              "count": 1,
+              "mineral": "Void Opal"
+            }
+          ],
           "name": "Arinack 3 A Ring",
           "type": "icy"
         }
@@ -238,6 +344,24 @@
       "name": "LP 658-33 4",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 4,
+              "mineral": "Alexandrite"
+            },
+            {
+              "count": 4,
+              "mineral": "Grandidierite"
+            },
+            {
+              "count": 4,
+              "mineral": "Void Opal"
+            },
+            {
+              "count": 3,
+              "mineral": "Low Temperature Diamonds"
+            }
+          ],
           "name": "LP 658-33 4 B Ring",
           "type": "icy"
         }

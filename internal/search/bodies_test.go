@@ -804,7 +804,7 @@ func TestServiceTrimsBodies(t *testing.T) {
 			ring("C Ring", search.RingIcy),
 			ring("D Ring", search.RingIcy),
 		))
-		want := []search.Ring{{Name: "A Ring", Type: search.RingIcy}, {Name: "C Ring", Type: search.RingIcy}}
+		want := []search.Ring{ring("A Ring", search.RingIcy, "Painite", 1), ring("C Ring", search.RingIcy)}
 		if !reflect.DeepEqual(got.Rings, want) || got.RingsOmitted != 1 {
 			t.Errorf("Rings, RingsOmitted = %+v, %d, want %+v, 1", got.Rings, got.RingsOmitted, want)
 		}

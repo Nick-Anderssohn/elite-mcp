@@ -1020,7 +1020,9 @@ func (q BodyQuery) keptMaterials(shares []MaterialShare) []MaterialShare {
 // keptRings returns at most MaxRings of rings, and how many answering rings
 // it left out. Only rings that answer q are kept: a ring of a type q asked
 // for, or one with a hotspot of a mineral q asked for. Each kept ring holds
-// only the hotspots of the minerals q asked for. Kept first is, for each
+// only the hotspots of the minerals q asked for; when q asked for ring types
+// and no mineral, it holds its most numerous ones (see mostHotspots), and which
+// rings answer is decided by the type alone. Kept first is, for each
 // hotspot filter in q's order, the ring with the most hotspots of its
 // mineral; then, when no ring kept so far is of a type q asked for, the
 // first that is; then the rest in the source's order. The kept rings stay in
@@ -1033,9 +1035,15 @@ func (q BodyQuery) keptRings(rings []Ring) ([]Ring, int) {
 	var answering []Ring
 	for _, r := range rings {
 		c := Ring{Name: r.Name, Type: r.Type, Hotspots: q.askedHotspots(r.Hotspots)}
-		if slices.Contains(q.RingTypes, r.Type) || len(c.Hotspots) > 0 {
-			answering = append(answering, c)
+		// Asked before the hotspots of a search by type alone are filled in:
+		// they name no mineral that was asked for.
+		if !slices.Contains(q.RingTypes, r.Type) && len(c.Hotspots) == 0 {
+			continue
 		}
+		if len(q.Hotspots) == 0 {
+			c.Hotspots, c.HotspotsOmitted = mostHotspots(r.Hotspots)
+		}
+		answering = append(answering, c)
 	}
 
 	keep := make([]bool, len(answering))
@@ -1086,6 +1094,23 @@ func (q BodyQuery) askedHotspots(hotspots []HotspotCount) []HotspotCount {
 		}
 	}
 	return out
+}
+
+// mostHotspots returns the MaxRingHotspots most numerous of hotspots, the most
+// numerous first and those of one count in the order of hotspots, in a new
+// slice, nil for none, and how many more minerals hotspots holds. A mineral
+// listed twice counts once, by its larger count, as Ring.hotspots reads it.
+func mostHotspots(hotspots []HotspotCount) ([]HotspotCount, int) {
+	ranked := slices.Clone(hotspots)
+	slices.SortStableFunc(ranked, func(a, b HotspotCount) int { return cmp.Compare(b.Count, a.Count) })
+	var kinds []HotspotCount
+	for _, h := range ranked {
+		if !slices.ContainsFunc(kinds, func(k HotspotCount) bool { return k.Mineral == h.Mineral }) {
+			kinds = append(kinds, h)
+		}
+	}
+	kept := min(len(kinds), MaxRingHotspots)
+	return slices.Clip(kinds[:kept]), len(kinds) - kept
 }
 
 // resolveOpenNames replaces every open name in n, a normalised query, with the

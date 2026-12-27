@@ -355,6 +355,20 @@
 // station search of `Service.StationMarket`, which takes no order and no visit
 // limit.
 //
+// # The hotspots of a ring
+//
+// A body's row keeps the rings that answer the query, at most `MaxRings`
+// (`BodyQuery.keptRings`), and what a kept ring lists depends on what the query
+// asked. With hotspot filters, with or without ring types, a ring lists the
+// minerals asked for alone, in the source's order, and `Ring.HotspotsOmitted` is
+// 0, though the ring can have others. With ring types and no hotspot filter the
+// request leaves open what the rings hold, so each lists its hotspots: at most
+// `MaxRingHotspots`, 4, kinds, the most numerous first and those of one count in
+// the source's order, with `HotspotsOmitted` how many more kinds the source
+// lists. Which rings answer is then decided by the type alone. With neither, a
+// row keeps no ring, whatever the search sorts by. The source's own rows are
+// never changed.
+//
 // # Visits
 //
 // A source gives up to seven figures of the visits to a station, the closed set

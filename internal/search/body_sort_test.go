@@ -14,7 +14,8 @@ import (
 
 // The tests of this file cover the order of a body and of a star search: which
 // orders each has, the defaults and refusals, the name an order takes, the check
-// that a page is in it, and whether nothing found has a value to sort by. Every body here is made up.
+// that a page is in it, whether nothing found has a value to sort by, and what a
+// row keeps of its rings. Every body here is made up.
 
 // bodiesBy and starsBy are an order of a body and of a star search.
 func bodiesBy(by search.BodyOrder, d search.SortDirection, name string) search.SortOrder[search.BodyOrder] {
@@ -528,4 +529,66 @@ func TestBodyAndStarNoSortValueFound(t *testing.T) {
 			t.Errorf("page = %+v, %v, after %d searches; want none, and nothing said", p, err, len(src.bodyQueries))
 		}
 	})
+}
+
+// TestHotspotsOfRingsFoundByType checks which hotspots a ring of a row lists, by
+// what the query asked of rings.
+func TestHotspotsOfRingsFoundByType(t *testing.T) {
+	rocky := ring("A Ring", search.RingRocky, "Alexandrite", 8)
+	icy := ring("B Ring", search.RingIcy, "Alexandrite", 1, "Bromellite", 4, "Grandidierite", 4,
+		"Low Temperature Diamonds", 2, "Void Opal", 6, "Tritium", 1)
+	most := ring("B Ring", search.RingIcy, "Void Opal", 6, "Bromellite", 4, "Grandidierite", 4, "Low Temperature Diamonds", 2)
+	most.HotspotsOmitted = 2
+	four := ring("B Ring", search.RingIcy, "Painite", 1, "Tritium", 3, "Bromellite", 2, "Alexandrite", 3)
+	fourRanked := ring("B Ring", search.RingIcy, "Tritium", 3, "Alexandrite", 3, "Bromellite", 2, "Painite", 1)
+	twice := ring("B Ring", search.RingIcy, "Tritium", 1, "Painite", 2, "Tritium", 3)
+	metallic := ring("C Ring", search.RingMetallic, "Painite", 3)
+	plain := ring("B Ring", search.RingIcy)
+
+	icyRings := []search.RingType{search.RingIcy}
+	mineral := func(name string) []search.HotspotFilter { return []search.HotspotFilter{{Mineral: name}} }
+	for _, c := range []struct {
+		name  string
+		query search.BodyQuery
+		rings []search.Ring
+		want  []search.Ring
+	}{
+		{"the_most_numerous_first", search.BodyQuery{RingTypes: icyRings}, []search.Ring{rocky, icy}, []search.Ring{most}},
+		{"exactly_four_kinds", search.BodyQuery{RingTypes: icyRings}, []search.Ring{four}, []search.Ring{fourRanked}},
+		{"no_hotspots", search.BodyQuery{RingTypes: icyRings}, []search.Ring{rocky, plain}, []search.Ring{plain}},
+		{"a_mineral_listed_twice", search.BodyQuery{RingTypes: icyRings}, []search.Ring{twice},
+			[]search.Ring{ring("B Ring", search.RingIcy, "Tritium", 3, "Painite", 2)}},
+		{"with_a_mineral_of_the_ring", search.BodyQuery{RingTypes: icyRings, Hotspots: mineral("Tritium")}, []search.Ring{rocky, icy},
+			[]search.Ring{ring("B Ring", search.RingIcy, "Tritium", 1)}},
+		{"with_a_mineral_of_another_ring", search.BodyQuery{RingTypes: icyRings, Hotspots: mineral("Painite")}, []search.Ring{icy, metallic},
+			[]search.Ring{plain, metallic}},
+		{"by_a_mineral_alone", search.BodyQuery{Hotspots: mineral("Void Opal")}, []search.Ring{rocky, icy},
+			[]search.Ring{ring("B Ring", search.RingIcy, "Void Opal", 6)}},
+		{"sorted_by_hotspots_alone", search.BodyQuery{Sort: bodiesBy(search.BodyOrderRingHotspots, search.SortDescending, "Void Opal")},
+			[]search.Ring{rocky, icy}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := strictBody(1, 4.5)
+			b.Rings = c.rings
+			before := make([]search.Ring, len(c.rings))
+			for i, r := range c.rings {
+				before[i] = r
+				before[i].Hotspots = slices.Clone(r.Hotspots)
+			}
+			src := bodySortSource(search.BodyPage{Bodies: []search.Body{b}, Total: 1})
+			src.names[search.VocabRingHotspot] = []string{"Alexandrite", "Bromellite", "Grandidierite", "Low Temperature Diamonds", "Painite", "Tritium", "Void Opal"}
+			c.query.ReferenceSystem = "Sol"
+			p, err := search.NewService(src, fixedNow).Bodies(context.Background(), c.query)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := p.Bodies[0]
+			if !reflect.DeepEqual(got.Rings, c.want) || got.RingsOmitted != 0 {
+				t.Errorf("Rings, RingsOmitted = %+v, %d; want %+v, 0", got.Rings, got.RingsOmitted, c.want)
+			}
+			if !reflect.DeepEqual(src.bodyPage.Bodies[0].Rings, before) {
+				t.Errorf("the source's rings became %+v, were %+v", src.bodyPage.Bodies[0].Rings, before)
+			}
+		})
+	}
 }

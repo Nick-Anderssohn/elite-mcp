@@ -113,10 +113,16 @@ const (
 	// MaxMaterials is the most material filters one body query may give,
 	// and MaxHotspots the most ring hotspot filters. With MaxRings they bound
 	// how long a body row's lists can be, so that a full page of answers
-	// stays small: a row keeps only the materials asked for, and only the
-	// hotspots of the minerals asked for.
+	// stays small: a row keeps only the materials asked for, and a ring only
+	// the hotspots of the minerals asked for or, in a search by ring type
+	// alone, which names none, those of at most MaxRingHotspots.
 	MaxMaterials = 3
 	MaxHotspots  = 2
+	// MaxRingHotspots is the most hotspots a ring keeps in a search by ring type
+	// alone, each of its own mineral. Service keeps the most numerous and counts
+	// the rest in Ring.HotspotsOmitted. Of 329 rings with hotspots measured on
+	// 2026-12-27 none had more than six kinds, and 86 more than four.
+	MaxRingHotspots = 4
 	// MaxStarClasses is the most spectral classes one star query may give,
 	// and the most luminosity classes. It is enough for every digit of one
 	// letter.
@@ -1226,10 +1232,11 @@ type Body struct {
 	// the source lists none.
 	Genera []Genus
 	// Rings are the body's rings that answer the query's ring types or
-	// hotspot filters, each with only the hotspots of the minerals the query
-	// asked for. Nil when the query asked about neither. A source returns
-	// every ring with every hotspot; Service cuts them after verification and
-	// keeps at most MaxRings.
+	// hotspot filters: each with only the hotspots of the minerals the query
+	// asked for, or, when it asked for ring types and no mineral, with its most
+	// numerous ones (see Ring.HotspotsOmitted). Nil when the query asked about
+	// neither, whatever it sorts by. A source returns every ring with every
+	// hotspot; Service cuts them after verification and keeps at most MaxRings.
 	Rings []Ring
 	// RingsOmitted is how many rings answering the query Service left out of
 	// Rings to keep within MaxRings.
@@ -1269,6 +1276,12 @@ type Ring struct {
 	Name     string
 	Type     RingType // empty when the source names a type the domain does not know
 	Hotspots []HotspotCount
+	// HotspotsOmitted is how many more kinds of hotspot the source lists for the
+	// ring than Hotspots holds. Service sets it for a query with ring types and
+	// no hotspot filter alone, whose rings keep their most numerous
+	// MaxRingHotspots; it is 0 for any other, whose rings hold only the minerals
+	// it asked for, whatever others the ring has.
+	HotspotsOmitted int
 }
 
 // hotspots returns how many hotspots of mineral r has: the largest count r

@@ -692,6 +692,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"bodies_genera_not_a_list", bodiesTool, bodies(map[string]any{"genera": "bacterium"})},
 		// A moon is a planet to Spansh, and so to the tool.
 		{"bodies_unknown_body_type", bodiesTool, bodies(map[string]any{"body_type": "moon"})},
+		// The orders of a body search: the schema refuses one it lacks,
+		// Spansh's own name for one among them, and the domain one that lacks
+		// its direction or its name, and a name that no order takes.
+		{"bodies_unknown_sort_by", bodiesTool, bodies(map[string]any{"sort_by": "ring_signal", "sort_direction": "descending", "sort_name": "Painite"})},
+		{"bodies_sort_by_without_sort_direction", bodiesTool, bodies(map[string]any{"sort_by": "gravity_g"})},
+		{"bodies_sort_by_material_percent_without_sort_name", bodiesTool, bodies(map[string]any{"sort_by": "material_percent", "sort_direction": "descending"})},
+		{"bodies_sort_name_beside_another_order", bodiesTool, bodies(map[string]any{"sort_by": "surface_temperature_k", "sort_direction": "descending", "sort_name": "Polonium"})},
+		{"bodies_sort_name_without_sort_by", bodiesTool, bodies(map[string]any{"sort_name": "Polonium"})},
 		{"station_name_not_a_string", "", map[string]any{"reference_system": "Sol", "station_name": 5}},
 		{"systems_no_reference_system", systemsTool, map[string]any{"faction_states": []string{"Boom"}}},
 		{"systems_unknown_allegiance", systemsTool, systems(map[string]any{"allegiance": []string{"Empire"}})},
@@ -783,6 +791,12 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"stars_zero_distance", starsTool, stars(map[string]any{"max_distance_ly": 0})},
 		{"stars_scoopable_only", starsTool, stars(map[string]any{"scoopable_only": true})},
 		{"stars_too_many_spectral_classes", starsTool, stars(map[string]any{"spectral_class": []string{"M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "K0"}})},
+		// The orders of a star search are its own: one that only a body search
+		// has is outside its schema.
+		{"stars_sort_by_of_bodies", starsTool, stars(map[string]any{"sort_by": "gravity_g", "sort_direction": "descending"})},
+		{"stars_sort_by_without_sort_direction", starsTool, stars(map[string]any{"sort_by": "solar_masses"})},
+		{"stars_sort_by_ring_hotspots_without_sort_name", starsTool, stars(map[string]any{"sort_by": "ring_hotspots", "sort_direction": "descending"})},
+		{"stars_sort_name_beside_another_order", starsTool, stars(map[string]any{"sort_by": "solar_masses", "sort_direction": "descending", "sort_name": "Painite"})},
 		{"station_market_no_station_name", marketTool, map[string]any{"reference_system": "Sol"}},
 		{"station_market_station_name_not_a_string", marketTool, stationMarket(map[string]any{"station_name": 5})},
 		// A name of only spaces passes the schema and is refused by the

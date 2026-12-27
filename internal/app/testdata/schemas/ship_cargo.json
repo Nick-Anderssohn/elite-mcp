@@ -149,6 +149,31 @@
           "integer"
         ]
       },
+      "ship": {
+        "additionalProperties": false,
+        "description": "The ship whose hold this is, by type and id: the ship the player flies, which stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter. Absent and listed in not_known when it is not known.",
+        "properties": {
+          "id": {
+            "description": "The game's id of the ship among the player's ships, which ship_loadout and engineering_plan take in ship_id. Absent and listed in not_known when the journal has not given it.",
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "type": {
+            "description": "The ship's type, by the name the journal gives it, or by its code when the journal gives none.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
       "stolen_total": {
         "description": "The stolen units in the hold, of every kind of goods.",
         "type": [

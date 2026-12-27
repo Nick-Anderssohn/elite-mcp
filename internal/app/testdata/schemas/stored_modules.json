@@ -5,7 +5,7 @@
     "additionalProperties": false,
     "properties": {
       "class": {
-        "description": "Only the modules of this class: the number of their size, 0 for a utility. Any class when absent.",
+        "description": "Only the modules of this class: the number of their size, 0 for a utility. One whose class the server does not know, such as a docking computer or Supercruise Assist, is left out; left_out_not_known counts it unless another filter rules it out. Any class when absent.",
         "maximum": 8,
         "minimum": 0,
         "type": [
@@ -31,7 +31,7 @@
         "type": "integer"
       },
       "rating": {
-        "description": "Only the modules of this rating letter, A being the best. Any rating when absent.",
+        "description": "Only the modules of this rating letter, A being the best. One whose rating the server does not know, such as most weapons or a docking computer, is left out; left_out_not_known counts it unless another filter rules it out. Any rating when absent.",
         "enum": [
           "A",
           "B",
@@ -76,6 +76,13 @@
       "game_state": {
         "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
         "type": "string"
+      },
+      "left_out_not_known": {
+        "description": "How many stored modules, on every page, were left out because the server does not know what a filter asks about, and nothing it knows of them rules them out: they may be what was asked for. It does not know the rating of most weapons, the class and the rating of a few modules such as a docking computer, Supercruise Assist or the Detailed Surface Scanner, or what a module its tables lack is. Present only above 0; a call without the filters lists them.",
+        "type": [
+          "null",
+          "integer"
+        ]
       },
       "list_as_of": {
         "description": "When the game last wrote its list of stored modules, in outfitting, in UTC, RFC 3339.",

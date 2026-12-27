@@ -1,6 +1,6 @@
 {
   "name": "plotted_route",
-  "description": "Reports the route the player plotted in Elite Dangerous's galaxy map: how many jumps are left and how far they go, how many stars ahead a ship can scoop fuel from, and, for each stop, its system, the class and kind of its star, whether a ship can scoop fuel from it, and the length of the jump to it. It reads the route from the game's own NavRoute.json file on this PC, as the game wrote it, and changes nothing; it calls no outside service. It is the route the game plotted, not a route the server plans; plan_route plans one. The star class of a stop is that of its arrival star, the star the jump to it arrives at; the system's other stars are not listed. A route can be from an earlier session, so the answer says when it was plotted, in plotted_at. Jumps left are counted from the system the player is in. When that system is not on the route, the route was plotted from elsewhere: on_route is false, no jumps left are given, and stops lists the whole route. stops is one page of the stops ahead, limit at a time; stops_total, page and next_page page through them. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"limit\": 10}",
+  "description": "Reports the route the player plotted in Elite Dangerous's galaxy map: how many jumps are left and how far they go, how many stars ahead a ship can scoop fuel from, and, for each stop, its system, the class and kind of its star, whether a ship can scoop fuel from it, and the length of the jump to it. It reads the route from the game's own NavRoute.json file on this PC, as the game wrote it, and changes nothing; it calls no outside service. It is the route the game plotted, not a route the server plans; plan_route plans one. The star class of a stop is that of its arrival star, the star the jump to it arrives at; the system's other stars are not listed. A route can be from an earlier session, so the answer says when it was plotted, in plotted_at. Jumps left are counted from the system the player is in, which player_system names. When that system is not on the route, the route was plotted from elsewhere: on_route is false, no jumps left are given, and stops lists the whole route. stops is one page of the stops ahead, limit at a time; stops_total, page and next_page page through them. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"limit\": 10}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -144,7 +144,7 @@
         ]
       },
       "on_route": {
-        "description": "Whether the system the player is in is a stop of the route. False when the route was plotted from elsewhere.",
+        "description": "Whether the system the player is in is a stop of the route. False when the route was plotted from elsewhere. Absent when that system is not known.",
         "type": [
           "null",
           "boolean"
@@ -154,19 +154,23 @@
         "description": "This page, from 0.",
         "type": "integer"
       },
+      "player_system": {
+        "description": "The system the player is in, as the journal last gave it, which jumps_left, distance_left_ly and scoopable_stops_left are counted from when it is on the route. Given when a route is plotted; absent and listed in not_known when the system is not known.",
+        "type": "string"
+      },
       "plotted_at": {
         "description": "When the game wrote the route, in UTC, RFC 3339. It writes NavRoute.json when the player plots a route in the galaxy map, so a route can be from an earlier session.",
         "type": "string"
       },
       "scoopable_stops_left": {
-        "description": "How many of the stops ahead have a star a ship can scoop fuel from: of the stops after the player's system, or of the whole route when the player is not on it.",
+        "description": "How many of the stops ahead have a star a ship can scoop fuel from: of the stops after the player's system, or of the whole route when the player is not on it or their system is not known.",
         "type": [
           "null",
           "integer"
         ]
       },
       "stops": {
-        "description": "One page of the stops ahead, in the route's order: the stops after the player's system, or the whole route when the player is not on it. Empty when there is no route.",
+        "description": "One page of the stops ahead, in the route's order: the stops after the player's system, or the whole route when the player is not on it or their system is not known. Empty when there is no route.",
         "items": {
           "additionalProperties": false,
           "properties": {

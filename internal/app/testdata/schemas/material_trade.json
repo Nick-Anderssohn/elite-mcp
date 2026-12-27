@@ -243,6 +243,38 @@
           "integer"
         ]
       },
+      "options_ruled_out_by_plan": {
+        "description": "How many more materials could pay but for plan: the player holds enough of each for one batch or more, and what the plan needs of it leaves too little. Such a material is in no option and not in options_left_out. Present only above 0.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "ship": {
+        "additionalProperties": false,
+        "description": "The ship whose fitted modules the plan names, by type and id: the ship the player flies. Given only when an entry of plan names a fitted_module; absent and listed in not_known when the ship is not known.",
+        "properties": {
+          "id": {
+            "description": "The game's id of the ship among the player's ships, which ship_loadout and engineering_plan take in ship_id. Absent and listed in not_known when the journal has not given it.",
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "type": {
+            "description": "The ship's type, by the name the journal gives it, or by its code when the journal gives none.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
       "target": {
         "additionalProperties": false,
         "description": "The material wanted, with what the player holds of it. Absent when the trade could not be worked out; not_known then says why.",

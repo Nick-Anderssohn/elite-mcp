@@ -181,8 +181,9 @@ func TestShipTextsSayWhatANameAndAnIdentAre(t *testing.T) {
 		ships []shipPath
 		// schemaOnly is true for a tool whose description does not say
 		// that a ship the player has not named has no name: engineering_plan
-		// shows a ship only with ship_id, and its description may grow by
-		// one sentence alone for it, so the schema text of ship.name says it.
+		// shows a ship's name only with ship_id, and its description may grow
+		// by one sentence alone for it, so the schema text of ship.name says
+		// it.
 		schemaOnly bool
 	}{
 		{commanderStatus, &fakeTracker{view: knownView()}, []shipPath{{[]string{"ship"}, true}}, false},

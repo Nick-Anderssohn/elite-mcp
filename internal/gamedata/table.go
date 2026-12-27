@@ -6,6 +6,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -84,7 +85,7 @@ func (d tableDef) columnNames() []string {
 
 // tableDefs is every table, in a fixed order. TestTableIntegrity has one
 // subtest for each.
-var tableDefs = []tableDef{modulesDef, powerPlantsDef, starClassesDef, materialsDef, engineersDef, engineerOffersDef, blueprintsDef, experimentalEffectsDef, ranksDef, powerplayGoodsDef, synthesisDef, organicSpeciesDef, organicGeneraDef}
+var tableDefs = []tableDef{modulesDef, powerPlantsDef, starClassesDef, materialsDef, engineersDef, engineerOffersDef, blueprintsDef, experimentalEffectsDef, ranksDef, powerplayGoodsDef, synthesisDef, organicSpeciesDef, organicGeneraDef, frameShiftDrivesDef, guardianFSDBoostersDef}
 
 // row is one row of a table file: its line number, for errors, and its
 // fields by column name.
@@ -138,6 +139,15 @@ func readTable(fsys fs.FS, d tableDef) ([]row, error) {
 		return nil, fmt.Errorf("table %s: no header", d.name)
 	}
 	return rows, nil
+}
+
+// positiveNumber reads a table's figure: a finite number above 0.
+func positiveNumber(s string) (float64, bool) {
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || !(v > 0) || math.IsInf(v, 1) {
+		return 0, false
+	}
+	return v, true
 }
 
 // lazy holds a value that is built at its first use and never again. Every

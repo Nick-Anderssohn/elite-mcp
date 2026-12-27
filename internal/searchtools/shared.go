@@ -192,6 +192,22 @@ func pageInfoOf(p search.StationPage, widen []string) pageInfo {
 	return pageInfo{Total: p.Total, StationsScanned: scanned, StationsDropped: dropped, pageNav: nav}
 }
 
+// ageLimitOut is the property max_age_days of an answer of the two tools that
+// take the argument of that name.
+type ageLimitOut struct {
+	MaxAgeDays int `json:"max_age_days,omitempty" jsonschema:"The greatest age, in days, of the data the search took, given because the call named none. Absent when the call gave max_age_days."`
+}
+
+// ageLimitOf returns the age limit p's search ran with, when asked, the call's
+// max_age_days, is 0 for none. The number is the page's: no tool works a default
+// out.
+func ageLimitOf(asked int, p search.StationPage) ageLimitOut {
+	if asked != 0 {
+		return ageLimitOut{}
+	}
+	return ageLimitOut{MaxAgeDays: p.MaxAgeDays}
+}
+
 // The ends of every price limit, from package search. Normalize refuses a
 // value outside them, a given 0 among them, so the schema and the domain
 // cannot disagree.

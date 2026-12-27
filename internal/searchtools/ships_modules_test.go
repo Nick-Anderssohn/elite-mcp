@@ -632,7 +632,10 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 	}
 
 	// The default age is what Normalize applies to a query with ships or
-	// modules.
+	// modules. The schema gives none: the SDK would fill it in, and no call that
+	// leaves it out could be told the age the search took.
+	age := props["max_age_days"]
+	ageText, _ := propertyDescription(t, listedToolNamed(t, cs, findShipsAndModules), "max_age_days")
 	for _, q := range []search.StationQuery{
 		{ReferenceSystem: "Sol", Ships: []string{"Anaconda"}},
 		{ReferenceSystem: "Sol", Modules: []search.ModuleFilter{{Name: "Fuel Scoop"}}},
@@ -641,16 +644,15 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Normalize: %v", err)
 		}
-		if age := props["max_age_days"]; age.Default != float64(n.MaxAgeDays) {
-			t.Errorf("max_age_days default = %v, want %d, the age Normalize applies", age.Default, n.MaxAgeDays)
+		if want := fmt.Sprintf(" Left out, it is %d.", n.MaxAgeDays); !strings.HasSuffix(ageText, want) || n.MaxAgeDays != search.DefaultShipsAndModulesMaxAgeDays {
+			t.Errorf("the text of max_age_days, %q, does not end with %q, the age Normalize applies", ageText, want)
 		}
 	}
-	age := props["max_age_days"]
 	if age.Minimum == nil || *age.Minimum != 1 || age.Maximum == nil || *age.Maximum != search.MaxAgeDaysLimit {
 		t.Errorf("max_age_days bounds = %v..%v, want 1..%d", age.Minimum, age.Maximum, search.MaxAgeDaysLimit)
 	}
-	if age.Default != float64(search.DefaultShipsAndModulesMaxAgeDays) {
-		t.Errorf("max_age_days default = %v, want %d", age.Default, search.DefaultShipsAndModulesMaxAgeDays)
+	if age.Default != nil {
+		t.Errorf("max_age_days default = %v, want none", age.Default)
 	}
 
 	// The shared properties are built by the same code as find_stations'

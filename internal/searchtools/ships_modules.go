@@ -61,7 +61,9 @@ const neitherShipsNorModules = "The call names no ship and no module, so there i
 
 // findShipsAndModulesInput is the tool's arguments: the shared station
 // arguments, without the settlements switch, the shared station filters, and
-// what the station must sell.
+// what the station must sell. max_age_days has no schema default, so that a
+// call that leaves it out can be told the age the search took (ageLimitOf): the
+// SDK would fill one in before the handler runs.
 type findShipsAndModulesInput struct {
 	stationArgs
 	stationFilterArgs
@@ -71,7 +73,7 @@ type findShipsAndModulesInput struct {
 	// as no limit; so are the other price limits.
 	MaxShipPriceCR *int        `json:"max_ship_price_cr,omitempty" jsonschema:"The most to pay for a ship, in credits: one limit, which the station's offer for each ship in ships must meet. An offer for which Spansh gives no price does not meet it. Refused without ships. No limit when absent."`
 	Modules        []moduleArg `json:"modules,omitempty" jsonschema:"Modules the station's outfitting must sell; it must sell every one."`
-	MaxAgeDays     int         `json:"max_age_days,omitempty" jsonschema:"How old the shipyard or outfitting data may be, in days. Older data is never shown."`
+	MaxAgeDays     int         `json:"max_age_days,omitempty" jsonschema:"How old the shipyard or outfitting data may be, in days. Older data is never shown. Left out, it is 30."`
 }
 
 // moduleArg is one module a station must sell.
@@ -87,15 +89,18 @@ type findShipsAndModulesOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
 	playerLocation
 	Stations []shipsModulesRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched, or when carrier_docking_access left out every station of the page."`
+	ageLimitOut
 	unmappedWarnings
 	pageInfo
 }
 
 // shipsModulesRow is one station that sells what was asked for. It carries
 // names and no ids. Its ship part is present only when ships were asked for,
-// and its module part only when modules were.
+// and its module part only when modules were; matchedOut only what the call's
+// filters matched the station on.
 type shipsModulesRow struct {
 	stationBase
+	matchedOut
 	Ships               []shipOfferOut   `json:"ships,omitempty" jsonschema:"The station's offer for each ship asked for, in the order asked. Absent when no ship was asked for."`
 	ShipyardUpdatedAt   string           `json:"shipyard_updated_at,omitempty" jsonschema:"When the station's shipyard data was last reported, in UTC (RFC 3339). Absent when no ship was asked for."`
 	ShipyardAgeDays     *int64           `json:"shipyard_age_days,omitempty" jsonschema:"Whole days since shipyard_updated_at. Absent when no ship was asked for, and when shipyard_updated_at lies more than five minutes in the future: the age is then unknown."`
@@ -137,11 +142,12 @@ var shipsModulesQueryFields = with(stationArgFields, stationFilterFields, map[st
 })
 
 // shipsModulesWarnings is what find_ships_and_modules' warnings say that is
-// its own: no row has a property of a covered filter.
-var shipsModulesWarnings = stationFilterWarnings(shipsModulesQueryFields, rowsNeverHaveIt)
+// its own.
+var shipsModulesWarnings = stationFilterWarnings(shipsModulesQueryFields)
 
 // findShipsAndModulesDef returns the tool's Def. Every enum list, limit and
-// default comes from package search.
+// default comes from package search. max_age_days has no default here
+// (findShipsAndModulesInput): its text states the one Normalize applies.
 func findShipsAndModulesDef() toolkit.Def {
 	maxAge := float64(search.MaxAgeDaysLimit)
 	maxShips, maxModules := search.MaxShips, search.MaxModules
@@ -157,7 +163,7 @@ func findShipsAndModulesDef() toolkit.Def {
 			"modules.class":        {Min: &minClass, Max: &maxClass},
 			"modules.rating":       {Enum: strs(search.AllModuleRatings())},
 			"modules.max_price_cr": priceProp(),
-			"max_age_days":         {Min: &floorAgeDays, Max: &maxAge, Default: search.DefaultShipsAndModulesMaxAgeDays},
+			"max_age_days":         {Min: &floorAgeDays, Max: &maxAge},
 		}),
 	}
 }
@@ -222,6 +228,7 @@ func shipsModulesOutput(in findShipsAndModulesInput, p search.StationPage, now t
 	out := findShipsAndModulesOutput{
 		ReferenceSystem:  p.Reference.Name,
 		Stations:         make([]shipsModulesRow, 0, len(p.Stations)), // never nil: nil encodes as null
+		ageLimitOut:      ageLimitOf(in.MaxAgeDays, p),
 		unmappedWarnings: unmappedWarnings{Warnings: warnings},
 		pageInfo:         pageInfoOf(p, widenShipsAndModules(in)),
 	}
@@ -233,15 +240,16 @@ func shipsModulesOutput(in findShipsAndModulesInput, p search.StationPage, now t
 		case modules && len(st.Modules) == 0:
 			return findShipsAndModulesOutput{}, fmt.Errorf("searchtools: row %d (%q) of a module search has no module offer", i, st.Name)
 		}
-		out.Stations = append(out.Stations, shipsModulesRowOf(st, ships, modules, now))
+		out.Stations = append(out.Stations, shipsModulesRowOf(st, in, ships, modules, now))
 	}
 	return out, nil
 }
 
 // shipsModulesRowOf maps one station to a row, with its ship part when ships
-// were asked for and its module part when modules were.
-func shipsModulesRowOf(st search.Station, ships, modules bool, now time.Time) shipsModulesRow {
-	row := shipsModulesRow{stationBase: stationBaseOf(st)}
+// were asked for and its module part when modules were. in are the call's
+// arguments, read for the filters the station was matched on.
+func shipsModulesRowOf(st search.Station, in findShipsAndModulesInput, ships, modules bool, now time.Time) shipsModulesRow {
+	row := shipsModulesRow{stationBase: stationBaseOf(st), matchedOut: in.matchedOn(st)}
 	if ships {
 		for _, o := range st.Ships {
 			row.Ships = append(row.Ships, shipOfferOut{Name: o.Name, PriceCR: clonePtr(o.Price)})

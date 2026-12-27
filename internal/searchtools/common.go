@@ -353,8 +353,8 @@ type warningWords struct {
 	args map[string]string
 	// rows says, for the query field of each covered filter the tool takes,
 	// what a warning says of the tool's rows after "are not found by
-	// <argument>": rowsShowNo, rowsNeverHaveIt or rowsShowSpanshsWord. A
-	// field with no entry gives no warning but an error (warningsOf).
+	// <argument>": rowsShowNo or rowsShowSpanshsWord. A field with no entry
+	// gives no warning but an error (warningsOf).
 	rows map[string]string
 }
 
@@ -363,10 +363,6 @@ type warningWords struct {
 func rowsShowNo(prop string) string {
 	return ", and show no " + prop
 }
-
-// rowsNeverHaveIt is what a warning says of rows that never have the property,
-// whatever the value: nothing.
-func rowsNeverHaveIt(string) string { return "" }
 
 // rowsShowSpanshsWord is what a warning says of rows whose property keeps the
 // source's own word, mapped or not, as the government and the primary economy

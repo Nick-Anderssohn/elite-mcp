@@ -102,10 +102,8 @@ type stationRow struct {
 // Go name, to the property that sets it, for error wording.
 var stationQueryFields = with(stationArgFields, stationFilterFields)
 
-// stationWarnings is what find_stations' warnings say that is its own: a row
-// has a property for each covered filter, and leaves it out for a value the
-// server does not map.
-var stationWarnings = stationFilterWarnings(stationQueryFields, rowsShowNo)
+// stationWarnings is what find_stations' warnings say that is its own.
+var stationWarnings = stationFilterWarnings(stationQueryFields)
 
 // findStationsDef returns the tool's Def. Every enum list, limit and default
 // comes from package search.

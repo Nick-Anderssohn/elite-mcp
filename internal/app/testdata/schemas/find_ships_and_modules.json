@@ -1,6 +1,6 @@
 {
   "name": "find_ships_and_modules",
-  "description": "Finds Elite Dangerous stations near a reference system whose shipyard sells given ships or whose outfitting sells given modules, nearest first. Give at least one ship in ships or one module in modules, and at most 3 ships and 3 modules; with several, each row is one station that sells every one of them. Names are matched against Spansh's lists, ignoring case, spaces and punctuation, so \"Python Mk II\" finds Spansh's \"Python MkII\"; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. Python and Python MkII are different ships. Spansh lists each model of frame shift drive under a name of its own: \"Frame Shift Drive\" is the plain one, \"Frame Shift Drive (SCO)\" is the one with supercruise overcharge, and \"Mk II Supercharge Optimised Frame Shift Drive (SCO)\" is a third model. A search for one model never finds another, so search once for each model the user may mean. Name a module by Spansh's name in full: an abbreviation such as FSD is refused with the names to choose from. A module's class, from 0 to 8, and its rating, from A to I, are optional, as is a price limit; when given, one offer must match the name, the class, the rating and the price together. A row lists the station's offer for each ship asked for, and at most 4 module offers that answer the search, best first, with at least one for each module asked for; modules_omitted counts the offers left out. Prices are in credits; a price Spansh does not give is left out, and an offer without one meets no price limit. Armour is sold once per ship and a weapon once per mount, so such an offer gives its ship or mount; the search does not narrow armour by ship, so check an armour offer's ship before quoting its price. Shipyard and outfitting data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. The station filters, such as services, government and material_trader, must hold together with the rest; no row here shows those three, and find_stations with station_name does. Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. A fleet carrier's row says who may dock in carrier_docking_access; unknown there does not mean open. The argument of that name narrows the fleet carriers alone. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Deciat\", \"modules\": [{\"name\": \"Frame Shift Drive\", \"class\": 5, \"rating\": \"A\"}]}",
+  "description": "Finds Elite Dangerous stations near a reference system whose shipyard sells given ships or whose outfitting sells given modules, nearest first. Give at least one ship in ships or one module in modules, and at most 3 ships and 3 modules; with several, each row is one station that sells every one of them. Names are matched against Spansh's lists, ignoring case, spaces and punctuation, so \"Python Mk II\" finds Spansh's \"Python MkII\"; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. Python and Python MkII are different ships. Spansh lists each model of frame shift drive under a name of its own: \"Frame Shift Drive\" is the plain one, \"Frame Shift Drive (SCO)\" is the one with supercruise overcharge, and \"Mk II Supercharge Optimised Frame Shift Drive (SCO)\" is a third model. A search for one model never finds another, so search once for each model the user may mean. Name a module by Spansh's name in full: an abbreviation such as FSD is refused with the names to choose from. A module's class, from 0 to 8, and its rating, from A to I, are optional, as is a price limit; when given, one offer must match the name, the class, the rating and the price together. A row lists the station's offer for each ship asked for, and at most 4 module offers that answer the search, best first, with at least one for each module asked for; modules_omitted counts the offers left out. Prices are in credits; a price Spansh does not give is left out, and an offer without one meets no price limit. Armour is sold once per ship and a weapon once per mount, so such an offer gives its ship or mount; the search does not narrow armour by ship, so check an armour offer's ship before quoting its price. Shipyard and outfitting data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. The station filters, such as services, government and material_trader, must hold together with the rest; find_stations with station_name shows all three for a station. Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. A fleet carrier's row says who may dock in carrier_docking_access; unknown there does not mean open. The argument of that name narrows the fleet carriers alone. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Deciat\", \"modules\": [{\"name\": \"Frame Shift Drive\", \"class\": 5, \"rating\": \"A\"}]}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -118,8 +118,7 @@
         ]
       },
       "max_age_days": {
-        "default": 30,
-        "description": "How old the shipyard or outfitting data may be, in days. Older data is never shown.",
+        "description": "How old the shipyard or outfitting data may be, in days. Older data is never shown. Left out, it is 30.",
         "maximum": 365,
         "minimum": 1,
         "type": "integer"
@@ -318,6 +317,10 @@
         "description": "Advice on the answer, for example how to widen a search that found nothing.",
         "type": "string"
       },
+      "max_age_days": {
+        "description": "The greatest age, in days, of the data the search took, given because the call named none. Absent when the call gave max_age_days.",
+        "type": "integer"
+      },
       "next_page": {
         "description": "The page to ask for next. Absent when there are no more results.",
         "type": [
@@ -353,6 +356,10 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "allegiance": {
+              "description": "Given only when the call gives allegiance. The allegiance of what controls the station, most often a minor faction, in the words of find_systems' allegiance. Absent when Spansh gives none, as it does for nearly every station of an independent faction, so an absent allegiance does not mean there is none; absent too when Spansh gives one this server does not know.",
+              "type": "string"
+            },
             "arrival_ls": {
               "description": "Distance from the arrival star, in light seconds.",
               "type": "integer"
@@ -369,12 +376,20 @@
               "description": "Distance from the reference system, in light years.",
               "type": "number"
             },
+            "government": {
+              "description": "Given only when the call gives government. The government of what controls the station, most often a minor faction, in the words of the input's government: criminal for what Spansh calls Anarchy. Absent when Spansh gives none, or gives one this server does not know.",
+              "type": "string"
+            },
             "kind": {
               "description": "station, fleet_carrier or settlement.",
               "type": "string"
             },
             "largest_pad": {
               "description": "small, medium, large or unknown.",
+              "type": "string"
+            },
+            "material_trader": {
+              "description": "Given only when the call gives material_trader. The kind of material trader. Absent when the station has none.",
               "type": "string"
             },
             "modules": {
@@ -485,8 +500,16 @@
             "system": {
               "type": "string"
             },
+            "technology_broker": {
+              "description": "Given only when the call gives technology_broker. The kind of technology broker. Absent when the station has none.",
+              "type": "string"
+            },
             "type": {
               "description": "Spansh's own name for the type of station.",
+              "type": "string"
+            },
+            "updated_at": {
+              "description": "Given only when the call gives updated_after. When Spansh's record of the station was last reported, in UTC (RFC 3339). It is one time for the whole record.",
               "type": "string"
             }
           },

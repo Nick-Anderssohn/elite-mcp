@@ -40,7 +40,9 @@
 // `find_stations`, `find_systems`, `find_ships_and_modules` (its shipyard age)
 // and `station_market`, and the others rest on the shared helpers;
 // `TestAgeTextsSayAFutureTimeHasNoAge` holds every age's text in the listed
-// schemas, that none is required, and the sentence in each description.
+// schemas, that none is required, and the sentence in each description. An
+// answer's `max_age_days` is no age of a row but the limit a search ran with
+// (What a row was matched on).
 //
 // # The shared station filters
 //
@@ -73,14 +75,15 @@
 //
 // Every shared text is one text, and true in the three tools
 // (`TestSharedStationFilterTexts`): the rows of `find_commodity_markets` and
-// `find_ships_and_modules` show no services, government, trader, broker,
-// controlling faction, allegiance or body, and `find_ships_and_modules` has no
+// `find_ships_and_modules` show no services, controlling faction or body, and a
+// government, an allegiance, a trader, a broker or a time of record only when
+// the call filters on it, and `find_ships_and_modules` has no
 // `include_settlements`. Their rows do show `carrier_docking_access`, as every
 // station tool's do. So those two descriptions say, in
 // `stationFiltersSentence`, directly before the sentence on fleet carriers,
-// that the filters must hold together with the rest, that no row there shows
-// services, government or a material trader, and that `find_stations` with
-// `station_name` does.
+// that the filters must hold together with the rest, and that `find_stations`
+// with `station_name` shows the services, the government and the material
+// trader of a station.
 //
 // The text of `services` ends with `servicesAfterTheUpdate` and
 // `blackMarketsAfterTheUpdate`, which the description of `find_stations` holds
@@ -118,6 +121,34 @@
 // another allegiance the domain refuses it (`search.ProblemOnlyAlone`), and the
 // refusal says to search twice. The hint of an empty answer suggests more
 // values only when one can be added (`widenStationAllegiance`).
+//
+// # What a row was matched on
+//
+// A row of `find_commodity_markets`, in both its answers, and of
+// `find_ships_and_modules` gives `government`, `allegiance`, `material_trader`,
+// `technology_broker` and `updated_at`, each only when the call gives the
+// argument that filters on it: the one of the same name, and `updated_after` for
+// the last. The request leaves each open, so the answer gives it. A list with
+// one value counts, and so does one of every value; an empty list and a blank
+// `updated_after` are no filter. With `independent` a row shows no `allegiance`,
+// since Spansh gives none. `matchedOut` is the one definition and
+// `stationFilterArgs.matchedOn` the one place that picks them, for all three
+// places that build such a row. They are not in `stationBase`, which is
+// `station_market`'s too, nor in the row of `find_stations`, whose own
+// properties of these names are always there. Each text says first which
+// argument the property depends on, and then has the words of the same property
+// of `find_stations`, which alone would be false of a row nobody filtered
+// (`TestMatchedOnRows`, `TestMatchedOnTexts`). What the request fixes is not
+// shown: the services, the controlling faction, the body and the prohibited
+// commodity.
+//
+// The answer of the two tools gives `max_age_days` when the call left it out:
+// the greatest age of the data the search took, from the page
+// (`search.StationPage.MaxAgeDays`), with rows or none, and no tool works a
+// default out (`ageLimitOf`). So neither tool has a schema default for the
+// argument, which the SDK would fill in before the handler could tell that the
+// call left it out; each text states the default instead, held to `search` by a
+// test. `TestAnswerSaysTheAgeTaken` holds it.
 //
 // # The time a record was updated
 //
@@ -192,7 +223,9 @@
 // station of an independent faction, so an absent allegiance does not mean
 // there is none; and `body`, shown only when the row's `planetary` is true and
 // Spansh names a body (`surfaceBody`). The three are `find_stations`' own row,
-// not `stationBase`, so the rows of every other station tool do not have them.
+// not `stationBase`: the rows of the two other searches show the first two only
+// for a call that filters on them (What a row was matched on) and never a body,
+// and `station_market` shows none.
 //
 // # Warnings of values Spansh lists that the server does not map
 //
@@ -210,12 +243,11 @@
 //
 // What a warning says of the rows is the one part that varies, and it must be
 // true of the tool's rows. A tool gives it for each covered query field, in
-// `warningWords.rows`: `rowsShowNo` where the row has the property and leaves
-// it out for such a value, as in `find_stations`, `find_bodies` and, for
-// `allegiance`, `security`, `power_state` and `pledge_role`, `find_systems`;
-// `rowsNeverHaveIt`, which is nothing, where no row has the property, as in the
-// market and the ship search; and `rowsShowSpanshsWord` for a property that
-// keeps Spansh's own word, mapped or not, as `government` and
+// `warningWords.rows`: `rowsShowNo` where the row has the property, at least
+// for a call that filters on it, and leaves it out for such a value, as in the
+// three station searches, `find_bodies` and, for `allegiance`, `security`,
+// `power_state` and `pledge_role`, `find_systems`; and `rowsShowSpanshsWord`
+// for a property that keeps Spansh's own word, mapped or not, as `government` and
 // `primary_economy` of `find_systems` do. The words of the
 // three station searches come from the shared definition
 // (`stationFilterWarnings`). `TestWarningWordsAreTrue` holds the words of every

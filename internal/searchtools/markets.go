@@ -99,6 +99,7 @@ type findCommodityMarketsOutput struct {
 	Intent    search.TradeSide `json:"intent" jsonschema:"buy or sell, as asked; buy for a rare goods search."`
 	RareGoods bool             `json:"rare_goods,omitempty" jsonschema:"True when the search was for the stations that rare goods come from. Absent otherwise."`
 	Stations  []marketRow      `json:"stations" jsonschema:"The stations found, in the order asked for. Empty when nothing matched, or when carrier_docking_access left out every station of the page."`
+	ageLimitOut
 	unmappedWarnings
 	pageInfo
 }
@@ -107,9 +108,12 @@ type findCommodityMarketsOutput struct {
 // search, the rare goods that come from the station. It carries names and
 // no ids. A price or a quantity of 0 is shown: only a row of a rare goods
 // search has neither. Its RareGood and HomeStation are set when the search
-// names the good, as a row of a named commodity has them.
+// names the good, as a row of a named commodity has them. Of what the station
+// filters asked it shows only what the call's filters matched it on
+// (matchedOut).
 type marketRow struct {
 	stationBase
+	matchedOut
 	PriceCR              *int           `json:"price_cr,omitempty" jsonschema:"Credits per unit: what the player pays when buying, or is paid when selling. Absent for a rare goods search, where each good of home_rare_goods has its own."`
 	Quantity             *int           `json:"quantity,omitempty" jsonschema:"Units the station has to sell when buying, or will buy when selling. Absent for a rare goods search."`
 	RareGood             bool           `json:"rare_good,omitempty" jsonschema:"True when Spansh marks the commodity as a rare good. Absent otherwise."`
@@ -143,8 +147,8 @@ var marketQueryFields = with(stationArgFields, stationFilterFields, map[string]s
 })
 
 // marketWarnings is what find_commodity_markets' warnings say that is its
-// own, for either search: no row has a property of a covered filter.
-var marketWarnings = stationFilterWarnings(marketQueryFields, rowsNeverHaveIt)
+// own, for either search.
+var marketWarnings = stationFilterWarnings(marketQueryFields)
 
 // The floor of min_quantity. Normalize reads 0 as the default and rejects
 // negatives, so a floor of 1 cannot disagree with it. A minimum quantity of
@@ -311,13 +315,14 @@ func marketsOutput(in findCommodityMarketsInput, p search.StationPage, now time.
 		Intent:           p.Market.Side,
 		Stations:         make([]marketRow, 0, len(p.Stations)), // never nil: nil encodes as null
 		unmappedWarnings: warnings,
+		ageLimitOut:      ageLimitOf(in.MaxAgeDays, p),
 		pageInfo:         pageInfoOf(p, widenMarkets(in)),
 	}
 	for i, st := range p.Stations {
 		if st.Market == nil {
 			return findCommodityMarketsOutput{}, fmt.Errorf("searchtools: row %d (%q) of a market search has no offer", i, st.Name)
 		}
-		out.Stations = append(out.Stations, marketRowOf(st, p.Market.Side, now))
+		out.Stations = append(out.Stations, marketRowOf(st, in, p.Market.Side, now))
 	}
 	return out, nil
 }
@@ -346,21 +351,25 @@ func rareGoodsOutput(in findCommodityMarketsInput, p search.StationPage, warning
 		RareGoods:        true,
 		Stations:         make([]marketRow, 0, len(p.Stations)), // never nil: nil encodes as null
 		unmappedWarnings: warnings,
+		ageLimitOut:      ageLimitOf(in.MaxAgeDays, p),
 		pageInfo:         pageInfoOf(p, widenMarkets(in)),
 	}
 	for i, st := range p.Stations {
 		if len(st.RareGoods) == 0 {
 			return findCommodityMarketsOutput{}, fmt.Errorf("searchtools: row %d (%q) of a rare goods search has no rare good", i, st.Name)
 		}
-		out.Stations = append(out.Stations, rareGoodsRowOf(st, good != "", now))
+		out.Stations = append(out.Stations, rareGoodsRowOf(st, in, good != "", now))
 	}
 	return out, nil
 }
 
-func marketRowOf(st search.Station, side search.TradeSide, now time.Time) marketRow {
+// marketRowOf maps one row of a search for a named commodity on side. in are the
+// call's arguments, read for the filters the station was matched on.
+func marketRowOf(st search.Station, in findCommodityMarketsInput, side search.TradeSide, now time.Time) marketRow {
 	price, quantity := st.Market.For(side)
 	return marketRow{
 		stationBase:     stationBaseOf(st),
+		matchedOut:      in.matchedOn(st),
 		PriceCR:         &price,
 		Quantity:        &quantity,
 		RareGood:        st.Market.Rare,
@@ -375,13 +384,14 @@ func marketRowOf(st search.Station, side search.TradeSide, now time.Time) market
 // player pays and the supply. With named, the search names the good, so every
 // good of the row is that one, and the row is marked as one of a named
 // commodity is.
-func rareGoodsRowOf(st search.Station, named bool, now time.Time) marketRow {
+func rareGoodsRowOf(st search.Station, in findCommodityMarketsInput, named bool, now time.Time) marketRow {
 	goods := make([]homeRareGood, len(st.RareGoods))
 	for i, o := range st.RareGoods {
 		goods[i] = homeRareGood{Commodity: o.Commodity, PriceCR: o.BuyPrice, Supply: o.Supply}
 	}
 	return marketRow{
 		stationBase:          stationBaseOf(st),
+		matchedOut:           in.matchedOn(st),
 		RareGood:             named,
 		HomeStation:          named,
 		MarketUpdatedAt:      timestamp(st.MarketUpdatedAt),

@@ -19,6 +19,9 @@ import (
 // (apply) and its hint for an empty answer (widen). How updated_after is read
 // is one rule with the other searches' and stands in updated_after.go.
 //
+// It holds too what a row of find_commodity_markets or find_ships_and_modules
+// was matched on (matchedOut), which a row of find_stations always shows.
+//
 // carrier_docking_access is the one filter the server applies itself
 // (search.StationQuery.CarrierDockingAccesses), so its answer carries counts
 // and a hint of its own, which are the page envelope's (pageInfoOf), and widen
@@ -26,8 +29,9 @@ import (
 //
 // A sentence here is read in three tools, so it must be true in each: the rows
 // of find_commodity_markets and find_ships_and_modules show no services,
-// government, controlling faction, allegiance or body, and
-// find_ships_and_modules has no include_settlements.
+// controlling faction or body, and a government, an allegiance or a time of
+// record only when the call filters on it, and find_ships_and_modules has no
+// include_settlements.
 
 // stationFilterArgs are the shared station filters. A tool that embeds it
 // embeds stationArgs too. A zero value means any.
@@ -91,10 +95,11 @@ const blackMarketsAfterTheUpdate = "Since the game's update 4.5.0.0, released on
 
 // stationFiltersSentence is what the descriptions of find_commodity_markets
 // and find_ships_and_modules say of the shared filters, directly before the
-// sentence on fleet carriers. Their rows show none of the three it names, so
-// it sends a question about them to the tool whose rows do.
+// sentence on fleet carriers. Their rows show no services, and the other two
+// only when the call filters on them, so it sends a question about them to the
+// tool whose rows show them all.
 const stationFiltersSentence = "The station filters, such as services, government and material_trader, must hold together with the rest; " +
-	"no row here shows those three, and find_stations with station_name does. "
+	"find_stations with station_name shows all three for a station. "
 
 // carrierAccessSentence is what the descriptions of the three tools say of who
 // may dock at a fleet carrier, directly after the sentence that says fleet
@@ -207,18 +212,59 @@ func widenStationAllegiance(asked []search.Allegiance) []string {
 	return []string{"allow more allegiance values or leave allegiance out"}
 }
 
+// matchedOut is what a row of find_commodity_markets or find_ships_and_modules
+// shows of what the call's filters matched it on, each property only when the
+// call filters on it. The request leaves each open, since the filter takes any
+// of several values or any later time. A row of find_stations has properties of
+// the same names, which are always there, so these stand neither in its row nor
+// in stationBase, which is station_market's too.
+//
+// Each text says first when the property is given and then has the words of the
+// same property of stationRow, which TestMatchedOnTexts holds it to.
+type matchedOut struct {
+	Government       search.Government     `json:"government,omitempty" jsonschema:"Given only when the call gives government. The government of what controls the station, most often a minor faction, in the words of the input's government: criminal for what Spansh calls Anarchy. Absent when Spansh gives none, or gives one this server does not know."`
+	Allegiance       search.Allegiance     `json:"allegiance,omitempty" jsonschema:"Given only when the call gives allegiance. The allegiance of what controls the station, most often a minor faction, in the words of find_systems' allegiance. Absent when Spansh gives none, as it does for nearly every station of an independent faction, so an absent allegiance does not mean there is none; absent too when Spansh gives one this server does not know."`
+	MaterialTrader   search.MaterialTrader `json:"material_trader,omitempty" jsonschema:"Given only when the call gives material_trader. The kind of material trader. Absent when the station has none."`
+	TechnologyBroker search.TechBroker     `json:"technology_broker,omitempty" jsonschema:"Given only when the call gives technology_broker. The kind of technology broker. Absent when the station has none."`
+	UpdatedAt        string                `json:"updated_at,omitempty" jsonschema:"Given only when the call gives updated_after. When Spansh's record of the station was last reported, in UTC (RFC 3339). It is one time for the whole record."`
+}
+
+// matchedOn returns what a row for st shows of what f matched it on. A list of
+// every value is a filter, since it leaves out the stations with none; an empty
+// list and a blank updated_after are none, as the domain and readUpdatedAfter
+// read them.
+func (f stationFilterArgs) matchedOn(st search.Station) matchedOut {
+	var out matchedOut
+	if len(f.Government) > 0 {
+		out.Government = st.Government
+	}
+	if len(f.Allegiance) > 0 {
+		out.Allegiance = st.Allegiance
+	}
+	if len(f.MaterialTrader) > 0 {
+		out.MaterialTrader = st.MaterialTrader
+	}
+	if len(f.TechnologyBroker) > 0 {
+		out.TechnologyBroker = st.TechBroker
+	}
+	if strings.TrimSpace(f.UpdatedAfter) != "" {
+		out.UpdatedAt = timestamp(st.UpdatedAt)
+	}
+	return out
+}
+
 // coveredStationFilters are the query fields of the shared filters whose list
 // of the source's a page's notes can speak of (search.UnmappedNote).
 var coveredStationFilters = []string{"Governments", "MaterialTraders", "TechBrokers"}
 
 // stationFilterWarnings returns what the warnings of a tool with the shared
-// filters say that is its own. args is the tool's map of query fields, and
-// rows words what the tool's rows show for a filter's property: rowsShowNo or
-// rowsNeverHaveIt.
-func stationFilterWarnings(args map[string]string, rows func(prop string) string) warningWords {
+// filters say that is its own. args is the tool's map of query fields. Every
+// tool's row has a property for each of these filters, at least when the call
+// filters on it, and leaves it out for a value the server does not map.
+func stationFilterWarnings(args map[string]string) warningWords {
 	w := warningWords{subject: "stations with such a value", args: args, rows: map[string]string{}}
 	for _, field := range coveredStationFilters {
-		w.rows[field] = rows(stationFilterFields[field])
+		w.rows[field] = rowsShowNo(stationFilterFields[field])
 	}
 	return w
 }

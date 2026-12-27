@@ -99,6 +99,16 @@ func rowFieldArguments() []fieldArgument {
 		{"body", "body_name"},
 		{"controlling_faction", "controlling_faction"},
 	}...)
+	// The two others show these only to a call that gives the argument.
+	for _, tool := range []string{"find_commodity_markets", "find_ships_and_modules"} {
+		add(tool, [][2]string{
+			{"updated_at", "updated_after"},
+			{"material_trader", "material_trader"},
+			{"technology_broker", "technology_broker"},
+			{"government", "government"},
+			{"allegiance", "allegiance"},
+		}...)
+	}
 	add("find_commodity_markets", [][2]string{
 		{"price_cr", "max_price_cr"},
 		{"quantity", "min_quantity"},

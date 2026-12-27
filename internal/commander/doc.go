@@ -282,6 +282,17 @@
 // status gives, from the snapshot the hold is of, or why it is not known: the
 // `ship` of `ship_cargo`.
 //
+// # The plotted route
+//
+// The route of `NavRoute.json`, in `route.go`, is judged against the player's
+// place: the jumps, the distance and the stops ahead are counted from the
+// player's system when it is a stop of the route. A route plotted carries that
+// system (`PlottedRoute.PlayerSystem`), on the route or not, the
+// `player_system` of `plotted_route`. When the place is not known it says why
+// instead; the stops are then the whole route, with no warning, and `OnRoute`
+// is false because nobody knows, not because the route was plotted from
+// elsewhere. With no route plotted, or a route not known, it is not set.
+//
 // # Engineer progress
 //
 // The progress with the engineers, kept by id, is the game's last list, which

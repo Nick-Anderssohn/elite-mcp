@@ -176,3 +176,51 @@ func TestRoute(t *testing.T) {
 		}
 	})
 }
+
+func TestRouteGivesThePlayersSystem(t *testing.T) {
+	t.Run("on_the_route", func(t *testing.T) {
+		r := routeFrom(t, routeFile(), jumped(10, "Alpha Centauri")).Route
+		if !r.OnRoute || r.PlayerSystem != (PlayerSystem{Known: KnownYes, System: "Alpha Centauri"}) {
+			t.Errorf("player's system %+v, on the route %v; want Alpha Centauri, on it", r.PlayerSystem, r.OnRoute)
+		}
+	})
+	t.Run("not_on_the_route", func(t *testing.T) {
+		r := routeFrom(t, routeFile(), jumped(10, "Achenar")).Route
+		if r.OnRoute || r.PlayerSystem != (PlayerSystem{Known: KnownYes, System: "Achenar"}) {
+			t.Errorf("player's system %+v, on the route %v; want Achenar, not on it", r.PlayerSystem, r.OnRoute)
+		}
+	})
+	t.Run("place_not_known", func(t *testing.T) {
+		// Asked while the login is still arriving, and once it has come with
+		// no line of a place.
+		arriving := []Event{login(0, pilot, pilotFID)}
+		for want, events := range map[Known][]Event{
+			NotWrittenYet: arriving,
+			NotInJournals: append(arriving, LoginListsArrived{Stamp: st(1)}),
+		} {
+			src := source(file(0, events...))
+			src.route = routeFile()
+			v, err := track(src).Route(t.Context())
+			if err != nil {
+				t.Fatalf("Route: %v", err)
+			}
+			r := v.Route
+			if !r.HasRoute || r.OnRoute || r.PlayerSystem != (PlayerSystem{Known: want}) {
+				t.Errorf("route %+v; want a route and the player's system %v", r, want)
+			}
+			if got := systems(r.Ahead); !slices.Equal(got, []string{"Sol", "Alpha Centauri", "Wolf 359", "Lalande 21185", "Sirius"}) {
+				t.Errorf("stops %v, want the whole route", got)
+			}
+			if slices.Contains(v.Warnings, Warning{Kind: WarnRoutePlottedElsewhere}) {
+				t.Errorf("warnings %+v, want none of a route plotted elsewhere: nobody knows", v.Warnings)
+			}
+		}
+	})
+	t.Run("no_route_and_a_route_not_known", func(t *testing.T) {
+		for _, f := range []SideFile[Route]{{}, {State: SideNotReady}} {
+			if r := routeFrom(t, f, jumped(10, "Sol")).Route; r.PlayerSystem != (PlayerSystem{}) {
+				t.Errorf("player's system %+v with no route to judge, want none", r.PlayerSystem)
+			}
+		}
+	})
+}

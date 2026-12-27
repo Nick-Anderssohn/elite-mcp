@@ -48,7 +48,10 @@ type Source interface {
 	// name, the source's own spelling, and one by quantity by the supply of the
 	// query's commodity when buying and its demand when selling. Sorted by
 	// distance or price, no row holds a SortValue, and rows of one price stand
-	// in any order. A row
+	// in any order. A limit of Visits finds no station without the figure, and a
+	// row of a query with such limits holds in Station.Visits each figure they
+	// name that the source has for it. A source reads those figures, and the
+	// field it sorts by, for such a query alone. A row
 	// holds only the offers that answer the query: the market offer for its
 	// commodity, an offer for each ship asked for, and the module offers that
 	// match one of its filters. ModuleFilter.Matches is the rule. A row of a
@@ -223,7 +226,7 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 // through the source, verifies the result, judges whether the source has a
 // value to sort by for anything found, leaves out the fleet carriers of a
 // docking access q does not ask for, trims each row's ship, module and rare
-// goods offers (see trimOffers), and
+// goods offers and its visit figures (see trimOffers and trimVisits), and
 // bounds the page's notes (see boundNotes). Rows reach the caller only when they
 // pass verification; on any error the page is empty.
 //
@@ -308,7 +311,7 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	// Carriers are left out, rows trimmed, and notes bounded, only after every
 	// row passed verification.
 	p.Stations, p.CarrierScan = n.dropCarriers(p.Stations)
-	p.Stations = sent.trimOffers(p.Stations)
+	p.Stations = sent.trimVisits(sent.trimOffers(p.Stations))
 	p.Unmapped = boundNotes(p.Unmapped)
 	return p, nil
 }
@@ -1142,6 +1145,24 @@ func (q StationQuery) trimOffers(rows []Station) []Station {
 		out[i].Ships = q.keptShips(out[i].Ships)
 		out[i].Modules, out[i].ModulesOmitted = q.keptModules(out[i].Modules)
 		out[i].RareGoods, out[i].RareGoodsOmitted = q.keptRareGoods(out[i].RareGoods)
+	}
+	return out
+}
+
+// trimVisits returns rows with each row's visit figures cut to those q's limits
+// name, in the order of the limits, and none when q has no limit. It is the one
+// place that picks the figures a row shows. rows have passed verification, so
+// every row has each. The rows are copied; the source's are not changed.
+func (q StationQuery) trimVisits(rows []Station) []Station {
+	out := slices.Clone(rows)
+	for i := range out {
+		var kept []VisitCount
+		for _, l := range q.Visits {
+			if v, ok := out[i].visits(l.Figure); ok {
+				kept = append(kept, VisitCount{Figure: l.Figure, Value: v})
+			}
+		}
+		out[i].Visits = kept
 	}
 	return out
 }

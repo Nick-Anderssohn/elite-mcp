@@ -492,7 +492,8 @@ func verifyStar(q StarQuery, s Star) string {
 // UpdatedAfter. A price limit and the quantity beside it are read from the
 // same offer. A row carries market entries only for a query that asks for
 // the whole market, prohibited goods only for a query that reads them, and no
-// entry of a whole market without a commodity's name. The
+// entry of a whole market without a commodity's name. A row has a figure within
+// every one of Visits, so one the source gives no such figure breaks it. The
 // order is checked by verifyStationOrder, on every row as the source returned
 // it. A breach is a
 // *SourceContractError naming the first row that broke the query; it proves
@@ -585,6 +586,9 @@ func verifyStation(q StationQuery, s Station) string {
 	if w, ok := q.UpdatedWindow(); ok && !w.Contains(s.UpdatedAt) {
 		return outsideWindow("record", s.UpdatedAt, w)
 	}
+	if why := verifyVisits(q, s); why != "" {
+		return why
+	}
 	if q.Market != nil {
 		if why := verifyMarket(q, s); why != "" {
 			return why
@@ -600,6 +604,21 @@ func verifyStation(q StationQuery, s Station) string {
 		return why
 	}
 	return verifyModules(q, s)
+}
+
+// verifyVisits returns why s breaks a visit limit of q, or "" when it breaks
+// none. A station the source gives no figure for breaks every limit on it: no
+// value is never read as 0.
+func verifyVisits(q StationQuery, s Station) string {
+	for _, l := range q.Visits {
+		switch v, ok := s.visits(l.Figure); {
+		case !ok:
+			return fmt.Sprintf("has no %s, and %s was asked for", l.Figure, limitsText(l.Min, l.Max))
+		case !l.admits(v):
+			return fmt.Sprintf("%s %v, and %s was asked for", l.Figure, v, limitsText(l.Min, l.Max))
+		}
+	}
+	return ""
 }
 
 // verifyRareGoods returns why s's rare goods do not satisfy q, or "" when

@@ -62,6 +62,10 @@ const (
 	MinPriceCR = 1
 	MaxPriceCR = 999999999
 
+	// MaxVisits is the greatest limit a query may give on a station's visit
+	// figure (VisitLimit). The least is 0.
+	MaxVisits = 999999999
+
 	// DefaultMarketEntries is the page size of a station market query
 	// (StationMarketQuery) that gives none, and MaxMarketEntries the largest
 	// it may ask for. Both are 175: more than the 162 entries for sale or
@@ -510,6 +514,33 @@ func spellingsOf(name string, found []NamedBody) []string {
 	return out
 }
 
+// VisitLimit asks for a station with one visit figure from Min to Max, both
+// ends included. A station for which the source gives no such figure meets no
+// limit on it, a most alone included.
+type VisitLimit struct {
+	Figure VisitFigure
+	// Min and Max are from 0 to MaxVisits, whole numbers for a figure that is a
+	// count (VisitFigure.IsCount). nil means no such end, so a given 0 is a
+	// limit: a most of 0 asks for stations nobody visited. Normalize refuses a
+	// limit with neither.
+	Min, Max *float64
+}
+
+// admits reports whether v, a value the source gives for l's figure, is within
+// l: a count exactly, and any other figure give or take the tolerance.
+func (l VisitLimit) admits(v float64) bool {
+	if l.Figure.IsCount() {
+		return (l.Min == nil || v >= *l.Min) && (l.Max == nil || v <= *l.Max)
+	}
+	return withinLimits(v, l.Min, l.Max)
+}
+
+// VisitCount is the value the source gives for one visit figure of a station.
+type VisitCount struct {
+	Figure VisitFigure
+	Value  float64
+}
+
 // StationQuery is a search for stations by the services they offer. A zero
 // number or an empty value means "no limit" or "the default"; Normalize
 // fills in the defaults.
@@ -634,6 +665,10 @@ type StationQuery struct {
 	// Service leaves the other carriers out itself, once the page is verified
 	// (see StationPage.CarrierScan).
 	CarrierDockingAccesses []CarrierDockingAccess
+	// Visits asks for stations whose visit figures meet every one of these
+	// limits, each figure given once; empty means any. A row shows the figures
+	// they name, in their order, and no other (Station.Visits).
+	Visits []VisitLimit
 
 	// window is the span the data the query asks about must lie in. One is
 	// enough: Normalize refuses a market part or HomeRareGoods with ships or
@@ -939,6 +974,12 @@ type Station struct {
 	// updated.
 	OutfittingUpdatedAt time.Time
 
+	// Visits are the station's visit figures. For a query with visit limits
+	// (StationQuery.Visits) a source gives each figure the limits name that it
+	// has for the station, and leaves out one it has not, which is never a 0;
+	// Service keeps those figures alone, in the order of the limits, and none
+	// for any other query.
+	Visits []VisitCount
 	// SortValue is what the source sorted the row by, for a query sorted by any
 	// order but distance and price and for no other, read from the field it
 	// sorted by (see SortValue). By quantity it is the quantity of Market on
@@ -948,6 +989,15 @@ type Station struct {
 
 // sortValue returns s's SortValue, for the rules every sorted search shares.
 func (s Station) sortValue() SortValue { return s.SortValue }
+
+// visits returns the value the source gives for f, and whether it gives one.
+func (s Station) visits(f VisitFigure) (float64, bool) {
+	i := slices.IndexFunc(s.Visits, func(c VisitCount) bool { return c.Figure == f })
+	if i < 0 {
+		return 0, false
+	}
+	return s.Visits[i].Value, true
+}
 
 // HasNoAllegiance reports whether the source gives s no allegiance at all,
 // neither one the domain knows nor another. That is what a search for the

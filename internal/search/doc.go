@@ -323,7 +323,8 @@
 // the one that looks for a faction the lookup does not offer
 // (`Service.factionListed`). Each builds a query of its own that names no order,
 // so both stay nearest first whatever order the caller asked for. So does the
-// station search of `Service.StationMarket`, which takes no order.
+// station search of `Service.StationMarket`, which takes no order and no visit
+// limit.
 //
 // # Visits
 //
@@ -333,6 +334,24 @@
 // what it counts. The first six are counts, whole numbers
 // (`VisitFigure.IsCount`). Each figure's name is also an order of a station
 // search, which `StationSort` takes from this list.
+//
+// `StationQuery.Visits` is a list of `VisitLimit`s, every one of which a station
+// must meet, whatever else the query asks for. Each has a figure and a least, a
+// most or both, ends included and each a pointer, so a given 0 is a limit: a
+// most of 0 asks for a station with no visit in that time. `Normalize` keeps
+// their order and refuses a figure outside the set (`ProblemNotInSet`), one given
+// twice (`ProblemRepeated`), a limit with neither end (`ProblemNoLimit`), an end
+// below 0 or above `MaxVisits`, 999,999,999, one with a fraction for a count
+// (`ProblemNotWhole`), and a least above its most (`ProblemLeastAboveMost`).
+//
+// A station the source gives no such figure meets no limit on it, a most of 0
+// included: no figure is not 0. Verification rejects a row that breaks a limit
+// or lacks its figure, comparing a count exactly and `trending_24h` with the
+// tolerance. A source leaves a figure it has not out of `Station.Visits`, and
+// reads figures only for a query that limits them, so one it writes otherwise one
+// day fails no other search. A row then keeps the figures the query's limits
+// name, in the order of the limits, and none without a limit, also when the
+// query sorts by one: `trimVisits` is the one place that picks them.
 //
 // # Values a source no longer lists
 //

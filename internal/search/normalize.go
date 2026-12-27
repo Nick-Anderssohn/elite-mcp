@@ -26,7 +26,7 @@ import (
 // Service fills it in. So is the controlling faction: its surrounding spaces
 // are removed, a blank one means any, and FactionSpellings is kept, copied, as
 // given. And so is the body's name, with NamedBodies. A repeated allegiance is
-// dropped, keeping the first.
+// dropped, keeping the first. Visits is copied, with its limits, in its order.
 //
 // Rejected, among the rest: a government or a station type outside its closed
 // set (ProblemNotInSet, for Governments or StationTypes); an allegiance
@@ -34,7 +34,8 @@ import (
 // beside another (ProblemOnlyAlone), both for Allegiances; a docking access
 // outside AllCarrierDockingAccesses (ProblemNotInSet), and any docking access
 // without IncludeFleetCarriers (ProblemNeedsFleetCarriers, with the first one
-// given), both for CarrierDockingAccesses; a Sort by an order this query cannot be sorted by (see
+// given), both for CarrierDockingAccesses; a limit of Visits (see
+// normalizeVisits); a Sort by an order this query cannot be sorted by (see
 // StationSortsFor) or in a direction outside AllSortDirections
 // (ProblemNotInSet, for Sort.By or Sort.Direction), by one that needs a
 // direction and has none (ProblemNeedsDirection), by one that takes a name and
@@ -130,6 +131,9 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 		return StationQuery{}, invalid("CarrierDockingAccesses", ProblemNeedsFleetCarriers, string(n.CarrierDockingAccesses[0]))
 	}
 	n.ProhibitedCommodity = strings.TrimSpace(q.ProhibitedCommodity)
+	if n.Visits, err = normalizeVisits(q.Visits); err != nil {
+		return StationQuery{}, err
+	}
 
 	if n.Location == "" {
 		n.Location = LocationAny
@@ -195,6 +199,45 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 		return StationQuery{}, err
 	}
 	return n, nil
+}
+
+// normalizeVisits returns a normalised copy of limits, in their order, nil for
+// none. Its errors name the fields Visits.Figure, Visits.Min and Visits.Max.
+//
+// Rejected: a limit with no figure (ProblemMissing) or with one outside
+// AllVisitFigures (ProblemNotInSet); a figure given twice (ProblemRepeated),
+// since a row shows one value for each limit; a limit with neither end
+// (ProblemNoLimit); an end that is negative, NaN or infinite, or above MaxVisits
+// (ProblemAboveMax), or that has a fraction for a figure that is a count
+// (ProblemNotWhole); and a least above the most (ProblemLeastAboveMost).
+func normalizeVisits(limits []VisitLimit) ([]VisitLimit, error) {
+	var out []VisitLimit
+	for _, l := range limits {
+		switch {
+		case l.Figure == "":
+			return nil, invalid("Visits.Figure", ProblemMissing, "")
+		case !slices.Contains(AllVisitFigures(), l.Figure):
+			return nil, invalid("Visits.Figure", ProblemNotInSet, string(l.Figure))
+		case slices.ContainsFunc(out, func(o VisitLimit) bool { return o.Figure == l.Figure }):
+			return nil, invalid("Visits.Figure", ProblemRepeated, string(l.Figure))
+		case l.Min == nil && l.Max == nil:
+			return nil, invalid("Visits.Figure", ProblemNoLimit, string(l.Figure))
+		}
+		check := func(field string, v float64) error {
+			if err := checkRange(field, v); err != nil {
+				return err
+			}
+			if l.Figure.IsCount() && v != math.Trunc(v) {
+				return invalid(field, ProblemNotWhole, plainText(v))
+			}
+			return checkBounds(field, v, 0, MaxVisits, plainText)
+		}
+		if err := normalizePair("Visits.Min", "Visits.Max", &l.Min, &l.Max, check, plainText); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, nil
 }
 
 // normalizePaging returns the page size for limit, DefaultLimit when it is
@@ -935,6 +978,12 @@ func checkRange(field string, v float64) error {
 // floatText is a number as an InvalidQueryError's Value holds it.
 func floatText(v float64) string {
 	return strconv.FormatFloat(v, 'g', -1, 64)
+}
+
+// plainText is floatText for a figure that is most often a count: it never
+// writes an exponent, as floatText does from a million on.
+func plainText(v float64) string {
+	return strconv.FormatFloat(v, 'f', -1, 64)
 }
 
 // uniqueInSet returns vs without repeats, in their first order, after

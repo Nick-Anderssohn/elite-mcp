@@ -194,7 +194,7 @@ func TestStationMarket(t *testing.T) {
 			t.Fatalf("%d searches, want one", len(src.queries))
 		}
 		sent := src.queries[0]
-		if sent.ReferenceSystem != "Example System" || sent.Limit != 1 || sent.Page != 0 || sent.Sort != nearestStations {
+		if sent.ReferenceSystem != "Example System" || sent.Limit != 1 || sent.Page != 0 || sent.Sort != nearestStations || sent.Visits != nil {
 			t.Errorf("source query = %+v, want from the canonical name, a page of one row, page 0, nearest first", sent)
 		}
 		if !sent.WholeMarket() || !sent.ReadsProhibitedCommodities() {

@@ -410,7 +410,7 @@ func TestStationsWithNoSortValue(t *testing.T) {
 }
 
 // TestStationMarketTakesNoOrder checks that the search for one station's market
-// is nearest first, with no name of an order.
+// is nearest first, with no name of an order and no visit limit.
 func TestStationMarketTakesNoOrder(t *testing.T) {
 	src := stationMarketSource(search.StationPage{Stations: []search.Station{stationWithMarket("Example Port")}, Total: 1}, "Example Port")
 	if _, err := search.NewService(src, fixedNow).StationMarket(context.Background(), stationMarketQuery("Example Port")); err != nil {
@@ -419,7 +419,7 @@ func TestStationMarketTakesNoOrder(t *testing.T) {
 	if len(src.queries) != 1 {
 		t.Fatalf("%d searches, want one", len(src.queries))
 	}
-	if sent := src.queries[0]; sent.Sort != nearestStations || sent.Sort.Name != "" {
-		t.Errorf("the source was asked %+v, want nearest first, with no name", sent)
+	if sent := src.queries[0]; sent.Sort != nearestStations || sent.Sort.Name != "" || len(sent.Visits) != 0 {
+		t.Errorf("the source was asked %+v, want nearest first, with no name and no visit limit", sent)
 	}
 }

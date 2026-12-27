@@ -52,7 +52,8 @@ const (
 	ProblemWrongSide Problem = "wrong_side"
 	// ProblemLeastAboveMost: the least of a pair of limits is above its most,
 	// so nothing can meet both. It is reported for the pairs of SystemQuery, a
-	// faction's influence and the three Powerplay control figures. Field is the least, Value its value, and
+	// faction's influence and the three Powerplay control figures, and for a
+	// limit of StationQuery.Visits. Field is the least, Value its value, and
 	// Other the most.
 	ProblemLeastAboveMost Problem = "least_above_most"
 	// ProblemNeedsOther: a field narrows what another asks for, and the query
@@ -82,6 +83,16 @@ const (
 	// order the search would have, which is its default when the query names
 	// none, and Other the field of the name, Sort.Name.
 	ProblemTakesNoName Problem = "takes_no_name"
+	// ProblemNoLimit: a limit has neither of its two ends, so it asks for
+	// nothing. It is reported for StationQuery.Visits, as Visits.Figure; Value
+	// is the figure.
+	ProblemNoLimit Problem = "no_limit"
+	// ProblemRepeated: a list gives twice what it may give once. It is reported
+	// for StationQuery.Visits, as Visits.Figure; Value is the figure.
+	ProblemRepeated Problem = "repeated"
+	// ProblemNotWhole: a number has a fraction, and what it limits is a count.
+	// It is reported for StationQuery.Visits, as Visits.Min or Visits.Max.
+	ProblemNotWhole Problem = "not_whole"
 	// ProblemNotAnID: a text cannot be an id of the kind asked for. It is
 	// reported for RoutePlotQuery.PlotID (see ValidPlotID).
 	ProblemNotAnID Problem = "not_an_id"

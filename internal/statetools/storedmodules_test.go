@@ -430,11 +430,13 @@ func largestStoredModules(t *testing.T) {
 		})
 	}
 	v := storedModulesView(modules...)
+	// One more module, which a class cannot judge: the count of those left out.
+	v.StoredModules.Modules = append(v.StoredModules.Modules, storedModule("int_madeup_size6_class5", atSol, storedPlain()))
 	v.StoredModules.QuotedTo = station(long, long, 1)
 	v.StoredModules.ChangesSinceList = 999999999
 	v.LoginArriving = true
 	v.Warnings = largestWarningsOfEveryKind()
-	text, got := answerTo(t, &fakeTracker{modules: v}, storedModules, map[string]any{"limit": commander.MaxStoredRows})
+	text, got := answerTo(t, &fakeTracker{modules: v}, storedModules, map[string]any{"limit": commander.MaxStoredRows, "class": 8, "rating": "A"})
 	rows := rowsOf(t, got, "modules")
 	if len(rows) != commander.MaxStoredRows {
 		t.Fatalf("the answer lists %d modules, want %d", len(rows), commander.MaxStoredRows)
@@ -447,7 +449,11 @@ func largestStoredModules(t *testing.T) {
 			t.Fatalf("a row lacks %s, so the answer is not the largest: %v", field, rows[0])
 		}
 	}
-	fitsBudget(t, text)
+	if got["left_out_not_known"] != 1.0 {
+		t.Fatalf("left_out_not_known = %v, want the one module no table holds", got["left_out_not_known"])
+	}
+	// The count at nine digits, as the other figures are.
+	fitsBudget(t, strings.Replace(text, `"left_out_not_known":1,`, `"left_out_not_known":999999999,`, 1))
 }
 
 // storedModulesFields are the property paths stored_modules may answer with.
@@ -458,7 +464,7 @@ var storedModulesFields = append([]string{
 	"modules[].transfer_cost_cr", "modules[].transfer_time_s",
 	"modules[].blueprint", "modules[].blueprint_name", "modules[].grade", "modules[].grade_progress_percent",
 	"modules[].experimental_effect", "modules[].engineering_not_known",
-	"stored_total", "total", "page", "next_page",
+	"stored_total", "total", "left_out_not_known", "page", "next_page",
 }, envelopeFields...)
 
 // onlyListedStoredModules fills a view of stored modules with a marker in
@@ -506,6 +512,70 @@ func onlyListedStoredModules(t *testing.T) {
 	if got["next_page"] != 1.0 {
 		t.Errorf("next_page = %v; the test no longer reaches it", got["next_page"])
 	}
+
+	// With a filter the module's code does not answer, the count of those left
+	// out is given, and nothing of them.
+	none := v
+	none.StoredModules.Modules = []commander.StoredModule{m}
+	none.StoredModules.Modules[0].Module.Rating = ""
+	text, got = answerTo(t, &fakeTracker{modules: none}, storedModules, map[string]any{"rating": "A"})
+	onlyListed(t, text, got, storedModulesFields, nil)
+	if got["left_out_not_known"] != 1.0 || strings.Contains(text, "M-storedcode") {
+		t.Errorf("left_out_not_known = %v; want 1, and nothing of the module: %s", got["left_out_not_known"], text)
+	}
+}
+
+// TestStoredModulesLeftOutNotKnown checks left_out_not_known: the modules no
+// filter rules out on a value the server knows and at least one filter cannot
+// judge, each once, on every page, given only above 0.
+func TestStoredModulesLeftOutNotKnown(t *testing.T) {
+	const (
+		drive, distributor = "int_hyperdrive_size5_class5", "int_powerdistributor_size4_class1"
+		small, medium      = "hpt_beamlaser_fixed_small", "hpt_beamlaser_fixed_medium"
+		docking, noTable   = "int_dockingcomputer_standard", "int_madeup_size6_class5"
+	)
+	var stored []commander.StoredModule
+	for _, code := range []string{drive, distributor, small, medium, docking, noTable} {
+		stored = append(stored, storedModule(code, atSol, storedPlain()))
+	}
+	for i, inTable := range []bool{true, true, true, true, true, false} {
+		if stored[i].InTable != inTable {
+			t.Fatalf("%s is in a table: %v, want %v", stored[i].Code, stored[i].InTable, inTable)
+		}
+	}
+	for _, c := range []struct {
+		name  string
+		args  map[string]any
+		codes []any
+		count any // nil for none given
+	}{
+		{"rating", map[string]any{"rating": "A"}, []any{drive}, 4.0},
+		{"rating_on_a_page_of_one", map[string]any{"rating": "A", "limit": 1}, []any{drive}, 4.0},
+		{"rating_past_the_last_page", map[string]any{"rating": "A", "page": 7}, []any{}, 4.0},
+		{"class", map[string]any{"class": 5}, []any{drive}, 2.0},
+		{"class_and_rating", map[string]any{"class": 5, "rating": "A"}, []any{drive}, 2.0},
+		{"two_values_not_known_count_once", map[string]any{"class": 1, "rating": "A"}, []any{}, 3.0},
+		{"module_and_rating", map[string]any{"module": "beam laser", "rating": "A"}, []any{}, 3.0},
+		{"module", map[string]any{"module": "frame shift drive"}, []any{drive}, 1.0},
+		{"no_filter", map[string]any{}, []any{drive, distributor, small, medium, docking, noTable}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, got := answerTo(t, &fakeTracker{modules: storedModulesView(stored...)}, storedModules, c.args)
+			if codes := codesOf(t, got); !reflect.DeepEqual(codes, c.codes) {
+				t.Errorf("modules = %v, want %v", codes, c.codes)
+			}
+			if n, given := got["left_out_not_known"]; n != c.count || given != (c.count != nil) {
+				t.Errorf("left_out_not_known = %v, given %v; want %v", n, given, c.count)
+			}
+			if got["stored_total"] != 6.0 {
+				t.Errorf("stored_total = %v, want 6 whatever the filters", got["stored_total"])
+			}
+		})
+	}
+	t.Run("nothing_not_known", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{modules: storedModulesView(stored[:2]...)}, storedModules, map[string]any{"rating": "A"})
+		requireAbsent(t, got, "left_out_not_known")
+	})
 }
 
 // TestStoredModulesSayNothingOfHot checks that stored_modules shows no hot

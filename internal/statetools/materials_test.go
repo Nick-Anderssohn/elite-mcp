@@ -350,7 +350,7 @@ func largestMaterials(t *testing.T) {
 
 // materialsFields are the property paths materials may answer with.
 var materialsFields = append([]string{
-	"list_as_of", "changes_since_list", "total_kinds",
+	"list_as_of", "changes_since_list", "total_kinds", "left_out_not_known",
 	"materials", "materials[]", "materials[].name", "materials[].symbol", "materials[].category", "materials[].grade",
 	"materials[].count", "materials[].cap", "materials[].room", "materials[].at_cap", "materials[].tradeable", "materials[].unsure",
 }, envelopeFields...)
@@ -390,6 +390,62 @@ func onlyListedMaterials(t *testing.T) {
 		if strings.Contains(text, hidden) {
 			t.Errorf("the answer holds %s, which no field shows", hidden)
 		}
+	}
+
+	// A material whose cap is not known, asked for at its cap: the count of
+	// those left out is given, and nothing of them.
+	v.Materials.Held = slices.Clone(v.Materials.Held)
+	v.Materials.Held[0].Cap, v.Materials.Held[0].Room = commander.Opt[int]{}, commander.Opt[int]{}
+	text, got = answerTo(t, &fakeTracker{materials: v}, materials, map[string]any{"at_cap_only": true})
+	onlyListed(t, text, got, materialsFields, nil)
+	if got["left_out_not_known"] != 1.0 || strings.Contains(text, "M-symbol") {
+		t.Errorf("left_out_not_known = %v; want 1, and nothing of the material: %s", got["left_out_not_known"], text)
+	}
+}
+
+// TestMaterialsLeftOutNotKnown checks left_out_not_known: the materials no
+// filter rules out on a value the server knows and at least one filter cannot
+// judge, given only above 0.
+func TestMaterialsLeftOutNotKnown(t *testing.T) {
+	const data, otherData = "tg_shipflightdata", "tg_interdictiondata"
+	for _, sym := range []string{data, otherData} {
+		if m := mustMaterial(t, sym); m.Unsure == "" || m.Category != gamedata.CategoryEncoded || m.Grade != 3 {
+			t.Fatalf("%s is %+v, want an encoded material of grade 3 in doubt", sym, m)
+		}
+	}
+	v := materialsView()
+	v.Materials.Held = []commander.MaterialHolding{
+		holding("iron", 300), holding(data, 6), holding(otherData, 0), holding("madeupmaterial", 4), holding("othermadeup", 0),
+	}
+	for _, c := range []struct {
+		name    string
+		args    map[string]any
+		symbols []any
+		count   any // nil for none given
+	}{
+		{"at_cap_only", map[string]any{"at_cap_only": true}, []any{"iron"}, 2.0},
+		{"category", map[string]any{"category": "raw"}, []any{"iron"}, 1.0},
+		{"grade", map[string]any{"grade": 3}, []any{data}, 1.0},
+		{"category_raw_at_cap", map[string]any{"category": "raw", "at_cap_only": true}, []any{"iron"}, 1.0},
+		{"category_encoded_at_cap", map[string]any{"category": "encoded", "at_cap_only": true}, []any{}, 2.0},
+		{"category_and_grade", map[string]any{"category": "encoded", "grade": 5}, []any{}, 1.0},
+		{"names_in_doubt_at_cap", map[string]any{"names": []string{data, otherData}, "at_cap_only": true}, []any{}, 1.0},
+		{"name_in_no_table_at_zero", map[string]any{"names": []string{"othermadeup"}, "category": "raw"}, []any{}, 1.0},
+		{"name_in_no_table_at_zero_at_cap", map[string]any{"names": []string{"othermadeup"}, "category": "raw", "at_cap_only": true}, []any{}, nil},
+		{"no_filter", map[string]any{}, []any{"iron", data, "madeupmaterial"}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, got := answerTo(t, &fakeTracker{materials: v}, materials, c.args)
+			if s := symbolsOf(t, got); !reflect.DeepEqual(s, c.symbols) {
+				t.Errorf("symbols = %v, want %v", s, c.symbols)
+			}
+			if got["total_kinds"] != float64(len(c.symbols)) {
+				t.Errorf("total_kinds = %v, want %d", got["total_kinds"], len(c.symbols))
+			}
+			if n, given := got["left_out_not_known"]; n != c.count || given != (c.count != nil) {
+				t.Errorf("left_out_not_known = %v, given %v; want %v", n, given, c.count)
+			}
+		})
 	}
 }
 

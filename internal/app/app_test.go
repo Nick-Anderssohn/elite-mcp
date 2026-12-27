@@ -115,6 +115,33 @@ func TestInstructionsSayToPassOnARefresh(t *testing.T) {
 	}
 }
 
+// TestInstructionsSayTheSearchesCanBeSorted checks the sentence of the
+// instructions on the order of a search's rows: it is word for word the one
+// sentence planned, once, right after the overview of the searches and right
+// before the sentence on where search data comes from; it speaks of all six
+// searches and names no tool, not even by the words of its name.
+func TestInstructionsSayTheSearchesCanBeSorted(t *testing.T) {
+	const want = "A search near a system, for stations, commodity markets, bodies, stars or systems, lists the nearest first, " +
+		"or a commodity's best price, and can be sorted by many other fields instead, highest or lowest first, " +
+		"such as the most visited stations, the hottest stars or the most populous systems."
+	if n := strings.Count(instructions, want); n != 1 {
+		t.Fatalf("the instructions hold the sentence %d times, want once: %q", n, instructions)
+	}
+	if n := strings.Count(instructions, "sorted"); n != 1 {
+		t.Errorf("the instructions speak of sorting %d times, want once: %q", n, instructions)
+	}
+	const before, after = "for the player's ship or another. ", " Search data comes from Spansh"
+	if !strings.Contains(instructions, before+want+after) {
+		t.Errorf("the sentence does not stand between the overview of the searches and where search data comes from: %q", instructions)
+	}
+	for _, name := range toolNames(listTools(t, mcptest.Connect(t, newServer(t), mcptest.Newest))) {
+		if strings.Contains(name, "_") && strings.Contains(want, name) {
+			t.Errorf("the sentence names the tool %s", name)
+		}
+	}
+	checkInstructionsFit(t)
+}
+
 // maxRolePowerSentenceChars is the most characters the sentence of the
 // instructions on a search by Powerplay role may have.
 const maxRolePowerSentenceChars = 100

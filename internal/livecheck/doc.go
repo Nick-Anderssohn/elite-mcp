@@ -21,6 +21,7 @@
 //
 // The first reads the whole folder, asks the `Tracker`, checks the vessel and
 // place rules against it, checks that every material, module, power plant,
+// frame shift drive, Guardian FSD booster,
 // star class, engineer, blueprint, experimental effect and pilot rank seen is
 // in its table, that every display name the game gives a material of the table
 // is the table's name, that the legal state of `Status.json` is on the list of
@@ -76,28 +77,30 @@
 // each figure is the number the game wrote, and counts the factions with a
 // figure of reputation on every place line, and those of the current
 // commander's record, against a walk of the raw lines, and checks that the
-// record agrees with the politics of the current system; the second runs
-// the six replays:
-// the materials replay, which checks every list of materials the game wrote
-// against the counts the server held, a count above the one held after a
-// Powerplay line of the commander being counted as an unlogged gain; the
-// loadout replay, which checks every loadout the game wrote against the one
-// the server held; the recipe replay, which checks that every engineering roll
-// spent exactly what the tables' recipe says; the roll replay, which checks
-// that every roll raised the module's progress by the step the roll rule
-// gives, and that no rank with an engineer rose later than the rank rule says;
-// the stored-module replay, which checks every list of stored modules
-// the game wrote against the modules the server held; and the synthesis
-// replay, which compares what every synthesis spent with the recipes of the
-// synthesis table, counts each line as matched, not in the table, in doubt or
-// differing, and fails only on a differing line, since the table is known to
-// be incomplete; the loadout and stored-module replays set aside a module of a
-// kind the game removed that a loadout or list of the removing build or a
-// later one no longer has, and count it in `removed_kind`; the third is the
-// privacy guard; the fourth asks the state tools of the built program, started
-// with its default settings:
+// record agrees with the politics of the current system, and checks that the
+// jump figures the server holds of a ship with an engineered drive give the
+// game's own jump range, that each kind of stock drive gives one optimal mass,
+// and that figures held as known are those of the ship's next `Loadout` line;
+// the second runs the six replays: the materials replay, which checks
+// every list of materials the game wrote against the counts the server held, a
+// count above the one held after a Powerplay line of the commander being
+// counted as an unlogged gain; the loadout replay, which checks every loadout
+// the game wrote against the one the server held; the recipe replay, which
+// checks that every engineering roll spent exactly what the tables' recipe
+// says; the roll replay, which checks that every roll raised the module's
+// progress by the step the roll rule gives, and that no rank with an engineer
+// rose later than the rank rule says; the stored-module replay, which checks
+// every list of stored modules the game wrote against the modules the server
+// held; and the synthesis replay, which compares what every synthesis spent
+// with the recipes of the synthesis table, counts each line as matched, not in
+// the table, in doubt or differing, and fails only on a differing line, since
+// the table is known to be incomplete; the loadout and stored-module replays
+// set aside a module of a kind the game removed that a loadout or list of the
+// removing build or a later one no longer has, and count it in `removed_kind`;
+// the third is the privacy guard; the fourth asks the state tools of the built
+// program, started with its default settings:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes|Trades|Exobiology|Statistics|FactionReputation)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes|Trades|Exobiology|Statistics|FactionReputation|JumpFigures)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules|Synthesis)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go build -o bin/elite-mcp-dev.exe ./cmd/elite-mcp
@@ -127,7 +130,11 @@
 //
 // `TestLiveSymbols` reads every line of the folder and passes when every
 // material, module, power plant, star class, engineer, blueprint, experimental
-// effect and pilot rank seen is in its table, in its `legal_states` list, when
+// effect and pilot rank seen is in its table, in its `frame_shift_drives` and
+// `guardian_fsd_boosters` lists, when every module fitted on a `Loadout` line
+// that the module table says is a drive or a booster, engineered or not, is in
+// the table of that name, the second passing with no booster fitted, in its
+// `legal_states` list, when
 // the word `Status.json` holds is in `commander.AllLegalStateWords`, and, in
 // its `material_names` list, when every display name (`Name_Localised`) a full
 // list of materials gives a material the table holds is the table's name,
@@ -146,6 +153,7 @@
 // display texts in the events the reader gave, counts only.
 //
 // TestLiveSymbols checks that every material, module code, stock power plant,
+// frame shift drive, Guardian FSD booster,
 // star class, engineer id, blueprint, experimental effect and pilot rank the
 // real journals write is in gamedata's table for it, that the legal state of
 // Status.json is one of the words commander lists, and, in its list
@@ -628,15 +636,72 @@
 // days is the `Tracker`'s, so the check, which reads every file, says nothing
 // of it.
 //
+// # The jump figures check
+//
+// `TestLiveJumpFigures`, the check of what a jump of a ship depends on, holds
+// the figures `commander` gives, the tables of `gamedata` they come from and
+// the formula of `jumprange` to the game's own figure. It replays the folder
+// through `commander.State` one event at a time, and after each `Loadout` line
+// the `State` applied it judges what `State.JumpFiguresOf` gives for the
+// line's ship. `lines` counts those lines, and each is in one of six, the first
+// that applies:
+//
+//   - `set_aside`: a figure needed for the range is not known, the line's own
+//     among them, or the drive is switched off, or it is engineered and its
+//     values give no optimal mass;
+//   - `small_tank`: the main tank holds less than one jump's fuel;
+//   - `booster_off`: a Guardian FSD booster is fitted and switched off;
+//   - `one_source`: the maximum fuel used is the table's and rests on one
+//     source;
+//   - `engineered`: `jumprange.Max` of the figures is compared with the line's
+//     `MaxJumpRange`, and `engineered_agreeing` counts those within one part in
+//     100,000;
+//   - `stock`: the optimal mass worked out is compared with that of the first
+//     such line of the same drive, whatever the ship; `stock_agreeing` counts
+//     those within the same, and `stock_drives` the kinds of drive.
+//
+// `held` counts the engineered and stock lines whose ship already had a loadout
+// held. The optimal mass and the maximum fuel held just before such a line are
+// compared with those just after it: `held_not_known` counts the lines before
+// which either was not known, and `held_agreeing` the others on which both
+// agree. `rolled` counts the held lines with a roll on the drive since the
+// ship's line before.
+//
+// It passes when `engineered_agreeing` equals `engineered`, `stock_agreeing`
+// equals `stock`, and `held_agreeing` and `held_not_known` add up to `held`,
+// and when `engineered`, `stock` and `rolled` are each above 0, since the rule
+// was otherwise not tested. It reports `set_aside`, `small_tank`,
+// `booster_off`, `one_source` and `held_not_known` without asserting: the
+// player can bring each about in one evening, and nothing has measured the
+// game's figure for a small tank, a booster switched off or an ordinary drive
+// of class 8. Its line, `live jump figures:`, holds counts only, and a failure
+// names a figure of the check and counts, never a ship, a drive or a value.
+// Its Logic test also asks `Tracker.JumpShip` through the real reader, over a
+// folder built by hand.
+//
 // # The cross-check
 //
 // `TestCrossCheck`, behind `-network`, fetches FDevIDs, coriolis-data and EDSY
 // into memory, read-only, and compares the module table, the stock power plant
+// table, the frame shift drive table, the Guardian FSD booster
 // table, the materials table, the engineers table, the table of who works on
 // what, the blueprints table, the experimental effects table and the rank
 // names table with them, apart from the accepted differences `gamedata` lists;
 // the rank names are compared with FDevIDs' six rank files, which have none
 // for the mercenary and exobiologist ladders, so those two are not compared.
+//
+// Its subtest `frame_shift_drives` compares the fuel power, the fuel multiplier
+// and the maximum fuel per jump of every drive with coriolis-data and EDSY, and
+// fails on a drive code of FDevIDs' `outfitting.csv` that the table lacks. A
+// drive a source has no figures for must be one the table marks as resting on
+// one source; when a source gains such a drive, it is compared like any other
+// and named in the log. It passes over the pre-engineered drives that
+// coriolis-data lists under the ordinary drive's code, over its entry that is
+// no drive, and over EDSY's lines that are commented out, whose blanks are
+// never read as 0. The neutron star's factor is in neither source and is not
+// compared. `guardian_fsd_boosters` compares each booster's bonus with the same
+// two. The line of each ends as that of `power_plants` does, with
+// `edsy_compared`, and that of the drives with `fdevids_codes` after it.
 //
 // TestCrossCheck compares gamedata's tables with public sources the project
 // may read but not copy, fetched into memory and never written: one subtest
@@ -657,7 +722,7 @@
 // TestLiveStations, TestLiveShipLoadouts, TestLivePowerplay, TestLivePolitics,
 // TestLiveSideFiles, TestLiveRebuyAndAmmunition, TestLiveSignals,
 // TestLiveCrimes, TestLiveTrades, TestLiveExobiology, TestLiveStatistics,
-// TestLiveFactionReputation, TestReplayMaterials,
+// TestLiveFactionReputation, TestLiveJumpFigures, TestReplayMaterials,
 // TestReplayStoredModules and the recipe, roll and synthesis replays. Each of
 // these is a function over a journal folder, which the flagged test hands the real folder, and which a test named
 // for it with Logic at the end hands folders built by hand, one matching and

@@ -46,7 +46,8 @@ const instructions = "Elite Dangerous search and player-state server: it finds s
 	"planets, moons and stars by raw material, surface signal, ring hotspot or kind of body; " +
 	"stars by kind, such as neutron stars or stars to scoop fuel from, and the main star a ship arrives at; " +
 	"star systems by faction state, minor faction, allegiance, security level or Powerplay, and every minor faction of one system; " +
-	"and the straight-line distance between two systems and the least number of jumps at a jump range. " +
+	"the straight-line distance between two systems and the least number of jumps at a jump range; " +
+	"and a real route between two systems, jump by jump, with or without neutron star boosts, for the player's ship or another. " +
 	"Search data comes from Spansh (spansh.co.uk) and is reported by players, " +
 	"so it can be hours or days old: every row says when it was updated, and an answer should say how old its data is. " +
 	"The player's state: where they are, their ship, credits and legal state; " +

@@ -9,7 +9,8 @@
 // Its instructions are an overview, by area, of the kinds of question the
 // server answers: the searches (stations, commodity markets and one named
 // station's market, shipyards and outfitting, bodies, stars, star systems
-// and their minor factions, and the distance), then the player's state (where
+// and their minor factions, the distance, and a real route between two
+// systems), then the player's state (where
 // they are, the ship, the route, what they hold, engineering, missions,
 // ranks with the reputation with the superpowers and with any minor faction
 // met, the game's lifetime career statistics, vouchers and fines, trades,

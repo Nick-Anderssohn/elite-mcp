@@ -11,8 +11,11 @@ import (
 // never changes q or the slices and market part q holds.
 //
 // Defaults: the reference system's surrounding spaces are removed; an empty
-// Location is LocationAny; an empty Sort is SortPrice with a market part and
-// SortDistance without one; a Limit of 0 is DefaultLimit; repeated values in
+// Location is LocationAny; a Sort with no By is by price with a market part and
+// by distance without one; by distance with no Direction it is nearest first,
+// and by price best first, the cheapest when buying and the best-paying when
+// selling; the surrounding spaces of its Name are removed, and a blank one is
+// none; a Limit of 0 is DefaultLimit; repeated values in
 // Services, MaterialTraders, TechBrokers, Governments, StationTypes and
 // CarrierDockingAccesses are dropped, keeping the first. Fleet carriers and
 // settlements stay left out unless the query includes them. The prohibited
@@ -23,7 +26,7 @@ import (
 // Service fills it in. So is the controlling faction: its surrounding spaces
 // are removed, a blank one means any, and FactionSpellings is kept, copied, as
 // given. And so is the body's name, with NamedBodies. A repeated allegiance is
-// dropped, keeping the first.
+// dropped, keeping the first. Visits is copied, with its limits, in its order.
 //
 // Rejected, among the rest: a government or a station type outside its closed
 // set (ProblemNotInSet, for Governments or StationTypes); an allegiance
@@ -31,13 +34,19 @@ import (
 // beside another (ProblemOnlyAlone), both for Allegiances; a docking access
 // outside AllCarrierDockingAccesses (ProblemNotInSet), and any docking access
 // without IncludeFleetCarriers (ProblemNeedsFleetCarriers, with the first one
-// given), both for CarrierDockingAccesses.
+// given), both for CarrierDockingAccesses; a limit of Visits (see
+// normalizeVisits); a Sort by an order this query cannot be sorted by (see
+// StationSortsFor) or in a direction outside AllSortDirections
+// (ProblemNotInSet, for Sort.By or Sort.Direction), by one that needs a
+// direction and has none (ProblemNeedsDirection), by one that takes a name and
+// has none (ProblemNeedsName), and a name beside any other
+// (ProblemTakesNoName).
 //
 // With a market part: the commodity's surrounding spaces are removed; a
 // MinQuantity of 0 is the side's DefaultMinQuantity; a MaxAgeDays of 0 is
-// DefaultMarketMaxAgeDays. Without one, SortPrice is rejected, because there
-// is no price to sort by. A MaxPrice or MinPrice outside MinPriceCR to
-// MaxPriceCR is rejected, a given 0 among them, and so is the one that
+// DefaultMarketMaxAgeDays. Without one, a sort by price or by quantity is
+// rejected, because there is neither to sort by. A MaxPrice or MinPrice outside
+// MinPriceCR to MaxPriceCR is rejected, a given 0 among them, and so is the one that
 // belongs to the other side (ProblemWrongSide, with the right one in Other).
 // A price limit has no default.
 //
@@ -55,9 +64,9 @@ import (
 // With HomeRareGoods: a MaxAgeDays of 0 is DefaultRareGoodsMaxAgeDays.
 // HomeRareGoods together with a market part, ships or modules is rejected,
 // for the field HomeRareGoods: each kind of data has its own age limit. It
-// has no market part, so its sort is by distance, and SortPrice is rejected
-// by the rule above. Its RareGood is copied, the commodity's surrounding
-// spaces removed, and one that gives nothing is none; a negative MinQuantity
+// has no market part, so its sort is by distance unless the query names
+// another, and one by price or by quantity is rejected by the rule above. Its
+// RareGood is copied, the commodity's surrounding spaces removed, and one that gives nothing is none; a negative MinQuantity
 // and a MaxPrice outside MinPriceCR to MaxPriceCR are rejected, and so is a
 // RareGood without HomeRareGoods (ProblemNeedsOther). Its MinQuantity has no
 // default.
@@ -122,6 +131,9 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 		return StationQuery{}, invalid("CarrierDockingAccesses", ProblemNeedsFleetCarriers, string(n.CarrierDockingAccesses[0]))
 	}
 	n.ProhibitedCommodity = strings.TrimSpace(q.ProhibitedCommodity)
+	if n.Visits, err = normalizeVisits(q.Visits); err != nil {
+		return StationQuery{}, err
+	}
 
 	if n.Location == "" {
 		n.Location = LocationAny
@@ -180,20 +192,52 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 		}
 	}
 
-	if n.Sort == "" {
-		n.Sort = SortDistance
-		if n.Market != nil {
-			n.Sort = SortPrice
-		}
+	if n.Sort, err = q.Sort.normalize("Sort", stationOrderRules(n.Market)); err != nil {
+		return StationQuery{}, err
 	}
-	if !slices.Contains(AllStationSorts(), n.Sort) || (n.Sort == SortPrice && n.Market == nil) {
-		return StationQuery{}, invalid("Sort", ProblemNotInSet, string(q.Sort))
-	}
-
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
 		return StationQuery{}, err
 	}
 	return n, nil
+}
+
+// normalizeVisits returns a normalised copy of limits, in their order, nil for
+// none. Its errors name the fields Visits.Figure, Visits.Min and Visits.Max.
+//
+// Rejected: a limit with no figure (ProblemMissing) or with one outside
+// AllVisitFigures (ProblemNotInSet); a figure given twice (ProblemRepeated),
+// since a row shows one value for each limit; a limit with neither end
+// (ProblemNoLimit); an end that is negative, NaN or infinite, or above MaxVisits
+// (ProblemAboveMax), or that has a fraction for a figure that is a count
+// (ProblemNotWhole); and a least above the most (ProblemLeastAboveMost).
+func normalizeVisits(limits []VisitLimit) ([]VisitLimit, error) {
+	var out []VisitLimit
+	for _, l := range limits {
+		switch {
+		case l.Figure == "":
+			return nil, invalid("Visits.Figure", ProblemMissing, "")
+		case !slices.Contains(AllVisitFigures(), l.Figure):
+			return nil, invalid("Visits.Figure", ProblemNotInSet, string(l.Figure))
+		case slices.ContainsFunc(out, func(o VisitLimit) bool { return o.Figure == l.Figure }):
+			return nil, invalid("Visits.Figure", ProblemRepeated, string(l.Figure))
+		case l.Min == nil && l.Max == nil:
+			return nil, invalid("Visits.Figure", ProblemNoLimit, string(l.Figure))
+		}
+		check := func(field string, v float64) error {
+			if err := checkRange(field, v); err != nil {
+				return err
+			}
+			if l.Figure.IsCount() && v != math.Trunc(v) {
+				return invalid(field, ProblemNotWhole, plainText(v))
+			}
+			return checkBounds(field, v, 0, MaxVisits, plainText)
+		}
+		if err := normalizePair("Visits.Min", "Visits.Max", &l.Min, &l.Max, check, plainText); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, nil
 }
 
 // normalizePaging returns the page size for limit, DefaultLimit when it is
@@ -493,8 +537,9 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 // undermining outside 0 to MaxControlFigure; a NaN or infinite one; a least
 // above the most of its pair (ProblemLeastAboveMost, for the least, with the
 // most in Other); a Sort by an order outside AllSystemOrders or in a direction
-// outside AllSortDirections, and one by any order but distance with no direction
-// (ProblemNeedsDirection, for Sort.By, with Sort.Direction in Other); a negative
+// outside AllSortDirections, one by any order but distance with no direction
+// (ProblemNeedsDirection, for Sort.By, with Sort.Direction in Other), and one
+// with a name, which no system order takes (ProblemTakesNoName); a negative
 // page; a limit outside 0 to MaxLimit. An empty StationService is none.
 //
 // The first problem found is returned as an *InvalidQueryError.
@@ -933,6 +978,12 @@ func checkRange(field string, v float64) error {
 // floatText is a number as an InvalidQueryError's Value holds it.
 func floatText(v float64) string {
 	return strconv.FormatFloat(v, 'g', -1, 64)
+}
+
+// plainText is floatText for a figure that is most often a count: it never
+// writes an exponent, as floatText does from a million on.
+func plainText(v float64) string {
+	return strconv.FormatFloat(v, 'f', -1, 64)
 }
 
 // uniqueInSet returns vs without repeats, in their first order, after

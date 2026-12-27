@@ -126,7 +126,7 @@ func (s *Service) StationMarket(ctx context.Context, q StationMarketQuery) (Stat
 		StationSpellings:     spellings,
 		IncludeFleetCarriers: n.IncludeFleetCarriers,
 		IncludeSettlements:   n.IncludeSettlements,
-		Sort:                 SortDistance,
+		Sort:                 SortOrder[StationSort]{By: SortDistance, Direction: SortAscending},
 		Limit:                1,
 	}.Normalize()
 	if err != nil {

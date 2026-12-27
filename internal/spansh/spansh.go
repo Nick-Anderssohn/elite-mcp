@@ -73,6 +73,8 @@ var (
 	// two stations have and which is not what search.AllegianceIndependent
 	// asks for.
 	fieldStationAllegiance = listField{dir: stationFieldValuesPath, name: "allegiance"}
+	// fieldEconomies is the economies a station can have a share of.
+	fieldEconomies = listField{dir: stationFieldValuesPath, name: "economies"}
 )
 
 // The value lists a body search and a star search need. Spansh's signals
@@ -140,7 +142,7 @@ var (
 var listFields = []listField{
 	fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket,
 	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating, fieldGovernment, fieldProhibitedCommodities,
-	fieldStationAllegiance,
+	fieldStationAllegiance, fieldEconomies,
 	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype, fieldBodyType,
 	fieldVolcanism, fieldAtmosphere, fieldSystemPowerState, fieldSystemControllingPower, fieldGenuses,
 	fieldSpectralClass, fieldLuminosityClass,
@@ -296,6 +298,15 @@ func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, 
 // trader and the technology broker the search sent whose list, as the client
 // already holds it, has values the mapping lacks, in that order (see
 // noteUnmapped).
+//
+// The rows are in the order of the query's Sort. As for a system search, for any
+// order but distance and price the field Spansh sorts by must be in its list of
+// sortable fields, asked for once in the life of the process, and one the list
+// lacks is a *search.SourceOrderMissingError with no search sent. Each row then
+// holds what it was sorted by, read from the key Spansh sorted by. A limit on a
+// visit figure is sent as a range, and each row of such a query holds the
+// figures its limits name that Spansh gives for the station. No other search
+// reads either.
 func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error) {
 	body, notes, err := c.stationSearch(ctx, q)
 	if err != nil {
@@ -496,7 +507,7 @@ func (c *Client) starSearch(ctx context.Context, q search.StarQuery) (starSearch
 	f.SystemName = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
 	return starSearch{
 		Filters:         f,
-		Sort:            []sortKey{nearestFirst.key("")},
+		Sort:            []sortKey{nearestFirst},
 		Size:            q.Limit,
 		Page:            q.Page,
 		ReferenceSystem: q.ReferenceSystem,
@@ -607,7 +618,7 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 	if err != nil {
 		return systemSearch{}, nil, err
 	}
-	sort, err := c.sortKeys(ctx, sortableSystems, string(q.Sort.By), field, q.Sort.Direction)
+	sort, err := c.sortKeys(ctx, sortableSystems, string(q.Sort.By), field.name, "", q.Sort.Direction)
 	if err != nil {
 		return systemSearch{}, nil, err
 	}
@@ -894,7 +905,7 @@ func (c *Client) bodySearch(ctx context.Context, q search.BodyQuery) (bodySearch
 	f.SystemName = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
 	return bodySearch{
 		Filters:         f,
-		Sort:            []sortKey{nearestFirst.key("")},
+		Sort:            []sortKey{nearestFirst},
 		Size:            q.Limit,
 		Page:            q.Page,
 		ReferenceSystem: q.ReferenceSystem,
@@ -904,7 +915,7 @@ func (c *Client) bodySearch(ctx context.Context, q search.BodyQuery) (bodySearch
 // stationSearch builds the request for q, and the notes of the covered lists
 // whose filters it writes, in the order of its filters of the government, the
 // material trader and the technology broker (see noteUnmapped). This is the
-// one place the filter table is applied.
+// one place the filter table is applied. Its sort is stationSortKeys'.
 func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stationSearch, []search.UnmappedNote, error) {
 	allowed, err := c.stationTypes(ctx, q)
 	if err != nil {
@@ -1005,13 +1016,10 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 	if loc.filter {
 		f.IsPlanetary = flagIs(loc.planetary)
 	}
-	choice := sortChoice{sort: q.Sort}
-	commodity := ""
 	if q.Market != nil {
 		if f.Market, f.MarketUpdatedAt, err = c.marketFilters(ctx, q); err != nil {
 			return stationSearch{}, nil, err
 		}
-		choice.side, commodity = q.Market.Side, q.Market.Commodity
 	}
 	if q.HomeRareGoods {
 		if f.Marketplace, f.MarketUpdatedAt, err = c.rareGoodsFilters(ctx, q); err != nil {
@@ -1028,18 +1036,50 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 			return stationSearch{}, nil, err
 		}
 	}
-	rule, ok := sortRules[choice]
-	if !ok {
-		return stationSearch{}, nil, fmt.Errorf("spansh: no mapping for the sort %q with the side %q; was the query normalised?", choice.sort, choice.side)
+	for _, l := range q.Visits {
+		filter := f.visits(l.Figure)
+		if filter == nil {
+			return stationSearch{}, nil, fmt.Errorf("spansh: no filter for the visit figure %q; was the query normalised?", l.Figure)
+		}
+		*filter = visitsBetween(l.Min, l.Max)
+	}
+	sort, err := c.stationSortKeys(ctx, q)
+	if err != nil {
+		return stationSearch{}, nil, err
 	}
 
 	return stationSearch{
 		Filters:         f,
-		Sort:            []sortKey{rule.key(commodity)},
+		Sort:            sort,
 		Size:            q.Limit,
 		Page:            q.Page,
 		ReferenceSystem: q.ReferenceSystem,
 	}, notes, nil
+}
+
+// stationSortKeys returns the sort keys of q. By price that key stands alone, as
+// it did before there were other orders, and needs no list of sortable fields;
+// every other order's are sortKeys'. The name an order takes is checked against
+// the list of its vocabulary first, and the commodity of an order by one was by
+// marketFilters, so a name Spansh does not list is never sent.
+func (c *Client) stationSortKeys(ctx context.Context, q search.StationQuery) ([]sortKey, error) {
+	order, err := stationOrderOf(q)
+	if err != nil {
+		return nil, err
+	}
+	if v := q.Sort.By.NameVocabulary(); v != "" {
+		if err := c.resolved(ctx, vocabFields[v], q.Sort.Name); err != nil {
+			return nil, err
+		}
+	}
+	if q.Sort.By == search.SortPrice {
+		direction, ok := sortDirections[q.Sort.Direction]
+		if !ok {
+			return nil, noDirection(q.Sort.Direction)
+		}
+		return []sortKey{byEntry(order.field, direction, order.entry)}, nil
+	}
+	return c.sortKeys(ctx, sortableStations, string(q.Sort.By), order.field, order.entry, q.Sort.Direction)
 }
 
 // stationAllegiance builds the allegiance filter of q, or nil when q asks for

@@ -1,0 +1,249 @@
+{
+  "count": 847,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Example Special Forces",
+      "controlling_minor_faction_influence": 0.500998,
+      "controlling_minor_faction_state": "Expansion",
+      "distance": 50.7943252397598,
+      "distance_to_arrival": 1518.884298,
+      "economies": [
+        {
+          "name": "Industrial",
+          "share": 80.0
+        },
+        {
+          "name": "Refinery",
+          "share": 20.0
+        }
+      ],
+      "government": "Corporate",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "has_shipyard": true,
+      "id": "3223388416",
+      "is_planetary": false,
+      "large_pads": 9,
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 400495,
+          "sell_price": 3546,
+          "supply": 0
+        },
+        {
+          "buy_price": 57836,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 56693,
+          "supply": 3455
+        }
+      ],
+      "market_id": 3223388416,
+      "market_updated_at": "2026-12-27T04:07:00Z",
+      "medium_pads": 18,
+      "name": "Wrangell Dock",
+      "outfitting_updated_at": "2026-12-27T04:33:57Z",
+      "primary_economy": "Industrial",
+      "secondary_economy": "Refinery",
+      "shipyard_updated_at": "2026-12-27T04:07:00Z",
+      "small_pads": 17,
+      "system_controlling_power": "Li Yong-Rui",
+      "system_id64": 3382387380938,
+      "system_is_being_colonised": false,
+      "system_is_colonised": false,
+      "system_name": "Ross 584",
+      "system_population": 13023029,
+      "system_power": [
+        "Aisling Duval",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "system_power_state": "Stronghold",
+      "system_primary_economy": "Industrial",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Refinery",
+      "system_x": 10.9375,
+      "system_y": -33.65625,
+      "system_z": -36.4375,
+      "type": "Coriolis Starport",
+      "updated_at": "2026-12-27T04:33:57Z",
+      "visits_12h": 1,
+      "visits_24h": 1,
+      "visits_30d": 167,
+      "visits_6h": 0,
+      "visits_7d": 57,
+      "visits_all_time": 21861
+    },
+    {
+      "allegiance": "Alliance",
+      "controlling_minor_faction": "Example Brewery",
+      "controlling_minor_faction_influence": 0.62,
+      "controlling_minor_faction_state": "Expansion",
+      "distance": 99.0142281836934,
+      "distance_to_arrival": 13678.983766,
+      "economies": [
+        {
+          "name": "Industrial",
+          "share": 80.0
+        },
+        {
+          "name": "Refinery",
+          "share": 20.0
+        }
+      ],
+      "government": "Corporate",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "has_shipyard": true,
+      "id": "3229551104",
+      "is_planetary": false,
+      "large_pads": 9,
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 346764,
+          "sell_price": 3583,
+          "supply": 0
+        },
+        {
+          "buy_price": 57742,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 56644,
+          "supply": 14676
+        }
+      ],
+      "market_id": 3229551104,
+      "market_updated_at": "2026-12-27T09:06:47Z",
+      "material_trader": "Manufactured",
+      "medium_pads": 18,
+      "name": "Piccard Dock",
+      "outfitting_updated_at": "2026-12-27T09:06:47Z",
+      "primary_economy": "Industrial",
+      "secondary_economy": "Refinery",
+      "shipyard_updated_at": "2026-12-27T09:06:47Z",
+      "small_pads": 17,
+      "system_controlling_power": "Edmund Mahon",
+      "system_id64": 5068464399785,
+      "system_is_being_colonised": false,
+      "system_is_colonised": false,
+      "system_name": "Orishis",
+      "system_population": 8504929,
+      "system_power": [
+        "Edmund Mahon"
+      ],
+      "system_power_state": "Exploited",
+      "system_primary_economy": "Industrial",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Refinery",
+      "system_x": -31.0,
+      "system_y": 93.96875,
+      "system_z": -3.5625,
+      "type": "Orbis Starport",
+      "updated_at": "2026-12-27T09:06:47Z",
+      "visits_12h": 1,
+      "visits_24h": 3,
+      "visits_30d": 231,
+      "visits_6h": 1,
+      "visits_7d": 52,
+      "visits_all_time": 12535
+    },
+    {
+      "controlling_minor_faction": "The Dark Wheel",
+      "controlling_minor_faction_influence": 0.487879,
+      "controlling_minor_faction_state": "Expansion",
+      "distance": 9.68896158329158,
+      "distance_to_arrival": 12.697231,
+      "economies": [
+        {
+          "name": "Refinery",
+          "share": 100.0
+        }
+      ],
+      "government": "Democracy",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "has_shipyard": true,
+      "id": "3228862720",
+      "is_planetary": false,
+      "large_pads": 7,
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 288932,
+          "sell_price": 3639,
+          "supply": 0
+        },
+        {
+          "buy_price": 57662,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 56943,
+          "supply": 770
+        }
+      ],
+      "market_id": 3228862720,
+      "market_updated_at": "2026-12-27T12:19:19Z",
+      "medium_pads": 14,
+      "name": "Birkeland City",
+      "outfitting_updated_at": "2026-12-27T00:12:27Z",
+      "primary_economy": "Refinery",
+      "shipyard_updated_at": "2026-12-27T00:12:27Z",
+      "small_pads": 8,
+      "state": "DamagedHuman",
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 7268024264105,
+      "system_is_being_colonised": false,
+      "system_is_colonised": false,
+      "system_name": "Ross 154",
+      "system_population": 2006272,
+      "system_power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "system_power_state": "Fortified",
+      "system_primary_economy": "Refinery",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Colony",
+      "system_x": -1.9375,
+      "system_y": -1.84375,
+      "system_z": 9.3125,
+      "type": "Coriolis Starport",
+      "updated_at": "2026-12-27T12:19:19Z",
+      "visits_12h": 1,
+      "visits_24h": 4,
+      "visits_30d": 330,
+      "visits_6h": 1,
+      "visits_7d": 15,
+      "visits_all_time": 29181
+    }
+  ]
+}

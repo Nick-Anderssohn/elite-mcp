@@ -31,9 +31,9 @@ var matchedDescriptions = []string{findCommodityMarkets, findShipsAndModules, fi
 // them: a station's or a faction's name is matched otherwise (see
 // ownMatchProps).
 var matchedNameProps = map[string][]string{
-	findCommodityMarkets: {"commodity", "prohibited_commodity"},
-	findStations:         {"prohibited_commodity"},
-	findShipsAndModules:  {"modules.name", "prohibited_commodity", "ships"},
+	findCommodityMarkets: {"commodity", "prohibited_commodity", "sort_name"},
+	findStations:         {"prohibited_commodity", "sort_name"},
+	findShipsAndModules:  {"modules.name", "prohibited_commodity", "ships", "sort_name"},
 	findBodies:           {"atmospheres", "materials.name", "ring_hotspots.mineral", "subtypes", "system_controlling_power", "volcanism"},
 	findStars:            {"luminosity_class", "spectral_class"},
 	findSystems:          {"controlling_power", "faction_states", "powers", "role_power"},

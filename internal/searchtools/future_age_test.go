@@ -107,7 +107,8 @@ func TestFutureTimesGiveNoAge(t *testing.T) {
 // listed output schemas: its text ends with ageUnknownEnding, it is not
 // required, and its tool's description holds searchtools.AgeUnknownSentence.
 // The tools with such an age must be exactly toolsWithAges, so a new one is
-// not missed.
+// not missed. The answer's own max_age_days is no age but the limit the search
+// ran with, and is left out by its name.
 func TestAgeTextsSayAFutureTimeHasNoAge(t *testing.T) {
 	cs, _ := connect(t, &fakeSearcher{}, fixedNow)
 	res, err := cs.ListTools(context.Background(), nil)
@@ -122,6 +123,9 @@ func TestAgeTextsSayAFutureTimeHasNoAge(t *testing.T) {
 		ages := 0
 		for path, text := range schemaTexts(t, tool.OutputSchema) {
 			if !strings.HasSuffix(path, "age_hours") && !strings.HasSuffix(path, "age_days") {
+				continue
+			}
+			if path == "max_age_days" {
 				continue
 			}
 			ages++

@@ -244,7 +244,7 @@ func TestServiceStationsSteps(t *testing.T) {
 			ReferenceSystem: "Sol",
 			Services:        []search.StationService{search.ServiceRefuel},
 			Location:        search.LocationAny,
-			Sort:            search.SortDistance,
+			Sort:            nearestStations,
 			Limit:           search.DefaultLimit,
 			Page:            2,
 		}

@@ -442,11 +442,8 @@ func TestCarrierDockingAccessTexts(t *testing.T) {
 	})
 
 	t.Run("total_and_stations", func(t *testing.T) {
-		for tool, found := range map[string]string{
-			findStations:         "The stations found, nearest first. ",
-			findCommodityMarkets: "The stations found, in the order asked for. ",
-			findShipsAndModules:  "The stations found, nearest first. ",
-		} {
+		const found = "The stations found, in the order asked for. "
+		for _, tool := range []string{findStations, findCommodityMarkets, findShipsAndModules} {
 			texts := schemaTexts(t, listedToolNamed(t, cs, tool).OutputSchema)
 			for prop, want := range map[string]string{"total": stationsTotalText, "stations": found + stationsEmptyText} {
 				if texts[prop] != want {

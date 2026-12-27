@@ -17,6 +17,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 |---|---|
 | The whole market of one named station (`station_market`) | Spansh has such a list for only some stations; it holds no galactic average price and no black market price |
 | Stations by government, type, a prohibited commodity and the time of their record (`find_stations`) | Not built: the body an orbital station orbits, and a station's prohibited goods on a row of `find_stations` (`station_market` lists them). In `allegiance`, `independent` finds the stations Spansh gives no allegiance, so construction sites, engineers' bases, prison ships and fleet carriers can be among them, and it is searched alone. |
+| Stations by their visits (`find_stations`, `find_commodity_markets`, `find_ships_and_modules`) | **Not known:** what Spansh counts as a visit, how `trending_24h` is worked out, and how far behind the seven figures are, since Spansh documents none of it; so nothing calls a station busy or quiet. Not built: the other figures on a row, which shows no figure that the call neither limits, in `visits`, nor sorts by, in `sort_value`. |
 | Who may dock at a fleet carrier (`find_stations`, `find_commodity_markets`, `find_ships_and_modules`, `station_market`) | Not built: a docking refusal from the player's journal, since a refusal does not say which access the carrier has; when the access itself was reported, which Spansh does not give; leaving carriers out by default for their access, since only the player knows whether a carrier lets them in; and a search for fleet carriers alone |
 | Find planets and moons (`find_bodies`) | It gives a body's genera, not its species, and a search by genus finds only bodies whose genera players have reported to Spansh, and never a body with no genera reported. A body's row holds no list of the Powers present in its system, so a body cannot be searched by a Power that is present without control. |
 | Find systems by faction state (`find_systems`) | The faction-state filter matches a faction's main state, not its other active states. With a faction named, in `factions_present` or `controlling_faction`, the state is that faction's own. |
@@ -49,17 +50,21 @@ Every field that a row of `find_stations`, `find_commodity_markets`, `find_ships
 | `find_ships_and_modules` | `modules_omitted` | The server's own: a count of what the row leaves out. |
 | `find_bodies` | `rings_omitted` | The server's own: a count of what the row leaves out. |
 | `find_systems` | `factions_omitted`, `powers_omitted`, `conflict_progress_omitted` | The server's own: a count of what the row leaves out. |
-| `find_systems` | `sort_value` | The sort's own: what the row was sorted by, shown only because the search sorted by it. |
+| `find_stations`, `find_commodity_markets`, `find_ships_and_modules`, `find_systems` | `sort_value` | The sort's own: what the row was sorted by, shown only because the search sorted by it. |
 
 ## Sort orders of Spansh no search offers
 
-A search sorts by every field that Spansh was shown to sort it by: the owner's rule of 2026-12-27. Spansh keeps a list of the fields it can sort by for each kind of search, and a field on it that a search does not offer stands here with what was seen of it. `TestEverySortableFieldIsCovered` holds the recorded list to the orders and to this table: it fails on a field with neither an order nor a reason, and on one with both. The rule covers `find_systems`. The other searches do not take these orders yet, so nothing stands here of them.
+A search sorts by every field that Spansh was shown to sort it by: the owner's rule of 2026-12-27. Spansh keeps a list of the fields it can sort by for each kind of search, and a field on it that a search does not offer stands here with what was seen of it. `TestEverySortableFieldIsCovered` holds the recorded list to the orders and to this table: it fails on a field with neither an order nor a reason, and on one with both. The rule covers `find_systems` and the three station searches, `find_stations`, `find_commodity_markets` and `find_ships_and_modules`. Only `find_bodies` and `find_stars` do not take these orders yet, so nothing stands here of them.
 
 | Tools | Spansh's field | Why |
 |---|---|---|
 | `find_systems` | `bodies`, `landmarks`, `minor_faction_presences`, `stations`, `synthesis_recipes` | A list, which Spansh ignores: a sort by one of the five without a name is refused, and one with a name gives the same rows in the same order whichever of the five is asked. |
 | `find_systems` | `state`, `thargoid_war_days_remaining`, `thargoid_war_ports_remaining`, `thargoid_war_progress` | Nothing to sort by: over the whole galaxy, no system had a value on 2026-12-27. |
 | `find_systems` | `thargoid_war_failure_state`, `thargoid_war_state`, `thargoid_war_success_state` | Nothing to sort by: the value was `None` for every system of the galaxy on 2026-12-27. |
+| `find_stations`, `find_commodity_markets`, `find_ships_and_modules` | `modules`, `ships`, `services`, `prohibited_commodities`, `import_commodities`, `export_commodities` | A list, which Spansh ignores: a sort by one of the six gave the same rows in both directions on 2026-12-27. |
+| `find_stations`, `find_commodity_markets`, `find_ships_and_modules` | `marketplace` | Nothing to sort by: a sort by it gave no row a value on 2026-12-27. |
+| `find_stations`, `find_commodity_markets`, `find_ships_and_modules` | `body_name` | Spansh cannot sort by it: such a search was answered with an error, HTTP 500, on 2026-12-27. |
+| `find_stations`, `find_ships_and_modules` | `market_buy_price`, `market_sell_price`, `market_supply`, `market_demand` | A figure of one commodity, and this search names none. `find_commodity_markets` sorts by the four, as `price` and `quantity`. |
 
 ## Not in the game's files
 

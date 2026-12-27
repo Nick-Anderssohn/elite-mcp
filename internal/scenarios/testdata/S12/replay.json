@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-27T15:20:46Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev on 2026-12-27, one request, public names only, by sending the search the program builds for scenario S12, the stations within 50 ly of Sol by visits_6h, the most visits first, then by distance, then trimmed by hand. The station search, sent at 15:20:46 UTC, found 4301 stations and keeps the first three rows of its page of ten, in the order Spansh gave them, each with every key Spansh sent but its modules, ships, market, imports, exports and prohibited goods, which are removed, as is the key search_reference of the answer. No row is a fleet carrier, and all three stations are in systems Spansh marks as not colonised, so their names are the game's own. One minor faction, not plainly the game's own, was renamed 'Example Heavy Industries Ltd'; the rows are not sorted by a faction, so the page keeps its order. requests/stations.json is the body the program sends; it has no window, so nothing reads its times against the clock. recorded_at is when the station search was sent. responses/sortable_fields.json is a copy of the list in internal/spansh/testdata/replay/responses/sortable_fields/stations.json, recorded at 14:51:00 UTC the same day, whole and as sent. responses/type.json is a copy of scenario S11's stations type list, recorded on 2026-12-26. responses/system_lookup.json is a copy of scenario Y14's system lookup for Sol, which does not change from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/sortable_fields",
+      "answers": [{"file": "responses/sortable_fields.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

@@ -284,7 +284,7 @@ func TestMarketFilterBuilders(t *testing.T) {
 	})
 	t.Run("SortByDistanceWithMarket", func(t *testing.T) {
 		for _, q := range []search.StationQuery{buyTritium(), sellGold()} {
-			q.Sort = search.SortDistance
+			q.Sort = nearestStations
 			sameJSON(t, build(t, q).Sort, `[{"distance":{"direction":"asc"}}]`)
 		}
 	})
@@ -394,11 +394,11 @@ func TestStationSearchRejectsUnnormalisedQuery(t *testing.T) {
 	}
 
 	for name, q := range map[string]search.StationQuery{
-		"Location": {ReferenceSystem: "Sol", Sort: search.SortDistance, Location: "underwater"},
+		"Location": {ReferenceSystem: "Sol", Sort: nearestStations, Location: "underwater"},
 		// A price sort with no market part: there is no price to sort by,
 		// and Normalize refuses it.
-		"PriceSortWithoutMarket": {ReferenceSystem: "Sol", Location: search.LocationAny, Sort: search.SortPrice},
-		"Service":                {ReferenceSystem: "Sol", Location: search.LocationAny, Sort: search.SortDistance, Services: []search.StationService{"spa"}},
+		"PriceSortWithoutMarket": {ReferenceSystem: "Sol", Location: search.LocationAny, Sort: search.SortOrder[search.StationSort]{By: search.SortPrice}},
+		"Service":                {ReferenceSystem: "Sol", Location: search.LocationAny, Sort: nearestStations, Services: []search.StationService{"spa"}},
 		"MarketWithoutWindow":    noWindow,
 		"Side":                   market(func(m *search.MarketFilter) { m.Side = "barter" }),
 		"MinQuantityZero":        market(func(m *search.MarketFilter) { m.MinQuantity = 0 }),

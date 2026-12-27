@@ -25,6 +25,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | S9 | Which surface outposts and ports within 60 ly of Sol have a criminal government and data reported since 9 December 2026, and on which body is each? | Station types, the government the game calls Criminal and Spansh Anarchy, the time of a station's record; the body a surface station is on |
 | S10 | Which stations within 20 ly of Colonia can repair my ship? Count a fleet carrier only if anyone may dock at it. | Fleet carriers narrowed by who may dock, every other station kept; the carriers left out, one of unknown access among them, counted; a next page that follows the stations looked at |
 | S11 | Which stations are on the surface of Mercury? | The body a station stands on, its name looked up and matched ignoring case; a surface station's body on its row |
+| S12 | Which stations within 50 ly of Sol were visited most in the last six hours? | A sort by one of Spansh's visit figures, the highest first; what each row was sorted by |
 
 ## `find_commodity_markets`
 

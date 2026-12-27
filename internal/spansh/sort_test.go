@@ -4,16 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"slices"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
-	"github.com/Nick-Anderssohn/elite-mcp/internal/upstream"
 )
+
+// nearestStations is the order of a station search that names none and has no
+// market part, as search.Service hands it on.
+var nearestStations = search.SortOrder[search.StationSort]{By: search.SortDistance, Direction: search.SortAscending}
 
 // systemOrder is an order of a system search.
 func systemOrder(by search.SystemOrder, d search.SortDirection) search.SortOrder[search.SystemOrder] {
@@ -64,20 +65,11 @@ var sortedSystemCases = []sortedSystemCase{
 // other body, gets it.
 func systemsAnswering(t *testing.T, q search.SystemQuery, answer []byte) replay {
 	t.Helper()
-	const golden, given = "requests/made.json", "responses/made.json"
 	req, _, err := seededClient(t).systemSearch(context.Background(), servicedSystem(t, q))
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := json.Marshal(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	set := overlayFS{os.DirFS(replayDir), fstest.MapFS{golden: {Data: body}, given: {Data: answer}}}
-	srv := spanshtest.New(t, set, spanshtest.Options{})
-	srv.Handle(spanshtest.Route{Method: "POST", Path: systemSearchPath, Body: golden, Answers: []spanshtest.Answer{{File: given}}})
-	client := New(upstream.New(upstream.Options{UserAgent: "elite-mcp-test", Clock: instantClock{}}), srv.URL()+"/")
-	return replay{srv: srv, client: client, svc: search.NewService(client, srv.RecordedAt)}
+	return answering(t, systemSearchPath, req, answer, nil)
 }
 
 // sortValuesOf returns what the adapter gives each row of answer as the value a

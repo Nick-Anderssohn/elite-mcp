@@ -146,7 +146,7 @@ func TestMarketPriceLimit(t *testing.T) {
 		for _, sort := range []search.StationSort{search.SortDistance, search.SortPrice} {
 			q := buy(51000)
 			q.Market.MinQuantity = 1
-			q.Sort = sort
+			q.Sort.By = sort
 			passes(t, q, tritium(40000, 0, 1), tritium(50000, 0, 1))
 			breaks(t, "the buy price 60000", q, tritium(40000, 0, 1), tritium(60000, 0, 1))
 		}

@@ -1,5 +1,7 @@
 package search
 
+import "slices"
+
 // StationService is a service a station offers.
 type StationService string
 
@@ -294,22 +296,173 @@ func AllPadSizes() []PadSize {
 	return []PadSize{PadSmall, PadMedium, PadLarge, PadUnknown}
 }
 
-// StationSort is the order of a station search's results.
+// StationSort is what a station search can be sorted by. The list is the station
+// search's own, as SystemOrder is the system search's: an order added here
+// touches no other search. A name ends with its unit where the figure has one;
+// a name that starts with body_ is of the body a station on a surface stands
+// on, and one that starts with system_ of the station's system.
 type StationSort string
 
-// The station sorts, in the order AllStationSorts returns them.
+// The orders of a station search: by distance, by the two figures of a market
+// part, then the rest by name.
 const (
-	SortDistance StationSort = "distance" // nearest first
-	// SortPrice is the best price first: cheapest when buying, best-paying
-	// when selling. Only a query with a market part may use it.
+	SortDistance StationSort = "distance"
+	// SortPrice is the price of the query's commodity on the side of its market
+	// part. It alone but distance has a direction of its own, best first:
+	// cheapest when buying, best-paying when selling.
 	SortPrice StationSort = "price"
+	// SortQuantity is the supply of the query's commodity when buying, and the
+	// demand when selling (MarketOffer.For).
+	SortQuantity StationSort = "quantity"
+
+	StationSortAllegiance                  StationSort = "allegiance"
+	StationSortArrivalLS                   StationSort = "arrival_ls"
+	StationSortBodyGravity                 StationSort = "body_gravity_g" // in Earth gravities
+	StationSortBodySubtype                 StationSort = "body_subtype"
+	StationSortBodyType                    StationSort = "body_type"
+	StationSortCarrierDockingAccess        StationSort = "carrier_docking_access"
+	StationSortCarrierName                 StationSort = "carrier_name"
+	StationSortControllingFaction          StationSort = "controlling_faction"
+	StationSortControllingFactionInfluence StationSort = "controlling_faction_influence_percent"
+	StationSortControllingFactionState     StationSort = "controlling_faction_state"
+	StationSortEconomyShare                StationSort = "economy_share" // of the economy the order names
+	StationSortGovernment                  StationSort = "government"
+	StationSortLargePads                   StationSort = "large_pads"
+	StationSortMarketUpdatedAt             StationSort = "market_updated_at"
+	StationSortMaterialTrader              StationSort = "material_trader"
+	StationSortMediumPads                  StationSort = "medium_pads"
+	StationSortName                        StationSort = "name"
+	StationSortOutfittingUpdatedAt         StationSort = "outfitting_updated_at"
+	StationSortPrimaryEconomy              StationSort = "primary_economy"
+	StationSortRealName                    StationSort = "real_name"
+	StationSortSecondaryEconomy            StationSort = "secondary_economy"
+	StationSortShipyardUpdatedAt           StationSort = "shipyard_updated_at"
+	StationSortSmallPads                   StationSort = "small_pads"
+	StationSortState                       StationSort = "station_state"
+	StationSortSystem                      StationSort = "system"
+	StationSortSystemControllingPower      StationSort = "system_controlling_power"
+	StationSortSystemPopulation            StationSort = "system_population"
+	StationSortSystemPowerState            StationSort = "system_power_state"
+	StationSortSystemPowers                StationSort = "system_powers" // the lowest of the Powers ascending, the highest descending
+	StationSortSystemPrimaryEconomy        StationSort = "system_primary_economy"
+	StationSortSystemRegion                StationSort = "system_region"
+	StationSortSystemSecondaryEconomy      StationSort = "system_secondary_economy"
+	StationSortTechnologyBroker            StationSort = "technology_broker"
+	StationSortTrending24h                 StationSort = StationSort(FigureTrending24h)
+	StationSortType                        StationSort = "type"
+	StationSortUpdatedAt                   StationSort = "updated_at"
+	StationSortVisits12h                   StationSort = StationSort(FigureVisits12h)
+	StationSortVisits24h                   StationSort = StationSort(FigureVisits24h)
+	StationSortVisits30d                   StationSort = StationSort(FigureVisits30d)
+	StationSortVisits6h                    StationSort = StationSort(FigureVisits6h)
+	StationSortVisits7d                    StationSort = StationSort(FigureVisits7d)
+	StationSortVisitsAllTime               StationSort = StationSort(FigureVisitsAllTime)
 )
 
-// AllStationSorts returns every StationSort in a fixed order. Each call
-// returns a new slice.
+// AllStationSorts returns every StationSort in a fixed order: distance, then
+// price and quantity, which need a market part (see NeedsMarket), then the rest
+// by name. Each call returns a new slice.
 func AllStationSorts() []StationSort {
-	return []StationSort{SortDistance, SortPrice}
+	return []StationSort{
+		SortDistance,
+		SortPrice,
+		SortQuantity,
+		StationSortAllegiance,
+		StationSortArrivalLS,
+		StationSortBodyGravity,
+		StationSortBodySubtype,
+		StationSortBodyType,
+		StationSortCarrierDockingAccess,
+		StationSortCarrierName,
+		StationSortControllingFaction,
+		StationSortControllingFactionInfluence,
+		StationSortControllingFactionState,
+		StationSortEconomyShare,
+		StationSortGovernment,
+		StationSortLargePads,
+		StationSortMarketUpdatedAt,
+		StationSortMaterialTrader,
+		StationSortMediumPads,
+		StationSortName,
+		StationSortOutfittingUpdatedAt,
+		StationSortPrimaryEconomy,
+		StationSortRealName,
+		StationSortSecondaryEconomy,
+		StationSortShipyardUpdatedAt,
+		StationSortSmallPads,
+		StationSortState,
+		StationSortSystem,
+		StationSortSystemControllingPower,
+		StationSortSystemPopulation,
+		StationSortSystemPowerState,
+		StationSortSystemPowers,
+		StationSortSystemPrimaryEconomy,
+		StationSortSystemRegion,
+		StationSortSystemSecondaryEconomy,
+		StationSortTechnologyBroker,
+		StationSortTrending24h,
+		StationSortType,
+		StationSortUpdatedAt,
+		StationSortVisits12h,
+		StationSortVisits24h,
+		StationSortVisits30d,
+		StationSortVisits6h,
+		StationSortVisits7d,
+		StationSortVisitsAllTime,
+	}
 }
+
+// NeedsMarket reports whether only a query with a market part can be sorted by
+// s, since s is a figure of the commodity it names. It is the one place the
+// rule is written.
+func (s StationSort) NeedsMarket() bool { return s == SortPrice || s == SortQuantity }
+
+// StationSortsFor returns the orders a station query can be sorted by, in the
+// order of AllStationSorts: every one with a market part, and without one
+// those that need none (see NeedsMarket). Normalize refuses any other, and a
+// tool lists what it takes from here. Each call returns a new slice.
+func StationSortsFor(market bool) []StationSort {
+	return slices.DeleteFunc(AllStationSorts(), func(s StationSort) bool { return s.NeedsMarket() && !market })
+}
+
+// NameVocabulary returns the open vocabulary of the names one of which s takes
+// (SortOrder.Name), and "" for an order that takes none. It is the one place
+// that says which orders of a station search take a name.
+func (s StationSort) NameVocabulary() OpenVocabulary {
+	if s == StationSortEconomyShare {
+		return VocabEconomy
+	}
+	return ""
+}
+
+// VisitFigure is a figure the source gives of the visits to a station: how many
+// there were in a stretch of time, or how they trend. The source does not say
+// what it counts as a visit. Each is also an order of a station search.
+type VisitFigure string
+
+// The visit figures, in the order AllVisitFigures returns them.
+const (
+	FigureVisits6h      VisitFigure = "visits_6h"
+	FigureVisits12h     VisitFigure = "visits_12h"
+	FigureVisits24h     VisitFigure = "visits_24h"
+	FigureVisits7d      VisitFigure = "visits_7d"
+	FigureVisits30d     VisitFigure = "visits_30d"
+	FigureVisitsAllTime VisitFigure = "visits_all_time"
+	FigureTrending24h   VisitFigure = "trending_24h"
+)
+
+// AllVisitFigures returns every VisitFigure in a fixed order. Each call returns
+// a new slice.
+func AllVisitFigures() []VisitFigure {
+	return []VisitFigure{
+		FigureVisits6h, FigureVisits12h, FigureVisits24h, FigureVisits7d,
+		FigureVisits30d, FigureVisitsAllTime, FigureTrending24h,
+	}
+}
+
+// IsCount reports whether f counts visits, and so is a whole number:
+// every figure but trending_24h.
+func (f VisitFigure) IsCount() bool { return f != FigureTrending24h }
 
 // SortDirection is which way an order runs. It means the same in every search
 // that takes one.
@@ -741,6 +894,10 @@ const (
 	// alone, such as M, names only the few stars the source has no digit for.
 	VocabSpectralClass   OpenVocabulary = "spectral class"
 	VocabLuminosityClass OpenVocabulary = "luminosity class"
+	// VocabEconomy is an economy a station has a share of, such as Refinery:
+	// the name an order by economy_share takes. It is not the closed set
+	// Economy, which is a system's primary economy.
+	VocabEconomy OpenVocabulary = "economy"
 
 	// VocabStation is a station's name. It has no whole list behind it: that
 	// list would hold every station, so Source.Names does not answer for it.

@@ -39,8 +39,19 @@ type Source interface {
 	// SearchedStationNames: a row named any of them answers. Its controlling
 	// faction, when set, is read through SearchedFactionNames: a row controlled
 	// by any of its spellings answers. A query with a market part, ships or
-	// modules carries its freshness window. It returns the rows, Total and
-	// TotalIsCapped; Service fills in Reference, Page, Limit and Market. A row
+	// modules carries its freshness window. It returns the rows in the order of
+	// the query's Sort, with Total and TotalIsCapped; Service fills in
+	// Reference, Page, Limit, Market, RareGood, MaxAgeDays, NoSortValueFound and
+	// CarrierScan. Sorted by any order but distance and price, the rows and
+	// their SortValue are as those of Systems, and so is the error for an order
+	// its own list lacks; an order that takes a name is by the entry of that
+	// name, the source's own spelling, and one by quantity by the supply of the
+	// query's commodity when buying and its demand when selling. Sorted by
+	// distance or price, no row holds a SortValue, and rows of one price stand
+	// in any order. A limit of Visits finds no station without the figure, and a
+	// row of a query with such limits holds in Station.Visits each figure they
+	// name that the source has for it. A source reads those figures, and the
+	// field it sorts by, for such a query alone. A row
 	// holds only the offers that answer the query: the market offer for its
 	// commodity, an offer for each ship asked for, and the module offers that
 	// match one of its filters. ModuleFilter.Matches is the rule. A row of a
@@ -212,11 +223,12 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 // (see resolveFactionName), sets the freshness window from the clock when q
 // has a market part, HomeRareGoods, ships or modules, and the window of
 // UpdatedAfter, from UpdatedAfter to now, when q has one, runs the search
-// through the source, verifies the result, leaves out the fleet carriers of a
+// through the source, verifies the result, judges whether the source has a
+// value to sort by for anything found, leaves out the fleet carriers of a
 // docking access q does not ask for, trims each row's ship, module and rare
-// goods offers (see trimOffers), and bounds the page's notes (see
-// boundNotes). Rows reach the caller only when they pass verification; on any
-// error the page is empty.
+// goods offers and its visit figures (see trimOffers and trimVisits), and
+// bounds the page's notes (see boundNotes). Rows reach the caller only when they
+// pass verification; on any error the page is empty.
 //
 // The source is never asked for a docking access: it is handed the query
 // without them (see withoutDockingAccesses), the very query a call without
@@ -224,12 +236,15 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 // another access is left out (see dropCarriers). Page and Limit keep their
 // meaning, so a page can then hold fewer rows than Limit, or none, while the
 // source's answer goes on; CarrierScan says how many rows the page looked at
-// and left out, and Total is the source's count, before any was left out.
+// and left out, and Total is the source's count, before any was left out. The
+// order is verified on the whole page too, and NoSortValueFound judged on it: a
+// page can lose exactly the rows that had a value, as carriers sorted by their
+// own name.
 //
 // A window of UpdatedAfter that holds no whole second, UpdatedAfter later
 // than now among them, is never sent: the source is asked for no search, and
-// the answer is an empty page, with its reference, page, limit and market
-// part set, no row and a total of 0, and, when q has docking accesses, a
+// the answer is an empty page, with its reference, page, limit, market part and
+// age limit set, no row and a total of 0, and, when q has docking accesses, a
 // CarrierScan of 0 and 0.
 func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, error) {
 	n, err := q.Normalize()
@@ -273,7 +288,7 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	}
 	var some bool
 	if n.updated, some = updatedSince(n.UpdatedAfter, now); !some {
-		empty := StationPage{Reference: ref, Page: n.Page, Limit: n.Limit, Market: marketOf(n), RareGood: rareGoodOf(n)}
+		empty := n.headed(StationPage{}, ref)
 		empty.Stations, empty.CarrierScan = n.dropCarriers(nil)
 		return empty, nil
 	}
@@ -286,17 +301,33 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	if err != nil {
 		return StationPage{}, err
 	}
-	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
-	p.Market, p.RareGood = marketOf(n), rareGoodOf(n)
+	p = n.headed(p, ref)
 	if err := VerifyStations(sent, p); err != nil {
 		return StationPage{}, err
 	}
-	// Carriers are left out, offers trimmed, and notes bounded, only after
-	// every row passed verification.
+	// Judged from the source's whole page, before any carrier is left out.
+	p.NoSortValueFound = n.Sort.By != SortDistance && n.Sort.By != SortPrice &&
+		noSortValueFound(n.Page, p.Stations, Station.sortValue)
+	// Carriers are left out, rows trimmed, and notes bounded, only after every
+	// row passed verification.
 	p.Stations, p.CarrierScan = n.dropCarriers(p.Stations)
-	p.Stations = sent.trimOffers(p.Stations)
+	p.Stations = sent.trimVisits(sent.trimOffers(p.Stations))
 	p.Unmapped = boundNotes(p.Unmapped)
 	return p, nil
+}
+
+// headed returns p with what a page says of the search q that gave it: the
+// reference system, the page and its size, and, as the search ran them, the
+// market part, the rare good and the age limit. It is the one place they are
+// filled in, for a page with rows and for one no search was made for.
+func (q StationQuery) headed(p StationPage, ref System) StationPage {
+	p.Reference, p.Page, p.Limit = ref, q.Page, q.Limit
+	p.Market, p.RareGood = marketOf(q), rareGoodOf(q)
+	p.MaxAgeDays = 0
+	if q.needsWindow() {
+		p.MaxAgeDays = q.MaxAgeDays
+	}
+	return p
 }
 
 // withoutDockingAccesses returns q as it is handed to the source: with no
@@ -1041,11 +1072,12 @@ func (q BodyQuery) askedHotspots(hotspots []HotspotCount) []HotspotCount {
 
 // resolveOpenNames replaces every open name in n, a normalised query, with the
 // source's own spelling: the commodity, or the rare good, each ship and each
-// module name, and then the prohibited commodity, in that order. Normalize
+// module name, then the prohibited commodity, and then the name of the order
+// (SortOrder.Name), in that order. Normalize
 // gave n its own copies of the market part, the rare good, the ships and the
 // module filters, so writing into them changes nothing of the caller's. Two
 // names that resolve to one are then asked for once. Every unknown name of the
-// four lists is one *UnknownNamesError (see nameResolver); n is then never
+// five lists is one *UnknownNamesError (see nameResolver); n is then never
 // searched with.
 func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
 	r := s.nameResolver()
@@ -1092,6 +1124,9 @@ func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
 		}
 		n.ProhibitedCommodity = names[0]
 	}
+	if err := resolveSortName(ctx, r, &n.Sort, StationSort.NameVocabulary); err != nil {
+		return r.stop(err)
+	}
 	return r.err()
 }
 
@@ -1114,6 +1149,24 @@ func (q StationQuery) trimOffers(rows []Station) []Station {
 		out[i].Ships = q.keptShips(out[i].Ships)
 		out[i].Modules, out[i].ModulesOmitted = q.keptModules(out[i].Modules)
 		out[i].RareGoods, out[i].RareGoodsOmitted = q.keptRareGoods(out[i].RareGoods)
+	}
+	return out
+}
+
+// trimVisits returns rows with each row's visit figures cut to those q's limits
+// name, in the order of the limits, and none when q has no limit. It is the one
+// place that picks the figures a row shows. rows have passed verification, so
+// every row has each. The rows are copied; the source's are not changed.
+func (q StationQuery) trimVisits(rows []Station) []Station {
+	out := slices.Clone(rows)
+	for i := range out {
+		var kept []VisitCount
+		for _, l := range q.Visits {
+			if v, ok := out[i].visits(l.Figure); ok {
+				kept = append(kept, VisitCount{Figure: l.Figure, Value: v})
+			}
+		}
+		out[i].Visits = kept
 	}
 	return out
 }

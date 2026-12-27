@@ -246,7 +246,7 @@ func TestFindStationsNewTexts(t *testing.T) {
 		d := tool.Description
 		first := "Finds Elite Dangerous stations near a reference system that offer given services, " +
 			"a material trader or technology broker of a given kind, a large landing pad, a given location, type or government, " +
-			"or that prohibit a commodity, nearest first, a station by its name, or the stations on a given body's surface. "
+			"or that prohibit a commodity, nearest first or in another order, such as by the visits Spansh counts, a station by its name, or the stations on a given body's surface. "
 		if !strings.HasPrefix(d, first) {
 			t.Errorf("the description does not start %q: %q", first, d)
 		}
@@ -294,12 +294,17 @@ func TestFindStationsNewTexts(t *testing.T) {
 				t.Errorf("the text of %s is\n%q\nwant\n%q", prop, texts[prop], want)
 			}
 		}
-		// The rows of the other station tools do not gain them.
+		// The rows of the two other searches never show a body, and show the
+		// government and the allegiance only when the call filters on them
+		// (TestMatchedOnTexts).
 		for _, name := range []string{findCommodityMarkets, findShipsAndModules} {
 			other := schemaTexts(t, listedToolNamed(t, cs, name).OutputSchema)
-			for _, prop := range []string{"stations.government", "stations.allegiance", "stations.body"} {
-				if _, ok := other[prop]; ok {
-					t.Errorf("%s's rows have %s", name, prop)
+			if _, ok := other["stations.body"]; ok {
+				t.Errorf("%s's rows have a body", name)
+			}
+			for _, prop := range []string{"government", "allegiance"} {
+				if want := "Given only when the call gives " + prop + ". " + texts["stations."+prop]; other["stations."+prop] != want {
+					t.Errorf("the text of %s's %s is\n%q\nwant\n%q", name, prop, other["stations."+prop], want)
 				}
 			}
 		}

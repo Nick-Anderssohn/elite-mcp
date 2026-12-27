@@ -644,17 +644,16 @@ func TestSchemaComesFromDomain(t *testing.T) {
 		}
 
 		// find_stations asks no market question, so its query has no market
-		// part. Every StationQuery field such a query uses has a property,
-		// but Sort, which has only one value it accepts; nothing else does.
-		// Market and MaxAgeDays belong to market queries.
-		for _, name := range []string{"station_name", "controlling_faction", "body_name", "prohibited_commodity", "updated_after"} {
+		// part. Every StationQuery field such a query uses has a property;
+		// nothing else does. Market and MaxAgeDays belong to market queries.
+		for _, name := range []string{"station_name", "controlling_faction", "body_name", "prohibited_commodity", "updated_after", "sort_name"} {
 			if n := props[name]; n.Type != "string" || n.Enum != nil || n.Default != nil {
 				t.Errorf("%s = %+v, want a free string with no default", name, n)
 			}
 		}
 		wantProps := append([]string{"reference_system", "max_distance_ly", "reference_system_only",
 			"large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers",
-			"include_settlements", "limit", "page"}, stationFilterNames()...)
+			"include_settlements", "limit", "page", "sort_by", "sort_direction", "sort_name"}, stationFilterNames()...)
 		if len(props) != len(wantProps) {
 			t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 		}
@@ -663,17 +662,21 @@ func TestSchemaComesFromDomain(t *testing.T) {
 				t.Errorf("input has no property %q", name)
 			}
 		}
-		// The price sort needs a market part, so Normalize refuses it here.
-		// Count the sorts a query with no market part accepts: the day a
-		// second one is added, find_stations needs a sort property.
+		// Two orders need a market part, so Normalize refuses them here.
+		// sort_by offers every order a query with no market part accepts, and
+		// no other.
 		var accepted []search.StationSort
 		for _, s := range search.AllStationSorts() {
-			if _, err := (search.StationQuery{ReferenceSystem: "Sol", Sort: s}).Normalize(); err == nil {
+			order := search.SortOrder[search.StationSort]{By: s, Direction: search.SortAscending}
+			if s.NameVocabulary() != "" {
+				order.Name = "Refinery"
+			}
+			if _, err := (search.StationQuery{ReferenceSystem: "Sol", Sort: order}).Normalize(); err == nil {
 				accepted = append(accepted, s)
 			}
 		}
-		if len(accepted) != 1 {
-			t.Errorf("a query with no market part accepts the sorts %v; find_stations needs a sort property once there is a choice", accepted)
+		if len(accepted) != 43 || !reflect.DeepEqual(props["sort_by"].Enum, anyStrings(accepted)) {
+			t.Errorf("sort_by offers %v, and a query with no market part accepts these %d orders: %v", props["sort_by"].Enum, len(accepted), accepted)
 		}
 	})
 	t.Run("find_commodity_markets", testMarketSchemaComesFromDomain)
@@ -772,8 +775,8 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 // widest government and allegiance and a body on every row, a fleet carrier of
 // the widest docking access on every row, the three covered filters in the
 // call with a note of each at its bound, carrier_docking_access in the call
-// with the page's counts, every number at its widest, and names longer than
-// any in the game. The longest names in
+// with the page's counts, a sort_value and every visit figure on every row,
+// every number at its widest, and names longer than any in the game. The longest names in
 // the game are under 40 characters; these are longer, so the bound holds
 // with room to spare. It fails the test when the answer lacks any of these.
 func largestStationsAnswer(t *testing.T) (string, map[string]any) {
@@ -785,18 +788,17 @@ func largestStationsAnswer(t *testing.T) (string, map[string]any) {
 		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(),
 	}
 	for i := range search.MaxLimit {
-		p.Stations = append(p.Stations, search.Station{
+		p.Stations = append(p.Stations, atItsWidest(search.Station{
 			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
-			Services: search.AllStationServices(), MaterialTrader: search.TraderManufactured, TechBroker: search.BrokerGuardian,
+			Services:             search.AllStationServices(),
 			CarrierDockingAccess: widestDockingAccess(),
-			ControllingFaction:   long,
-			Government:           widestGovernment(), Allegiance: widestAllegiance(), Body: long,
+			ControllingFaction:   long, Body: long,
 			UpdatedAt: fixedNow.Add(-99999 * time.Hour),
-		})
+		}))
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := mcptest.Answer(t, call(t, cs, withCoveredFilters(map[string]any{
+	text, got := mcptest.Answer(t, call(t, cs, withEveryRowProperty(map[string]any{
 		"reference_system": long, "limit": search.MaxLimit, "include_fleet_carriers": true,
 		"carrier_docking_access": []string{string(widestDockingAccess())},
 	})))
@@ -809,6 +811,7 @@ func largestStationsAnswer(t *testing.T) (string, map[string]any) {
 			t.Fatalf("a row has no %s: %v", key, rows[0])
 		}
 	}
+	rowsAreAtTheirWidest(t, rows)
 	return text, got
 }
 
@@ -841,6 +844,59 @@ func withCoveredFilters(args map[string]any) map[string]any {
 	args["material_trader"] = []string{string(search.TraderManufactured)}
 	args["technology_broker"] = []string{string(search.BrokerGuardian)}
 	return args
+}
+
+// atItsWidest returns st with what a row shows for a filter or an order of the
+// shared ones at its widest: a government, an allegiance, a trader and a broker,
+// every visit figure, and a name to sort by.
+func atItsWidest(st search.Station) search.Station {
+	st.Government, st.Allegiance = widestGovernment(), widestAllegiance()
+	st.MaterialTrader, st.TechBroker = search.TraderManufactured, search.BrokerGuardian
+	st.SortValue = search.SortWord(longName)
+	for _, f := range search.AllVisitFigures() {
+		v := search.VisitCount{Figure: f, Value: 999999999}
+		if !f.IsCount() {
+			v.Value = 9999999.99
+		}
+		st.Visits = append(st.Visits, v)
+	}
+	return st
+}
+
+// withEveryRowProperty returns args with what makes a row of any of the three
+// station searches show everything a filter or an order of the shared ones
+// can: the covered filters and the two others a row of the market and the ship
+// search shows the match of, a limit on every visit figure, and an order.
+func withEveryRowProperty(args map[string]any) map[string]any {
+	args = withCoveredFilters(args)
+	args["allegiance"] = []string{string(widestAllegiance())}
+	args["updated_after"] = "2026-12-09"
+	var limits []any
+	for _, f := range search.AllVisitFigures() {
+		limits = append(limits, map[string]any{"figure": string(f), "min": 0})
+	}
+	args["visits"] = limits
+	args["sort_by"], args["sort_direction"] = "name", "descending"
+	return args
+}
+
+// rowsAreAtTheirWidest fails the test when a row of a largest answer lacks what
+// atItsWidest gives it, since the budget would then be measured without it.
+func rowsAreAtTheirWidest(t *testing.T, rows []any) {
+	t.Helper()
+	for i, r := range rows {
+		row, _ := r.(map[string]any)
+		visits, _ := row["visits"].([]any)
+		if row["sort_value"] != longName || len(visits) != len(search.AllVisitFigures()) {
+			t.Fatalf("row %d has the sort_value %v and %d visit figures, want a name of %d characters and %d",
+				i, row["sort_value"], len(visits), len(longName), len(search.AllVisitFigures()))
+		}
+		for _, key := range []string{"government", "allegiance", "material_trader", "technology_broker", "updated_at"} {
+			if _, ok := row[key]; !ok {
+				t.Fatalf("row %d has no %s: %v", i, key, row)
+			}
+		}
+	}
 }
 
 // notesAtTheBound returns a note of the list of field at the bound Service

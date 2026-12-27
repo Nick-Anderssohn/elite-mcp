@@ -51,9 +51,10 @@ const (
 	// when buying; Other is the limit of the side asked for.
 	ProblemWrongSide Problem = "wrong_side"
 	// ProblemLeastAboveMost: the least of a pair of limits is above its most,
-	// so nothing can meet both. It is reported for the pairs of SystemQuery:
-	// a faction's influence and the three Powerplay control figures. Field is
-	// the least, Value its value, and Other the most.
+	// so nothing can meet both. It is reported for the pairs of SystemQuery, a
+	// faction's influence and the three Powerplay control figures, and for a
+	// limit of StationQuery.Visits. Field is the least, Value its value, and
+	// Other the most.
 	ProblemLeastAboveMost Problem = "least_above_most"
 	// ProblemNeedsOther: a field narrows what another asks for, and the query
 	// does not ask for it. It is reported for StationQuery.MaxShipPrice
@@ -69,9 +70,29 @@ const (
 	ProblemOnlyAlone Problem = "only_alone"
 	// ProblemNeedsDirection: a search was asked for by an order that has no
 	// direction of its own, and the query gives none. It is reported for
-	// SystemQuery.Sort, as Sort.By; Value is the order, and Other the field of
-	// the direction, Sort.Direction.
+	// SystemQuery.Sort and StationQuery.Sort, as Sort.By; Value is the order,
+	// and Other the field of the direction, Sort.Direction.
 	ProblemNeedsDirection Problem = "needs_direction"
+	// ProblemNeedsName: a search was asked for by an order that takes a name,
+	// and the query gives none, or a blank one. It is reported for a query's
+	// Sort, as Sort.By; Value is the order, and Other the field of the name,
+	// Sort.Name.
+	ProblemNeedsName Problem = "needs_name"
+	// ProblemTakesNoName: the query names something beside an order that takes
+	// no name. It is reported for a query's Sort, as Sort.By; Value is the
+	// order the search would have, which is its default when the query names
+	// none, and Other the field of the name, Sort.Name.
+	ProblemTakesNoName Problem = "takes_no_name"
+	// ProblemNoLimit: a limit has neither of its two ends, so it asks for
+	// nothing. It is reported for StationQuery.Visits, as Visits.Figure; Value
+	// is the figure.
+	ProblemNoLimit Problem = "no_limit"
+	// ProblemRepeated: a list gives twice what it may give once. It is reported
+	// for StationQuery.Visits, as Visits.Figure; Value is the figure.
+	ProblemRepeated Problem = "repeated"
+	// ProblemNotWhole: a number has a fraction, and what it limits is a count.
+	// It is reported for StationQuery.Visits, as Visits.Min or Visits.Max.
+	ProblemNotWhole Problem = "not_whole"
 	// ProblemNotAnID: a text cannot be an id of the kind asked for. It is
 	// reported for RoutePlotQuery.PlotID (see ValidPlotID).
 	ProblemNotAnID Problem = "not_an_id"
@@ -84,7 +105,8 @@ type InvalidQueryError struct {
 	Value   string  // the offending value, as text
 	// Other is the second field the problem is about, by its Go name, for a
 	// problem that names one (ProblemWrongSide, ProblemLeastAboveMost,
-	// ProblemNeedsOther and ProblemNeedsDirection), and empty for any other.
+	// ProblemNeedsOther, ProblemNeedsDirection, ProblemNeedsName and
+	// ProblemTakesNoName), and empty for any other.
 	Other string
 }
 

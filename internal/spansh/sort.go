@@ -89,34 +89,45 @@ func systemSort(q search.SystemQuery) (sortField, error) {
 
 // sortKeys returns the sort keys of a search by field in the direction d: for
 // distance that key alone, and for any other field the field, then distance,
-// nearest first, so that rows of one value come nearest first. order is the
-// order as a caller writes it, for the error.
+// nearest first, so that rows of one value come nearest first. entry is the
+// entry of a list the field is sorted by, in Spansh's own spelling, or "" for a
+// field of its own. order is the order as a caller writes it, for the error.
 //
 // It is the one place such keys are written, and it asks list for the field
 // first, so no order can go around the list: a field the list lacks is a
 // *search.SourceOrderMissingError, a contract error, and distance needs no list
 // and fetches none.
-func (c *Client) sortKeys(ctx context.Context, list sortableList, order string, field sortField, d search.SortDirection) ([]sortKey, error) {
+func (c *Client) sortKeys(ctx context.Context, list sortableList, order, field, entry string, d search.SortDirection) ([]sortKey, error) {
 	direction, ok := sortDirections[d]
 	if !ok {
-		return nil, fmt.Errorf("spansh: no mapping for the sort direction %q; was the query normalised?", d)
+		return nil, noDirection(d)
 	}
-	if field.name == distanceField {
+	if field == distanceField {
 		return []sortKey{byField(distanceField, direction)}, nil
 	}
 	fields, err := c.sortable(ctx, list)
 	if err != nil {
 		return nil, err
 	}
-	if !slices.Contains(fields, field.name) {
+	if !slices.Contains(fields, field) {
 		return nil, &search.SourceOrderMissingError{
-			SourceContractError: *contractError(fmt.Sprintf("%q is not in Spansh's %s list", field.name, list), nil),
+			SourceContractError: *contractError(fmt.Sprintf("%q is not in Spansh's %s list", field, list), nil),
 			List:                list.String(),
 			Order:               order,
-			Field:               field.name,
+			Field:               field,
 		}
 	}
-	return []sortKey{byField(field.name, direction), nearestFirst.key("")}, nil
+	first := byField(field, direction)
+	if entry != "" {
+		first = byEntry(field, direction, entry)
+	}
+	return []sortKey{first, nearestFirst}, nil
+}
+
+// noDirection is the error for a direction Spansh has no word for, the caller's
+// bug: Normalize lets none through.
+func noDirection(d search.SortDirection) error {
+	return fmt.Errorf("spansh: no mapping for the sort direction %q; was the query normalised?", d)
 }
 
 // sortable returns the fields of list, fetching it on first use and keeping it
@@ -171,16 +182,16 @@ func decodeSortableFields(data []byte) ([]string, error) {
 // does not give is no value, whatever the row's decoded field holds. A missing
 // key and null are no value, as is what field.read finds empty. A value of
 // another type is a *search.SourceContractError that names the row and the key.
-// field is any but distance.
+// field is any but distance. field.name is the key that is read: for a search by
+// one entry of a list that is the list's key, which can differ from the field it
+// was asked for by (see entryField).
 func decodeSortValues(data []byte, field sortField, d search.SortDirection) ([]search.SortValue, error) {
-	var answer struct {
-		Results []map[string]json.RawMessage `json:"results"`
+	rows, err := rawRows(data)
+	if err != nil {
+		return nil, err
 	}
-	if err := json.Unmarshal(data, &answer); err != nil {
-		return nil, contractError("the rows of a sorted search do not decode", err)
-	}
-	values := make([]search.SortValue, len(answer.Results))
-	for i, row := range answer.Results {
+	values := make([]search.SortValue, len(rows))
+	for i, row := range rows {
 		raw := row[field.name]
 		if isNull(raw) {
 			continue
@@ -191,6 +202,18 @@ func decodeSortValues(data []byte, field sortField, d search.SortDirection) ([]s
 		}
 	}
 	return values, nil
+}
+
+// rawRows returns the rows of data, a search's answer, each with its keys still
+// raw, for reading a key that is named by a variable.
+func rawRows(data []byte) ([]map[string]json.RawMessage, error) {
+	var answer struct {
+		Results []map[string]json.RawMessage `json:"results"`
+	}
+	if err := json.Unmarshal(data, &answer); err != nil {
+		return nil, contractError("the rows of a search do not decode", err)
+	}
+	return answer.Results, nil
 }
 
 // The ways a key is read. Each is given a key that is there and not null.
@@ -248,4 +271,35 @@ func readListEnd(raw json.RawMessage, d search.SortDirection) (search.SortValue,
 		return search.SortWord(slices.Max(list)), nil
 	}
 	return search.SortWord(slices.Min(list)), nil
+}
+
+// readEntry returns the way to read, from a list that holds an entry for each of
+// several names, such as {"name": "Refinery", "share": 80}, the number under the
+// key value of the entry whose key entryName holds entry, the first when there
+// are two. A list without that entry, and an entry without that number, are no
+// value.
+func readEntry(entryName, value, entry string) func(json.RawMessage, search.SortDirection) (search.SortValue, error) {
+	return func(raw json.RawMessage, d search.SortDirection) (search.SortValue, error) {
+		var list []map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &list); err != nil {
+			return search.SortValue{}, err
+		}
+		for _, e := range list {
+			var name string
+			if isNull(e[entryName]) {
+				continue
+			}
+			if err := json.Unmarshal(e[entryName], &name); err != nil {
+				return search.SortValue{}, err
+			}
+			if name != entry {
+				continue
+			}
+			if isNull(e[value]) {
+				return search.SortValue{}, nil
+			}
+			return readNumber(e[value], d)
+		}
+		return search.SortValue{}, nil
+	}
 }

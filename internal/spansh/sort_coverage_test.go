@@ -47,7 +47,37 @@ func sortedKinds() []sortedKind {
 	for _, by := range search.AllSystemOrders() {
 		systems[string(by)] = []string{systemSortFields[by].name}
 	}
-	return []sortedKind{{sortableSystems, []sortedTool{{"find_systems", systems}}}}
+	return []sortedKind{
+		{sortableSystems, []sortedTool{{"find_systems", systems}}},
+		{sortableStations, []sortedTool{
+			{"find_stations", stationToolOrders(false)},
+			{"find_commodity_markets", stationToolOrders(true)},
+			{"find_ships_and_modules", stationToolOrders(false)},
+		}},
+	}
+}
+
+// stationToolOrders returns the orders of a station tool with their fields: of
+// one whose searches can have a market part, or of one whose never do. An order
+// by a figure of the commodity stands for two fields, one of each trade side.
+func stationToolOrders(market bool) map[string][]string {
+	orders := map[string][]string{}
+	for _, by := range search.StationSortsFor(market) {
+		if by.NeedsMarket() {
+			for _, side := range search.AllTradeSides() {
+				field, _ := marketSortField(by, side)
+				orders[string(by)] = append(orders[string(by)], field.name)
+			}
+			continue
+		}
+		// An order with no field is one with an empty name, which no list holds.
+		field := stationSortFields[by].name
+		if entry, ok := stationEntryFields[by]; ok {
+			field = entry.name
+		}
+		orders[string(by)] = []string{field}
+	}
+	return orders
 }
 
 // used returns the fields the orders of k's tools stand for, each once, sorted.
@@ -178,8 +208,9 @@ func sortCoverageProblems(kinds []sortedKind, listed func(sortableList) []string
 }
 
 // TestEverySortableFieldIsCovered holds the rule on the recorded lists, the
-// adapter's orders and docs/features.md; and, on made-up entries, that the
-// check finds each thing that can be wrong.
+// adapter's orders and docs/features.md, of all tools together and of each
+// alone; and, on a station tool's entries with one left out and on made-up ones,
+// that the check finds each thing that can be wrong.
 func TestEverySortableFieldIsCovered(t *testing.T) {
 	t.Run("recorded", func(t *testing.T) {
 		for _, problem := range sortCoverageProblems(sortedKinds(), func(l sortableList) []string { return recordedSortableFields(t, l) }, readSortReasons(t)) {
@@ -187,9 +218,56 @@ func TestEverySortableFieldIsCovered(t *testing.T) {
 		}
 	})
 
+	// Each tool alone, against the whole recorded list and its own reasons.
+	listed := func(l sortableList) []string { return recordedSortableFields(t, l) }
+	toolReasons := func(tool string) []sortReason {
+		return slices.DeleteFunc(readSortReasons(t), func(r sortReason) bool { return r.tool != tool })
+	}
+	for _, kind := range sortedKinds() {
+		for _, tool := range kind.tools {
+			t.Run(tool.name, func(t *testing.T) {
+				if tool.name != "find_systems" && len(listed(kind.list)) != 55 {
+					t.Errorf("the recorded list holds %d fields, want 55", len(listed(kind.list)))
+				}
+				for _, problem := range sortCoverageProblems([]sortedKind{{kind.list, []sortedTool{tool}}}, listed, toolReasons(tool.name)) {
+					t.Error(problem)
+				}
+			})
+		}
+	}
+	// The same entries of a station tool with an order or a reason left out:
+	// the check finds the fields that are then uncovered, and nothing else.
+	for _, c := range []struct {
+		name, tool, order, reason string
+		uncovered                 []string // in the order of Spansh's list
+	}{
+		{"an_order_left_out", "find_stations", "station_state", "", []string{"state"}},
+		{"an_order_of_two_fields_left_out", "find_commodity_markets", "quantity", "", []string{"market_demand", "market_supply"}},
+		{"a_reason_left_out", "find_ships_and_modules", "", "body_name", []string{"body_name"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tool := sortedTool{c.tool, stationToolOrders(c.tool == "find_commodity_markets")}
+			reasons := toolReasons(c.tool)
+			before := len(tool.orders) + len(reasons)
+			delete(tool.orders, c.order)
+			reasons = slices.DeleteFunc(reasons, func(r sortReason) bool { return r.field == c.reason })
+			if after := len(tool.orders) + len(reasons); after != before-1 {
+				t.Fatalf("%d entries left of %d, want one gone", after, before)
+			}
+			got := sortCoverageProblems([]sortedKind{{sortableStations, []sortedTool{tool}}}, listed, reasons)
+			var want []string
+			for _, field := range c.uncovered {
+				want = append(want, fmt.Sprintf("%s neither sorts by %q nor has a reason", c.tool, field))
+			}
+			if !slices.EqualFunc(got, want, strings.HasPrefix) {
+				t.Errorf("the check finds %q, want problems that start %q", got, want)
+			}
+		})
+	}
+
 	made := sortableList{kind: "examples"}
 	list := []string{"distance", "size", "weight", "parts"}
-	listed := func(sortableList) []string { return list }
+	listed = func(sortableList) []string { return list }
 	kinds := func(orders map[string][]string) []sortedKind {
 		return []sortedKind{{made, []sortedTool{{"find_examples", orders}}}}
 	}

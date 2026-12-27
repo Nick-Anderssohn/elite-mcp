@@ -189,47 +189,6 @@ var locationRules = map[search.StationLocation]locationRule{
 	search.LocationPlanetary: {filter: true, planetary: true},
 }
 
-// sortChoice is a station sort together with the trade side of the query's
-// market part. side is empty for a query with no market part.
-type sortChoice struct {
-	sort search.StationSort
-	side search.TradeSide
-}
-
-// sortRule is how one sort choice is written: by a field, or, when
-// perCommodity is set, by a field of the query's commodity.
-type sortRule struct {
-	field, direction string
-	perCommodity     bool
-}
-
-// key returns the sort key for r; commodity is the query's commodity, used
-// only when r is per commodity.
-func (r sortRule) key(commodity string) sortKey {
-	if r.perCommodity {
-		return byCommodity(r.field, r.direction, commodity)
-	}
-	return byField(r.field, r.direction)
-}
-
-// nearestFirst is the sort by distance from the reference system, nearest
-// first: every distance sort of a station search, the one sort of a body search
-// and a star search, and the second key of a system search by any order but
-// distance, which puts rows of one value nearest first (see sortKeys).
-var nearestFirst = sortRule{field: distanceField, direction: "asc"}
-
-// sortRules maps each sort choice the domain allows to Spansh's sort. It is
-// the one sort table. A price sort depends on the side: the cheapest first
-// when buying, the best-paying first when selling. There is no price sort
-// without a market part.
-var sortRules = map[sortChoice]sortRule{
-	{search.SortDistance, ""}:              nearestFirst,
-	{search.SortDistance, search.SideBuy}:  nearestFirst,
-	{search.SortDistance, search.SideSell}: nearestFirst,
-	{search.SortPrice, search.SideBuy}:     {field: "market_buy_price", direction: "asc", perCommodity: true},
-	{search.SortPrice, search.SideSell}:    {field: "market_sell_price", direction: "desc", perCommodity: true},
-}
-
 // marketFields maps each trade side to the parts of a market entry its
 // minimum quantity and its price limit are about: the station's supply and
 // buy price when the player buys, its demand and sell price when the player
@@ -441,6 +400,7 @@ var vocabFields = map[search.OpenVocabulary]listField{
 	search.VocabFactionState:        fieldFactionStates,
 	search.VocabSpectralClass:       fieldSpectralClass,
 	search.VocabLuminosityClass:     fieldLuminosityClass,
+	search.VocabEconomy:             fieldEconomies,
 }
 
 // classOf returns the class of a station of Spansh's type t.

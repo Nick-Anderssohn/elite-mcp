@@ -21,7 +21,7 @@ func TestNormalizeDefaults(t *testing.T) {
 			want: search.StationQuery{
 				ReferenceSystem: "Sol",
 				Location:        search.LocationAny,
-				Sort:            search.SortDistance,
+				Sort:            nearestStations,
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -31,7 +31,7 @@ func TestNormalizeDefaults(t *testing.T) {
 			want: search.StationQuery{
 				ReferenceSystem: "Shinrarta Dezhra",
 				Location:        search.LocationAny,
-				Sort:            search.SortDistance,
+				Sort:            nearestStations,
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -48,7 +48,7 @@ func TestNormalizeDefaults(t *testing.T) {
 				Location:             search.LocationPlanetary,
 				IncludeFleetCarriers: true,
 				IncludeSettlements:   true,
-				Sort:                 search.SortDistance,
+				Sort:                 nearestStations,
 				Limit:                search.MaxLimit,
 				Page:                 3,
 			},
@@ -63,7 +63,7 @@ func TestNormalizeDefaults(t *testing.T) {
 				Location:             search.LocationPlanetary,
 				IncludeFleetCarriers: true,
 				IncludeSettlements:   true,
-				Sort:                 search.SortDistance,
+				Sort:                 nearestStations,
 				Limit:                search.MaxLimit,
 				Page:                 3,
 			},
@@ -84,7 +84,7 @@ func TestNormalizeDefaults(t *testing.T) {
 				MaterialTraders: []search.MaterialTrader{search.TraderEncoded},
 				TechBrokers:     []search.TechBroker{search.BrokerHuman},
 				Location:        search.LocationAny,
-				Sort:            search.SortDistance,
+				Sort:            nearestStations,
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -94,7 +94,7 @@ func TestNormalizeDefaults(t *testing.T) {
 			want: search.StationQuery{
 				ReferenceSystem:      "Achenar",
 				Location:             search.LocationAny,
-				Sort:                 search.SortDistance,
+				Sort:                 nearestStations,
 				Limit:                1,
 				IncludeFleetCarriers: false,
 				IncludeSettlements:   false,
@@ -124,7 +124,7 @@ func TestNormalizeDoesNotChangeItsInput(t *testing.T) {
 	if _, err := q.Normalize(); err != nil {
 		t.Fatal(err)
 	}
-	if q.ReferenceSystem != " Sol " || q.Limit != 0 || q.Location != "" || q.Sort != "" {
+	if q.ReferenceSystem != " Sol " || q.Limit != 0 || q.Location != "" || q.Sort != stationsBy("", "") {
 		t.Errorf("query changed: %+v", q)
 	}
 	want := []search.StationService{search.ServiceRepair, search.ServiceRepair, search.ServiceRefuel}
@@ -171,8 +171,8 @@ func TestNormalizeRejects(t *testing.T) {
 		}), "TechBrokers", search.ProblemNotInSet, "thargoid"},
 		{"unknown location", ok(func(q *search.StationQuery) { q.Location = "surface" }),
 			"Location", search.ProblemNotInSet, "surface"},
-		{"unknown sort", ok(func(q *search.StationQuery) { q.Sort = "name" }),
-			"Sort", search.ProblemNotInSet, "name"},
+		{"unknown sort", ok(func(q *search.StationQuery) { q.Sort.By = "Name" }),
+			"Sort.By", search.ProblemNotInSet, "Name"},
 		{"negative limit", ok(func(q *search.StationQuery) { q.Limit = -1 }),
 			"Limit", search.ProblemNegative, "-1"},
 		{"limit above max", ok(func(q *search.StationQuery) { q.Limit = search.MaxLimit + 1 }),

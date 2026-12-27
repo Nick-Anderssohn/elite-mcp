@@ -9,21 +9,25 @@ import (
 )
 
 // This file holds what every sorted search shares at the edge: the argument
-// sort_direction, the wording and the schema of the two arguments, the row's
+// sort_direction, the wording and the schema of the arguments, the row's
 // sort_value, the sentence of the hint for a search in which nothing found has
 // a value, and the text for an order whose field the source no longer lists.
-// Which orders a tool takes, and the text of its sort_by, are the tool's own:
-// its sort_by is of its search's own type of order. The rule for defaults and
-// refusals is the domain's (search.SortOrder).
+// Which orders a tool takes, and the texts of its sort_by and of its sort_name,
+// where an order of its takes a name, are the tool's own: its sort_by is of its
+// search's own type of order. The rule for defaults and refusals is the
+// domain's (search.SortOrder).
 
-// The names of the two arguments, for the texts that name them.
+// The names of the arguments, for the texts that name them.
 const (
 	sortByArg        = "sort_by"
 	sortDirectionArg = "sort_direction"
+	sortNameArg      = "sort_name"
 )
 
 // sortDirectionArgs is the argument sort_direction. Its text is true of every
-// search, whatever its orders and its default, so each says the same.
+// search in which distance alone has a direction of its own, so each of those
+// says the same; find_commodity_markets, whose price has one too, has a text of
+// its own (marketSortArgs).
 type sortDirectionArgs struct {
 	SortDirection search.SortDirection `json:"sort_direction,omitempty" jsonschema:"The direction of sort_by. ascending: the lowest number, the earliest time or the first word first. descending: the highest, the latest or the last first. Given without sort_by, it applies to the order the search has without one."`
 }
@@ -34,6 +38,10 @@ var sortArgFields = map[string]string{
 	"Sort.By":        sortByArg,
 	"Sort.Direction": sortDirectionArg,
 }
+
+// sortNameFields is sortArgFields for the name of an order, for a search with
+// an order that takes one.
+var sortNameFields = map[string]string{"Sort.Name": sortNameArg}
 
 // sortArgProps returns the schema refinements of sort_by, whose values are
 // orders, and of sort_direction. Neither has a default in the schema: the SDK
@@ -87,7 +95,8 @@ func significant(v float64) float64 {
 }
 
 // noSortValueHint is the sentence of a hint for a search by order in which the
-// source has no value for anything it found, of kind k.
+// source has no value for anything it found, of kind k. order names the order,
+// with its name for one that takes a name.
 func noSortValueHint(order string, k searchKind) string {
 	return fmt.Sprintf("%s has no value for %s for any %s it found for this search, so the rows are in no order of it.",
 		sourceName, order, k.one)

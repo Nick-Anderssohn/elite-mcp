@@ -79,7 +79,7 @@ func TestNormalizeShipsAndModulesDefaults(t *testing.T) {
 				Ships:           []string{"Python Mk II"},
 				MaxAgeDays:      search.DefaultShipsAndModulesMaxAgeDays,
 				Location:        search.LocationAny,
-				Sort:            search.SortDistance,
+				Sort:            nearestStations,
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -93,7 +93,7 @@ func TestNormalizeShipsAndModulesDefaults(t *testing.T) {
 				Modules:         []search.ModuleFilter{module("Frame Shift Drive", 5, search.RatingA)},
 				MaxAgeDays:      search.DefaultShipsAndModulesMaxAgeDays,
 				Location:        search.LocationAny,
-				Sort:            search.SortDistance,
+				Sort:            nearestStations,
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -113,7 +113,7 @@ func TestNormalizeShipsAndModulesDefaults(t *testing.T) {
 				},
 				MaxAgeDays: search.DefaultShipsAndModulesMaxAgeDays,
 				Location:   search.LocationAny,
-				Sort:       search.SortDistance,
+				Sort:       nearestStations,
 				Limit:      search.DefaultLimit,
 			},
 		},
@@ -137,7 +137,7 @@ func TestNormalizeShipsAndModulesDefaults(t *testing.T) {
 				},
 				MaxAgeDays: search.DefaultShipsAndModulesMaxAgeDays,
 				Location:   search.LocationAny,
-				Sort:       search.SortDistance,
+				Sort:       nearestStations,
 				Limit:      search.DefaultLimit,
 			},
 		},
@@ -164,7 +164,7 @@ func TestNormalizeShipsAndModulesDefaults(t *testing.T) {
 				},
 				MaxAgeDays: search.MaxAgeDaysLimit,
 				Location:   search.LocationAny,
-				Sort:       search.SortDistance,
+				Sort:       nearestStations,
 				Limit:      search.MaxLimit,
 			},
 		},
@@ -175,7 +175,7 @@ func TestNormalizeShipsAndModulesDefaults(t *testing.T) {
 				ReferenceSystem: "Sol",
 				MaxAgeDays:      -4,
 				Location:        search.LocationAny,
-				Sort:            search.SortDistance,
+				Sort:            nearestStations,
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -187,7 +187,7 @@ func TestNormalizeShipsAndModulesDefaults(t *testing.T) {
 				ReferenceSystem: "Sol",
 				MaxAgeDays:      9999,
 				Location:        search.LocationAny,
-				Sort:            search.SortDistance,
+				Sort:            nearestStations,
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -313,9 +313,9 @@ func TestNormalizeShipsAndModulesRejects(t *testing.T) {
 		}(), "Market", search.ProblemNotInSet, "Tritium"},
 		{"price sort with ships", func() search.StationQuery {
 			q := withShips("Python")
-			q.Sort = search.SortPrice
+			q.Sort.By = search.SortPrice
 			return q
-		}(), "Sort", search.ProblemNotInSet, "price"},
+		}(), "Sort.By", search.ProblemNotInSet, "price"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

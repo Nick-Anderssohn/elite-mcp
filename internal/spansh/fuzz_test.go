@@ -56,7 +56,11 @@ func seeds(t testing.TB, set, kind string) []seed {
 // unless they were asked for, the entries of the whole market only when it
 // was asked for, the prohibited goods only when they were read, none of them
 // without text, offers for the ship, and module offers that answer the
-// module filter.
+// module filter. sort picks an order, a direction and a trade side, and visit a
+// visit figure or none (see seedOrder and seedVisits): a row holds a value it
+// was sorted by only for an order that has one, never an empty word, and no
+// figure but the one asked for; and an answer that decodes with them decodes
+// without them, since no other search reads those keys.
 func FuzzDecodeStations(f *testing.F) {
 	answers := seeds(f, replayDir, kindStations)
 	// One recorded answer, prohibited_narcotics.json, holds prohibited lists;
@@ -67,19 +71,30 @@ func FuzzDecodeStations(f *testing.F) {
 	}
 	for _, s := range answers {
 		for _, sel := range seedSelections {
-			f.Add(s.data, sel.commodity, sel.homeRareGoods, sel.wholeMarket, sel.prohibited, sel.ship, sel.module, sel.class, sel.rating)
+			f.Add(s.data, sel.commodity, sel.homeRareGoods, sel.wholeMarket, sel.prohibited, sel.ship, sel.module, sel.class, sel.rating, uint8(0), uint8(0))
+		}
+		for i := range search.AllStationSorts() {
+			f.Add(s.data, "Tritium", false, false, false, "", "", -1, "", uint8(i), uint8(i))
 		}
 	}
-	f.Fuzz(func(t *testing.T, data []byte, commodity string, homeRareGoods, wholeMarket, prohibited bool, ship, module string, class int, rating string) {
+	f.Fuzz(func(t *testing.T, data []byte, commodity string, homeRareGoods, wholeMarket, prohibited bool, ship, module string, class int, rating string, sort, visit uint8) {
 		sel := seedSelection{commodity, homeRareGoods, wholeMarket, prohibited, ship, module, class, rating}
 		want := sel.selection()
+		_, plainErr := decodeStations(data, want)
+		order, d := seedOrder(t, sort, commodity)
+		want.sorted, want.direction, want.visits = order.value, d, seedVisits(visit)
 		page, err := decodeStations(data, want)
-		if err != nil {
+		for _, err := range []error{plainErr, err} {
 			var ce *search.SourceContractError
-			if !errors.As(err, &ce) {
+			if err != nil && !errors.As(err, &ce) {
 				t.Fatalf("error %v (%T) is not a contract error", err, err)
 			}
+		}
+		if err != nil {
 			return
+		}
+		if plainErr != nil {
+			t.Errorf("the answer decodes with a sort by %s and the figures %v and not without them: %v", order.field, want.visits, plainErr)
 		}
 		if page.TotalIsCapped != (page.Total >= countCap) {
 			t.Errorf("total %d, capped %t", page.Total, page.TotalIsCapped)
@@ -113,6 +128,15 @@ func FuzzDecodeStations(f *testing.F) {
 				if !slices.Contains(search.AllStationServices(), svc) || slices.Contains(s.Services[:i], svc) {
 					t.Errorf("services %q", s.Services)
 				}
+			}
+			if order.value.read == nil && !s.SortValue.IsNone() {
+				t.Errorf("sorted by %s, which no row's value is read for, and by %s", order.field, s.SortValue)
+			}
+			if w, ok := s.SortValue.Word(); ok && w == "" {
+				t.Errorf("sorted by an empty word of %s", order.field)
+			}
+			if len(s.Visits) > len(want.visits) || (len(s.Visits) == 1 && s.Visits[0].Figure != want.visits[0]) {
+				t.Errorf("visits %v, when %v were asked for", s.Visits, want.visits)
 			}
 			if s.Market != nil && (commodity == "" || s.Market.Commodity != commodity) {
 				t.Errorf("offer for %q, when %q was asked for", s.Market.Commodity, commodity)
@@ -166,6 +190,33 @@ func FuzzDecodeStations(f *testing.F) {
 			}
 		}
 	})
+}
+
+// seedOrder is the order, the direction and, for a figure of commodity, the side
+// that n picks: the orders come first, then the directions, then the sides, so a
+// small n is an ascending order by its place in search.AllStationSorts.
+func seedOrder(t *testing.T, n uint8, commodity string) (stationOrder, search.SortDirection) {
+	orders, directions, sides := search.AllStationSorts(), search.AllSortDirections(), search.AllTradeSides()
+	i := int(n)
+	q := search.StationQuery{Sort: search.SortOrder[search.StationSort]{By: orders[i%len(orders)], Name: "Refinery"}}
+	i /= len(orders)
+	q.Sort.Direction = directions[i%len(directions)]
+	i /= len(directions)
+	q.Market = &search.MarketFilter{Commodity: commodity, Side: sides[i%len(sides)]}
+	order, err := stationOrderOf(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return order, q.Sort.Direction
+}
+
+// seedVisits is the visit figure n picks, or none.
+func seedVisits(n uint8) []search.VisitFigure {
+	figures := search.AllVisitFigures()
+	if i := int(n) % (len(figures) + 1); i < len(figures) {
+		return figures[i : i+1]
+	}
+	return nil
 }
 
 // seedSelection is a selection in the fuzz target's arguments: a commodity,
@@ -798,7 +849,7 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindFactionNames
 	case strings.HasPrefix(r.Path, systemFieldValuesPath):
 		return kindSystemFieldValues
-	case r.Path == sortableSystems.path:
+	case r.Path == sortableSystems.path, r.Path == sortableStations.path:
 		return kindSortableFields
 	case r.Path == routeStartPath:
 		return kindRouteStarts

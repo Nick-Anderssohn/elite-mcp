@@ -35,6 +35,43 @@ var stationSearches = []stationSearch{
 	{findShipsAndModules, shipArgs, shipPage},
 }
 
+// answerSearch is one of the four searches whose rows the tests below look at:
+// the three tools, and find_commodity_markets with rare_goods, whose rows are
+// built apart.
+type answerSearch struct {
+	name, tool string
+	args       func(extra map[string]any) map[string]any
+	page       func() search.StationPage
+}
+
+// answerSearches are the four of them.
+func answerSearches() []answerSearch {
+	var out []answerSearch
+	for _, s := range stationSearches {
+		out = append(out, answerSearch{s.tool, s.tool, s.args, s.page})
+	}
+	return append(out, answerSearch{"rare_goods", findCommodityMarkets, rareGoodsArgs, rareGoodsPage})
+}
+
+// firstRow calls s with extra on a searcher that answers with s's page after
+// change, and returns the answer as text and its first row.
+func (s answerSearch) firstRow(t *testing.T, extra map[string]any, change func(*search.Station)) (string, map[string]any) {
+	t.Helper()
+	p := s.page()
+	p.Stations = slices.Clone(p.Stations[:1])
+	change(&p.Stations[0])
+	text, got := s.answer(t, p, extra)
+	return text, got["stations"].([]any)[0].(map[string]any)
+}
+
+// answer calls s with extra on a searcher that answers p, and returns the
+// answer as text and decoded.
+func (s answerSearch) answer(t *testing.T, p search.StationPage, extra map[string]any) (string, map[string]any) {
+	t.Helper()
+	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
+	return mcptest.Answer(t, callTool(t, cs, s.tool, s.args(extra)))
+}
+
 // sharedFilter is one of the shared filters: what a call gives, what it makes
 // of the query, the closed list of its values, the query field a refusal and a
 // warning name it by, its hint, and its schema text.
@@ -44,6 +81,9 @@ type sharedFilter struct {
 	field string
 	set   func(*search.StationQuery) // what value sets in the query
 	enum  []any                      // nil for a free string
+	// enumOf is the property of an item that holds the closed list, for a
+	// filter whose items are objects; "" for a list of plain values.
+	enumOf string
 	// notInList is a value the closed list lacks, which the schema refuses.
 	notInList string
 	// hint is what the hint of an empty answer suggests for the filter; "" for
@@ -58,8 +98,25 @@ type sharedFilter struct {
 	needs    map[string]any
 	setNeeds func(*search.StationQuery)
 	// inRows says that a row of every one of the three tools has a property of
-	// the filter's name.
+	// the filter's name, at least of a call that gives the filter.
 	inRows bool
+}
+
+// argument is how a refusal names the filter: by the property of an item that
+// holds the closed list, where there is one.
+func (f sharedFilter) argument() string {
+	if f.enumOf != "" {
+		return f.name + "." + f.enumOf
+	}
+	return f.name
+}
+
+// wrongValue is a value of the filter that its closed list lacks.
+func (f sharedFilter) wrongValue() any {
+	if f.enumOf != "" {
+		return []any{map[string]any{f.enumOf: f.notInList, "min": 1}}
+	}
+	return []string{f.notInList}
 }
 
 // with returns the arguments of a call that gives the filter value, with what
@@ -89,14 +146,14 @@ var sharedFilters = []sharedFilter{
 		set:  func(q *search.StationQuery) { q.MaterialTraders = []search.MaterialTrader{search.TraderRaw} },
 		enum: anyStrings(search.AllMaterialTraders()), notInList: "cheese",
 		hint: "allow more kinds of material_trader", idle: strs(search.AllMaterialTraders()),
-		text: "Kinds of material trader; the station must have one of these.",
+		text: "Kinds of material trader; the station must have one of these.", inRows: true,
 	},
 	{
 		name: "technology_broker", value: []string{"human"}, field: "TechBrokers",
 		set:  func(q *search.StationQuery) { q.TechBrokers = []search.TechBroker{search.BrokerHuman} },
 		enum: anyStrings(search.AllTechBrokers()), notInList: "thargoid",
 		hint: "allow more kinds of technology_broker", idle: strs(search.AllTechBrokers()),
-		text: "Kinds of technology broker; the station must have one of these.",
+		text: "Kinds of technology broker; the station must have one of these.", inRows: true,
 	},
 	{
 		name: "controlling_faction", value: "mother gaia", field: "ControllingFaction",
@@ -109,7 +166,7 @@ var sharedFilters = []sharedFilter{
 			q.Governments = []search.Government{search.GovernmentCriminal, search.GovernmentPrisonColony}
 		},
 		enum: anyStrings(search.AllGovernments()), notInList: "anarchy",
-		hint: "allow more governments or leave government out", idle: strs(search.AllGovernments()), text: governmentText,
+		hint: "allow more governments or leave government out", idle: strs(search.AllGovernments()), text: governmentText, inRows: true,
 	},
 	{
 		name: "allegiance", value: []string{"federation", "thargoid"}, field: "Allegiances",
@@ -119,7 +176,7 @@ var sharedFilters = []sharedFilter{
 		enum: anyStrings(search.AllStationAllegiances()), notInList: "none",
 		// No list of allegiances narrows nothing: the whole list is refused,
 		// since independent is given alone.
-		hint: "allow more allegiance values or leave allegiance out", idle: []string{}, text: stationAllegianceText,
+		hint: "allow more allegiance values or leave allegiance out", idle: []string{}, text: stationAllegianceText, inRows: true,
 	},
 	{
 		name: "body_name", value: "example 1 a", field: "BodyName",
@@ -157,6 +214,17 @@ var sharedFilters = []sharedFilter{
 		needs:    map[string]any{"include_fleet_carriers": true},
 		setNeeds: func(q *search.StationQuery) { q.IncludeFleetCarriers = true },
 		inRows:   true,
+	},
+	{
+		name: "visits", field: "Visits.Figure",
+		value: []any{map[string]any{"figure": "visits_6h", "min": 20, "max": 500}, map[string]any{"figure": "trending_24h", "max": 2.5}},
+		set: func(q *search.StationQuery) {
+			q.Visits = []search.VisitLimit{
+				{Figure: search.FigureVisits6h, Min: new(20.0), Max: new(500.0)}, {Figure: search.FigureTrending24h, Max: new(2.5)},
+			}
+		},
+		enum: anyStrings(search.AllVisitFigures()), enumOf: "figure", notInList: "visits_1h",
+		hint: "lower a min or raise a max of visits, or leave visits out", idle: []any{}, text: visitsArgumentText, inRows: true,
 	},
 }
 
@@ -228,12 +296,19 @@ func TestSharedStationFilters(t *testing.T) {
 						t.Errorf("the schema of %s is %+v, want a free string with no default", f.name, p)
 					}
 				} else {
-					if p.Items == nil || !reflect.DeepEqual(p.Items.Enum, f.enum) {
+					if p.Items == nil {
+						t.Fatalf("%s is no list: %+v", f.name, p)
+					}
+					values := *p.Items
+					if f.enumOf != "" {
+						values = p.Items.Properties[f.enumOf]
+					}
+					if !reflect.DeepEqual(values.Enum, f.enum) {
 						t.Errorf("the items of %s are %+v, want the enum %v", f.name, p.Items, f.enum)
 					}
 					none := &fakeSearcher{page: s.page()}
 					cs, _ := connect(t, none, fixedNow)
-					if !refusedCall(t, cs, s.tool, s.args(f.with([]string{f.notInList}))) {
+					if !refusedCall(t, cs, s.tool, s.args(f.with(f.wrongValue()))) {
 						t.Errorf("%s accepts %q", f.name, f.notInList)
 					}
 					if asked := none.startsOf(); len(asked) != 0 {
@@ -245,7 +320,7 @@ func TestSharedStationFilters(t *testing.T) {
 				// query's field.
 				refusing := &fakeSearcher{err: &search.InvalidQueryError{Field: f.field, Problem: search.ProblemNotInSet, Value: "Example"}}
 				cs, _ = connect(t, refusing, fixedNow)
-				wantText := "The argument " + f.name + ` has the value "Example", which is not one of the allowed values. ` +
+				wantText := "The argument " + f.argument() + ` has the value "Example", which is not one of the allowed values. ` +
 					"Use one of the values the tool's input schema lists."
 				if got := errorResultText(t, callTool(t, cs, s.tool, given)); got != wantText {
 					t.Errorf("refusal = %q\nwant      %q", got, wantText)
@@ -344,14 +419,14 @@ func TestOrderOfRefusals(t *testing.T) {
 	}
 }
 
-// offerSearches are the two tools with the shared filters whose rows show
-// none of what they filter on.
+// offerSearches are the two tools with the shared filters whose rows show what
+// the station was matched on only when the call filters on it.
 var offerSearches = []string{findCommodityMarkets, findShipsAndModules}
 
 // filtersSentence is what the descriptions of the offer searches say of the
 // shared filters.
 const filtersSentence = "The station filters, such as services, government and material_trader, must hold together with the rest; " +
-	"no row here shows those three, and find_stations with station_name does. "
+	"find_stations with station_name shows all three for a station. "
 
 // TestSharedStationFilterTexts checks that each shared filter has one text in
 // the three tools and that each text is true in the three.
@@ -368,7 +443,8 @@ func TestSharedStationFilterTexts(t *testing.T) {
 		}
 		// The whole schemas are one too, and any property of the same name
 		// in the three tools has one text: the shared arguments that are no
-		// filters among them.
+		// filters among them. find_commodity_markets alone says of its order
+		// what is true of a price and a quantity.
 		stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
 		texts := propertyTexts(t, listedToolNamed(t, cs, findStations))
 		for _, tool := range offerSearches {
@@ -379,6 +455,9 @@ func TestSharedStationFilterTexts(t *testing.T) {
 				}
 			}
 			for prop, text := range propertyTexts(t, listedToolNamed(t, cs, tool)) {
+				if tool == findCommodityMarkets && (prop == "sort_by" || prop == "sort_direction") {
+					continue
+				}
 				if want, ok := texts[prop]; ok && text != want {
 					t.Errorf("the text of %s's %s is %q; find_stations has %q", tool, prop, text, want)
 				}
@@ -434,25 +513,27 @@ func TestSharedStationFilterTexts(t *testing.T) {
 			}
 		}
 		for _, s := range stationSearches {
+			// A row of find_stations always gives the time, and one of the two
+			// others only when the call gives updated_after (TestMatchedOnTexts).
 			tool := listedToolNamed(t, cs, s.tool)
 			_, gives := rowProperties(t, tool, "stations")["updated_at"]
+			always := slices.Contains(viewOf(t, tool.OutputSchema).Properties["stations"].Items.Required, "updated_at")
 			_, age := viewOf(t, tool.InputSchema).Properties["max_age_days"]
-			if own := s.tool == findStations; gives != own || age == own {
-				t.Errorf("%s's rows give updated_at: %t, and it takes max_age_days: %t; the text says otherwise", s.tool, gives, age)
+			if own := s.tool == findStations; !gives || always != own || age == own {
+				t.Errorf("%s's rows give updated_at: %t, always: %t, and it takes max_age_days: %t; the texts say otherwise", s.tool, gives, always, age)
 			}
 		}
 	})
 
-	t.Run("rows_do_not_show_them", func(t *testing.T) {
+	t.Run("rows_show_what_some_ask_for", func(t *testing.T) {
 		for _, tool := range offerSearches {
 			listed := listedToolNamed(t, cs, tool)
 			d := listed.Description
 			if want := filtersSentence + "Fleet carriers "; strings.Count(d, want) != 1 {
 				t.Errorf("%s's description does not hold, once and directly before the sentence on fleet carriers, %q: %q", tool, filtersSentence, d)
 			}
-			// No row has a property of a shared filter's name, but for the
-			// filter whose property every station tool's row has, which the
-			// sentence does not name.
+			// A row has a property for each shared filter the request leaves
+			// open, and none for one whose value the request fixes.
 			row := rowProperties(t, listed, "stations")
 			for _, f := range sharedFilters {
 				if _, ok := row[f.name]; ok != f.inRows {
@@ -471,13 +552,13 @@ func TestSharedStationFilterTexts(t *testing.T) {
 			t.Error("find_stations has no station_name, which two descriptions name")
 		}
 		if strings.Contains(stations.Description, strings.TrimSpace(filtersSentence)) {
-			t.Error("find_stations' description says that no row shows the filters, and its rows do")
+			t.Error("find_stations' description sends the reader to find_stations")
 		}
 	})
 }
 
 // TestSharedArgumentsAreTheTables checks that every argument the three tools
-// share is one of sharedFilters or one that places or pages a search, so a
+// share is one of sharedFilters or one that places, orders or pages a search, so a
 // filter added to the shared definition is added to these tests.
 func TestSharedArgumentsAreTheTables(t *testing.T) {
 	cs, _ := connect(t, &fakeSearcher{}, fixedNow)
@@ -486,7 +567,8 @@ func TestSharedArgumentsAreTheTables(t *testing.T) {
 		in = append(in, viewOf(t, listedToolNamed(t, cs, s.tool).InputSchema).Properties)
 	}
 	known := append(stationFilterNames(), "reference_system", "max_distance_ly", "reference_system_only",
-		"large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers", "limit", "page")
+		"large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers", "limit", "page",
+		"sort_by", "sort_direction", "sort_name")
 	var shared []string
 	for prop := range in[0] {
 		_, market := in[1][prop]

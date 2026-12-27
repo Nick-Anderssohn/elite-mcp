@@ -89,7 +89,22 @@ func TestClosedSetsAreStable(t *testing.T) {
 		closedSet(t, search.AllSortDirections, []string{"ascending", "descending"})
 	})
 	t.Run("StationSort", func(t *testing.T) {
-		closedSet(t, search.AllStationSorts, []string{"distance", "price"})
+		closedSet(t, search.AllStationSorts, []string{
+			"distance", "price", "quantity",
+			"allegiance", "arrival_ls", "body_gravity_g", "body_subtype", "body_type", "carrier_docking_access",
+			"carrier_name", "controlling_faction", "controlling_faction_influence_percent", "controlling_faction_state",
+			"economy_share", "government", "large_pads", "market_updated_at", "material_trader", "medium_pads", "name",
+			"outfitting_updated_at", "primary_economy", "real_name", "secondary_economy", "shipyard_updated_at",
+			"small_pads", "station_state", "system", "system_controlling_power", "system_population",
+			"system_power_state", "system_powers", "system_primary_economy", "system_region",
+			"system_secondary_economy", "technology_broker", "trending_24h", "type", "updated_at", "visits_12h",
+			"visits_24h", "visits_30d", "visits_6h", "visits_7d", "visits_all_time",
+		})
+	})
+	t.Run("VisitFigure", func(t *testing.T) {
+		closedSet(t, search.AllVisitFigures, []string{
+			"visits_6h", "visits_12h", "visits_24h", "visits_7d", "visits_30d", "visits_all_time", "trending_24h",
+		})
 	})
 	t.Run("TradeSide", func(t *testing.T) {
 		closedSet(t, search.AllTradeSides, []string{"buy", "sell"})

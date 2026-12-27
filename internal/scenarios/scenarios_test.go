@@ -418,8 +418,8 @@ func TestChecks(t *testing.T) {
 		return r
 	}
 	m5 := map[string]any{"name": "A", "kind": "station", "distance_ly": 0.0, "rare_good": true, "home_station": true, "price_cr": 3500.0, "quantity": 24.0}
-	// A station that buys Gold: its row shows none of the station filters.
-	m6 := map[string]any{"name": "A", "kind": "station", "distance_ly": 60.0, "market_age_hours": 72.0, "price_cr": 56000.0, "quantity": 2.0}
+	// A station that buys Gold: its row shows the trader it was matched on.
+	m6 := map[string]any{"name": "A", "kind": "station", "material_trader": "raw", "distance_ly": 60.0, "market_age_hours": 72.0, "price_cr": 56000.0, "quantity": 2.0}
 	// The market of one station in Sol: a commodity wanted and one for
 	// sale, in order of category and then name, and the answer that holds
 	// them, with Spansh's list of the goods the station prohibits or the
@@ -455,7 +455,7 @@ func TestChecks(t *testing.T) {
 	scoop := map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A"}
 	life := map[string]any{"name": "Life Support", "class": 5.0, "rating": "D"}
 	p3 := map[string]any{"name": "A", "modules": []any{scoop, life}, "largest_pad": "large", "distance_ly": 4.38}
-	p4 := map[string]any{"name": "A", "modules": []any{fsd(5, "A")}, "outfitting_age_days": 30.0, "distance_ly": 16.04}
+	p4 := map[string]any{"name": "A", "modules": []any{fsd(5, "A")}, "technology_broker": "human", "outfitting_age_days": 30.0, "distance_ly": 16.04}
 	// market returns a result whose own commodity is the one given; nil leaves it out.
 	market := func(commodity any, rows ...map[string]any) map[string]any {
 		r := result(rows...)
@@ -570,11 +570,12 @@ func TestChecks(t *testing.T) {
 	y14 := map[string]any{"name": "A", "distance_ly": 56.46, "government": "Anarchy", "primary_economy": "Extraction"}
 
 	// The rows of the searches that filter on what a row shows: a surface
-	// station of Mercury, a market with a limit on the price, the station a
+	// station of Mercury, a station sorted by its visits, a market with a limit on the price, the station a
 	// named rare good comes from, a shipyard with one, a body by its name, a
 	// system with a faction of much influence beside one of little, and a
 	// system whose matching station is large and near the star.
 	s11 := map[string]any{"name": "A", "system": "Sol", "kind": "station", "distance_ly": 0.0, "planetary": true, "body": "Mercury"}
+	s12 := map[string]any{"name": "A", "distance_ly": 44.2, "sort_value": 17.0}
 	m8 := map[string]any{"name": "A", "kind": "station", "distance_ly": 9.88, "market_age_hours": 72.0, "price_cr": 51000.0, "quantity": 10000.0}
 	brandy := map[string]any{"commodity": "Lavian Brandy", "price_cr": 0.0, "supply": 0.0}
 	m9 := map[string]any{"name": "A", "kind": "station", "distance_ly": 114.54, "rare_good": true, "home_station": true, "home_rare_goods": []any{brandy}}
@@ -2239,6 +2240,14 @@ func TestChecks(t *testing.T) {
 		{"S11", "no_body", result(row(s11, map[string]any{"body": nil})), false},
 		{"S11", "in_space", result(row(s11, map[string]any{"planetary": false})), false},
 		{"S11", "too_far", result(row(s11, map[string]any{"distance_ly": 20.01})), false},
+		{"S12", "right", result(row(s12, map[string]any{"sort_value": 24.0, "distance_ly": 50.0}), s12, row(s12, map[string]any{"sort_value": 0.0})), true},
+		{"S12", "equal_figures", result(s12, s12), true},
+		{"S12", "empty", result(), true},
+		{"S12", "rising_order", result(s12, row(s12, map[string]any{"sort_value": 24.0})), false},
+		{"S12", "no_sort_value", result(row(s12, map[string]any{"sort_value": nil})), false},
+		{"S12", "sort_value_as_text", result(row(s12, map[string]any{"sort_value": "17"})), false},
+		{"S12", "sort_value_below_0", result(row(s12, map[string]any{"sort_value": -1.0})), false},
+		{"S12", "too_far", result(row(s12, map[string]any{"distance_ly": 50.01})), false},
 
 		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
 		{"M1", "empty", market("Tritium"), true},
@@ -2295,6 +2304,8 @@ func TestChecks(t *testing.T) {
 		{"M6", "too_far", market("Gold", row(m6, map[string]any{"distance_ly": 60.01})), false},
 		{"M6", "no_real_demand", market("Gold", row(m6, map[string]any{"quantity": 1.0})), false},
 		{"M6", "too_old", market("Gold", row(m6, map[string]any{"market_age_hours": 73.0})), false},
+		{"M6", "no_trader", market("Gold", row(m6, map[string]any{"material_trader": nil})), false},
+		{"M6", "another_trader", market("Gold", row(m6, map[string]any{"material_trader": "encoded"})), false},
 		{"M6", "fleet_carrier", market("Gold", row(m6, map[string]any{"kind": "fleet_carrier"})), false},
 
 		{"M7", "right", scanned(market("Tritium", m7, m7Carrier), 5.0, 3.0), true},
@@ -2404,6 +2415,8 @@ func TestChecks(t *testing.T) {
 		{"P4", "sco_drive", result(row(p4, map[string]any{"modules": []any{row(fsd(5, "A"), map[string]any{"name": "Frame Shift Drive (SCO)"})}})), false},
 		{"P4", "too_far", result(row(p4, map[string]any{"distance_ly": 60.01})), false},
 		{"P4", "too_old", result(row(p4, map[string]any{"outfitting_age_days": 31.0})), false},
+		{"P4", "no_broker", result(row(p4, map[string]any{"technology_broker": nil})), false},
+		{"P4", "another_broker", result(row(p4, map[string]any{"technology_broker": "guardian"})), false},
 		{"P4", "out_of_order", result(row(p4, map[string]any{"distance_ly": 17.0}), p4), false},
 
 		{"P5", "right", result(p5, row(p5, map[string]any{"ships": append([]any{python}, pythonAt(48431453.0)...), "distance_ly": 50.0})), true},

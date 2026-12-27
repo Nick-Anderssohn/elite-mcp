@@ -1,0 +1,155 @@
+{
+  "count": 10000,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "controlling_minor_faction": "Brewer Corporation",
+      "distance": 95.3343468814493,
+      "distance_to_arrival": 0.0,
+      "economies": [
+        {
+          "name": "Colony",
+          "share": 100.0
+        }
+      ],
+      "government": "Megaconstruction",
+      "has_large_pad": true,
+      "has_market": true,
+      "id": "3956850946",
+      "is_planetary": false,
+      "large_pads": 16,
+      "market_id": 3956850946,
+      "medium_pads": 8,
+      "name": "System Colonisation Ship",
+      "primary_economy": "Colony",
+      "real_name": "Example Anchorage",
+      "small_pads": 8,
+      "system_id64": 58141508914064,
+      "system_is_being_colonised": true,
+      "system_is_colonised": true,
+      "system_name": "Alrai Sector NC-M a7-3",
+      "system_population": 514874,
+      "system_power": [
+        "Edmund Mahon",
+        "Yuri Grom"
+      ],
+      "system_power_state": "Unoccupied",
+      "system_primary_economy": "Military",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "None",
+      "system_x": -24.25,
+      "system_y": -35.9375,
+      "system_z": 84.90625,
+      "type": "Planetary Outpost",
+      "updated_at": "2026-03-22T02:41:48Z",
+      "visits_12h": 0,
+      "visits_24h": 0,
+      "visits_30d": 0,
+      "visits_6h": 0,
+      "visits_7d": 0,
+      "visits_all_time": 73
+    },
+    {
+      "controlling_minor_faction": "Brewer Corporation",
+      "distance": 95.1396024025353,
+      "distance_to_arrival": 0.0,
+      "economies": [
+        {
+          "name": "Colony",
+          "share": 100.0
+        }
+      ],
+      "government": "Corporate",
+      "has_large_pad": true,
+      "has_market": true,
+      "id": "3970263554",
+      "is_planetary": false,
+      "large_pads": 16,
+      "market_id": 3970263554,
+      "medium_pads": 8,
+      "name": "System Colonisation Ship",
+      "primary_economy": "Colony",
+      "real_name": "Example Bastion",
+      "small_pads": 8,
+      "system_id64": 58137214077832,
+      "system_is_being_colonised": true,
+      "system_is_colonised": true,
+      "system_name": "Alrai Sector DB-O a6-3",
+      "system_population": 142061701,
+      "system_power": [
+        "Yuri Grom",
+        "Jerome Archer"
+      ],
+      "system_power_state": "Unoccupied",
+      "system_primary_economy": "Military",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Agriculture",
+      "system_x": -63.5625,
+      "system_y": -27.15625,
+      "system_z": 65.375,
+      "type": "Planetary Outpost",
+      "updated_at": "2025-10-04T00:33:50Z",
+      "visits_12h": 0,
+      "visits_24h": 0,
+      "visits_30d": 0,
+      "visits_6h": 0,
+      "visits_7d": 0,
+      "visits_all_time": 2
+    },
+    {
+      "controlling_minor_faction": "Brewer Corporation",
+      "distance": 81.9763328078599,
+      "distance_to_arrival": 271.500358,
+      "economies": [
+        {
+          "name": "Colony",
+          "share": 100.0
+        }
+      ],
+      "government": "Megaconstruction",
+      "has_large_pad": false,
+      "has_market": true,
+      "id": "3959809538",
+      "is_planetary": false,
+      "large_pads": 0,
+      "market_id": 3959809538,
+      "market_updated_at": "2026-03-23T23:04:10Z",
+      "medium_pads": 11,
+      "name": "Orbital Construction Site: Example Enterprise",
+      "primary_economy": "Colony",
+      "real_name": "Example Citadel",
+      "small_pads": 3,
+      "system_id64": 58139361430312,
+      "system_is_being_colonised": true,
+      "system_is_colonised": true,
+      "system_name": "Tascheter Sector TZ-P a5-3",
+      "system_population": 200865,
+      "system_power": [
+        "Li Yong-Rui",
+        "Pranav Antal"
+      ],
+      "system_power_state": "Unoccupied",
+      "system_primary_economy": "Military",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Agriculture",
+      "system_x": -43.28125,
+      "system_y": -42.84375,
+      "system_z": -54.875,
+      "type": "Space Construction Depot",
+      "updated_at": "2026-03-23T23:04:10Z",
+      "visits_12h": 0,
+      "visits_24h": 0,
+      "visits_30d": 0,
+      "visits_6h": 0,
+      "visits_7d": 0,
+      "visits_all_time": 114
+    }
+  ]
+}

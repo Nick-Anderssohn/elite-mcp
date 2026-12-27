@@ -492,7 +492,10 @@ func verifyStar(q StarQuery, s Star) string {
 // UpdatedAfter. A price limit and the quantity beside it are read from the
 // same offer. A row carries market entries only for a query that asks for
 // the whole market, prohibited goods only for a query that reads them, and no
-// entry of a whole market without a commodity's name. A breach is a
+// entry of a whole market without a commodity's name. A row has a figure within
+// every one of Visits, so one the source gives no such figure breaks it. The
+// order is checked by verifyStationOrder, on every row as the source returned
+// it. A breach is a
 // *SourceContractError naming the first row that broke the query; it proves
 // the source ignored part of the request. The page's notes are not read.
 func VerifyStations(q StationQuery, p StationPage) error {
@@ -583,6 +586,9 @@ func verifyStation(q StationQuery, s Station) string {
 	if w, ok := q.UpdatedWindow(); ok && !w.Contains(s.UpdatedAt) {
 		return outsideWindow("record", s.UpdatedAt, w)
 	}
+	if why := verifyVisits(q, s); why != "" {
+		return why
+	}
 	if q.Market != nil {
 		if why := verifyMarket(q, s); why != "" {
 			return why
@@ -598,6 +604,21 @@ func verifyStation(q StationQuery, s Station) string {
 		return why
 	}
 	return verifyModules(q, s)
+}
+
+// verifyVisits returns why s breaks a visit limit of q, or "" when it breaks
+// none. A station the source gives no figure for breaks every limit on it: no
+// value is never read as 0.
+func verifyVisits(q StationQuery, s Station) string {
+	for _, l := range q.Visits {
+		switch v, ok := s.visits(l.Figure); {
+		case !ok:
+			return fmt.Sprintf("has no %s, and %s was asked for", l.Figure, limitsText(l.Min, l.Max))
+		case !l.admits(v):
+			return fmt.Sprintf("%s %v, and %s was asked for", l.Figure, v, limitsText(l.Min, l.Max))
+		}
+	}
+	return ""
 }
 
 // verifyRareGoods returns why s's rare goods do not satisfy q, or "" when
@@ -765,27 +786,51 @@ func verifyMarket(q StationQuery, s Station) string {
 	return ""
 }
 
+// verifyStationOrder reports whether rows are in the order q asks for: by
+// distance in its direction; by the price of the one offer each row has for q's
+// commodity; or by what each row was sorted by, its SortValue (see
+// verifySorted), which by quantity must be the quantity of that offer.
 func verifyStationOrder(q StationQuery, rows []Station) error {
-	switch {
-	case q.Sort == SortDistance:
-		return verifyDistanceOrder(rows, SortAscending, func(s Station) float64 { return s.DistanceLY })
-	case q.Sort == SortPrice && q.Market != nil:
-		// Every row has an offer for the commodity: verifyStation checked it.
-		for i := 1; i < len(rows); i++ {
-			a, _ := rows[i-1].Market.For(q.Market.Side)
-			b, _ := rows[i].Market.For(q.Market.Side)
-			if q.Market.Side == SideBuy && a > b {
-				return breach("rows %d and %d are not in order of buy price, cheapest first: %d before %d",
-					i-1, i, a, b)
-			}
-			if q.Market.Side == SideSell && a < b {
-				return breach("rows %d and %d are not in order of sell price, best-paying first: %d before %d",
-					i-1, i, a, b)
+	distance := func(s Station) float64 { return s.DistanceLY }
+	if !slices.Contains(StationSortsFor(q.Market != nil), q.Sort.By) {
+		// Normalize admits no such order, so this is a bug in the caller, not
+		// a breach by the source.
+		return fmt.Errorf("search: no order check for the sort %q; was the query normalised?", q.Sort.By)
+	}
+	switch q.Sort.By {
+	case SortDistance:
+		return verifyDistanceOrder(rows, q.Sort.Direction, distance)
+	case SortPrice:
+		return verifyPriceOrder(q.Market.Side, q.Sort.Direction, rows)
+	case SortQuantity:
+		for i, s := range rows {
+			_, quantity := s.Market.For(q.Market.Side)
+			if v, ok := s.SortValue.Number(); !ok || v != float64(quantity) {
+				return breach("row %d was sorted by quantity, by %s, and its offer has %d", i, s.SortValue, quantity)
 			}
 		}
-		return nil
 	}
-	// Normalize admits only sorts with a check here, so this is a bug in the
-	// caller, not a breach by the source.
-	return fmt.Errorf("search: no order check for the sort %q", q.Sort)
+	return verifySorted(rows, string(q.Sort.By), q.Sort.Direction, distance, Station.sortValue)
+}
+
+// verifyPriceOrder reports whether rows are in the direction d of the price a
+// player on side s sees. Every row has an offer for the commodity: verifyStation
+// checked it. It is no order of verifySorted: a search by price asks for no
+// second key, so rows of one price stand in any order of distance.
+func verifyPriceOrder(s TradeSide, d SortDirection, rows []Station) error {
+	price, lowest, highest := "buy price", "cheapest first", "dearest first"
+	if s == SideSell {
+		price, lowest, highest = "sell price", "worst-paying first", "best-paying first"
+	}
+	for i := 1; i < len(rows); i++ {
+		a, _ := rows[i-1].Market.For(s)
+		b, _ := rows[i].Market.For(s)
+		if d == SortDescending && a < b {
+			return breach("rows %d and %d are not in order of %s, %s: %d before %d", i-1, i, price, highest, a, b)
+		}
+		if d != SortDescending && a > b {
+			return breach("rows %d and %d are not in order of %s, %s: %d before %d", i-1, i, price, lowest, a, b)
+		}
+	}
+	return nil
 }

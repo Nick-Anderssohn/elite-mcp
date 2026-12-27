@@ -19,7 +19,7 @@ const (
 	// because the tools and their tests read it from search.
 	MaxSuggestions = match.MaxSuggestions
 	// MaxNamesListed is the most names a list may hold for a refusal to give
-	// it whole, in UnknownNameError.Listed. Eleven of the thirteen open
+	// it whole, in UnknownNameError.Listed. Twelve of the fourteen open
 	// vocabularies with a list have one so short; the commodity list and the
 	// list of spectral classes, 220 names on 2026-12-26, are longer.
 	MaxNamesListed = 200
@@ -61,6 +61,10 @@ const (
 	// has MaxPriceCR as its open end.
 	MinPriceCR = 1
 	MaxPriceCR = 999999999
+
+	// MaxVisits is the greatest limit a query may give on a station's visit
+	// figure (VisitLimit). The least is 0.
+	MaxVisits = 999999999
 
 	// DefaultMarketEntries is the page size of a station market query
 	// (StationMarketQuery) that gives none, and MaxMarketEntries the largest
@@ -510,6 +514,33 @@ func spellingsOf(name string, found []NamedBody) []string {
 	return out
 }
 
+// VisitLimit asks for a station with one visit figure from Min to Max, both
+// ends included. A station for which the source gives no such figure meets no
+// limit on it, a most alone included.
+type VisitLimit struct {
+	Figure VisitFigure
+	// Min and Max are from 0 to MaxVisits, whole numbers for a figure that is a
+	// count (VisitFigure.IsCount). nil means no such end, so a given 0 is a
+	// limit: a most of 0 asks for stations nobody visited. Normalize refuses a
+	// limit with neither.
+	Min, Max *float64
+}
+
+// admits reports whether v, a value the source gives for l's figure, is within
+// l: a count exactly, and any other figure give or take the tolerance.
+func (l VisitLimit) admits(v float64) bool {
+	if l.Figure.IsCount() {
+		return (l.Min == nil || v >= *l.Min) && (l.Max == nil || v <= *l.Max)
+	}
+	return withinLimits(v, l.Min, l.Max)
+}
+
+// VisitCount is the value the source gives for one visit figure of a station.
+type VisitCount struct {
+	Figure VisitFigure
+	Value  float64
+}
+
 // StationQuery is a search for stations by the services they offer. A zero
 // number or an empty value means "no limit" or "the default"; Normalize
 // fills in the defaults.
@@ -524,8 +555,16 @@ type StationQuery struct {
 	Location             StationLocation // empty means any
 	IncludeFleetCarriers bool            // default false
 	IncludeSettlements   bool            // default false
-	Sort                 StationSort     // empty means price with a market part, distance without
-	Limit, Page          int             // Limit 0 means DefaultLimit; Page is 0-based
+	// Sort is the order of the rows, of StationSortsFor. An empty By means by
+	// price with a market part and by distance without one, and an empty
+	// Direction then means best price first or nearest first; every other order
+	// needs a Direction, and one of them a Name (see Normalize). Rows of one
+	// value stand nearest first, but for rows of one price, which stand in any
+	// order. A source gives each row's SortValue for every order but distance
+	// and price, and has none for some rows, which stand last in both
+	// directions.
+	Sort        SortOrder[StationSort]
+	Limit, Page int // Limit 0 means DefaultLimit; Page is 0-based
 
 	// Market, when set, asks for stations that trade one commodity. A query
 	// with a market part only runs inside a freshness window.
@@ -626,6 +665,10 @@ type StationQuery struct {
 	// Service leaves the other carriers out itself, once the page is verified
 	// (see StationPage.CarrierScan).
 	CarrierDockingAccesses []CarrierDockingAccess
+	// Visits asks for stations whose visit figures meet every one of these
+	// limits, each figure given once; empty means any. A row shows the figures
+	// they name, in their order, and no other (Station.Visits).
+	Visits []VisitLimit
 
 	// window is the span the data the query asks about must lie in. One is
 	// enough: Normalize refuses a market part or HomeRareGoods with ships or
@@ -930,6 +973,30 @@ type Station struct {
 	// OutfittingUpdatedAt is when the station's outfitting data was last
 	// updated.
 	OutfittingUpdatedAt time.Time
+
+	// Visits are the station's visit figures. For a query with visit limits
+	// (StationQuery.Visits) a source gives each figure the limits name that it
+	// has for the station, and leaves out one it has not, which is never a 0;
+	// Service keeps those figures alone, in the order of the limits, and none
+	// for any other query.
+	Visits []VisitCount
+	// SortValue is what the source sorted the row by, for a query sorted by any
+	// order but distance and price and for no other, read from the field it
+	// sorted by (see SortValue). By quantity it is the quantity of Market on
+	// the query's side.
+	SortValue SortValue
+}
+
+// sortValue returns s's SortValue, for the rules every sorted search shares.
+func (s Station) sortValue() SortValue { return s.SortValue }
+
+// visits returns the value the source gives for f, and whether it gives one.
+func (s Station) visits(f VisitFigure) (float64, bool) {
+	i := slices.IndexFunc(s.Visits, func(c VisitCount) bool { return c.Figure == f })
+	if i < 0 {
+		return 0, false
+	}
+	return s.Visits[i].Value, true
 }
 
 // HasNoAllegiance reports whether the source gives s no allegiance at all,
@@ -977,6 +1044,18 @@ type StationPage struct {
 	// source's exact spelling of the commodity it names. Service fills it in,
 	// rows or none; it is nil for a query with none.
 	RareGood *RareGoodFilter
+	// MaxAgeDays is the age limit, in days, the search ran with on the data the
+	// query asks about (StationQuery.MaxAgeDays), the query's own or the
+	// default. Service fills it in, rows or none; it is 0 for a query with no
+	// market part, HomeRareGoods, ships or modules, which has none.
+	MaxAgeDays int
+	// NoSortValueFound says that the source has no value to sort by for any
+	// station of the whole search, as SystemPage.NoSortValueFound does. Service
+	// sets it, whatever the source set, from the first page as the source
+	// returned it, before CarrierDockingAccesses left any carrier out; it is
+	// false for a later page, for a page with no row and for a query sorted by
+	// distance or price.
+	NoSortValueFound bool
 	// CarrierScan is set by Service only for a query with
 	// CarrierDockingAccesses, and is nil otherwise, whatever the source set: a
 	// caller reads whether carriers were left out by their docking access from

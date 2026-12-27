@@ -1,0 +1,439 @@
+{
+  "count": 4301,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "body_gravity": 0.614755378811053,
+      "body_has_atmosphere": false,
+      "body_has_rings": false,
+      "body_id64": 360293001844527826,
+      "body_name": "Wyrd A 2",
+      "body_subtype": "High metal content world",
+      "body_type": "Planet",
+      "controlling_minor_faction": "The Dweller",
+      "distance": 33.8358427974315,
+      "distance_to_arrival": 9.203585,
+      "economies": [
+        {
+          "name": "Colony",
+          "share": 100.0
+        }
+      ],
+      "government": "Engineer",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "id": "128678535",
+      "is_planetary": true,
+      "large_pads": 3,
+      "latitude": -62.108017,
+      "longitude": -85.575623,
+      "market_id": 128678535,
+      "market_updated_at": "2026-12-27T14:52:34Z",
+      "medium_pads": 3,
+      "name": "Black Hide",
+      "outfitting_updated_at": "2026-12-27T14:52:34Z",
+      "primary_economy": "Colony",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        }
+      ],
+      "small_pads": 2,
+      "system_controlling_power": "Edmund Mahon",
+      "system_id64": 5031654888146,
+      "system_is_being_colonised": false,
+      "system_is_colonised": false,
+      "system_name": "Wyrd",
+      "system_population": 27519138,
+      "system_power": [
+        "Edmund Mahon",
+        "Yuri Grom",
+        "Jerome Archer"
+      ],
+      "system_power_state": "Stronghold",
+      "system_primary_economy": "Extraction",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Agriculture",
+      "system_x": -11.625,
+      "system_y": 31.53125,
+      "system_z": -3.9375,
+      "trending_24h": 1.0,
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-27T14:52:34Z",
+      "visits_12h": 45,
+      "visits_24h": 109,
+      "visits_30d": 3277,
+      "visits_6h": 23,
+      "visits_7d": 662,
+      "visits_all_time": 273395
+    },
+    {
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Example Heavy Industries Ltd",
+      "controlling_minor_faction_influence": 0.271728,
+      "controlling_minor_faction_state": "Expansion",
+      "distance": 44.1950687471182,
+      "distance_to_arrival": 28.33232,
+      "economies": [
+        {
+          "name": "Extraction",
+          "share": 100.0
+        }
+      ],
+      "government": "Corporate",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "has_shipyard": true,
+      "id": "3224116736",
+      "is_planetary": false,
+      "large_pads": 9,
+      "market_id": 3224116736,
+      "market_updated_at": "2026-12-27T14:06:26Z",
+      "medium_pads": 18,
+      "name": "Bacon Port",
+      "outfitting_updated_at": "2026-12-27T13:44:09Z",
+      "primary_economy": "Extraction",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "shipyard_updated_at": "2026-12-27T13:44:09Z",
+      "small_pads": 17,
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 2557753660122,
+      "system_is_being_colonised": false,
+      "system_is_colonised": false,
+      "system_name": "Gliese 868",
+      "system_population": 8508724066,
+      "system_power": [
+        "Aisling Duval",
+        "Archon Delaine",
+        "Denton Patreus",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "system_power_state": "Stronghold",
+      "system_primary_economy": "Agriculture",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Extraction",
+      "system_x": -7.375,
+      "system_y": -38.96875,
+      "system_z": 19.5,
+      "trending_24h": 2.02,
+      "type": "Coriolis Starport",
+      "updated_at": "2026-12-27T14:06:26Z",
+      "visits_12h": 26,
+      "visits_24h": 55,
+      "visits_30d": 779,
+      "visits_6h": 17,
+      "visits_7d": 206,
+      "visits_all_time": 59045
+    },
+    {
+      "body_gravity": 0.351948608137045,
+      "body_has_atmosphere": false,
+      "body_has_rings": false,
+      "body_id64": 144115309645661364,
+      "body_name": "Lucifer",
+      "body_subtype": "High metal content world",
+      "body_type": "Planet",
+      "controlling_minor_faction": "Marco Qwent",
+      "distance": 8.58874854460765,
+      "distance_to_arrival": 4547.164034,
+      "economies": [
+        {
+          "name": "Colony",
+          "share": 100.0
+        }
+      ],
+      "government": "Engineer",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "id": "128679047",
+      "is_planetary": true,
+      "large_pads": 3,
+      "latitude": 4.624044,
+      "longitude": -135.113083,
+      "market_id": 128679047,
+      "market_updated_at": "2026-12-27T13:19:26Z",
+      "medium_pads": 3,
+      "name": "Qwent Research Base",
+      "outfitting_updated_at": "2026-12-27T13:15:57Z",
+      "primary_economy": "Colony",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        }
+      ],
+      "small_pads": 2,
+      "state": "UnderRepairs",
+      "system_controlling_power": "Li Yong-Rui",
+      "system_id64": 121569805492,
+      "system_is_being_colonised": false,
+      "system_is_colonised": false,
+      "system_name": "Sirius",
+      "system_population": 2501068,
+      "system_power": [
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "system_power_state": "Stronghold",
+      "system_primary_economy": "Industrial",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Extraction",
+      "system_x": 6.25,
+      "system_y": -1.28125,
+      "system_z": -5.75,
+      "trending_24h": 0.83,
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-27T13:19:26Z",
+      "visits_12h": 25,
+      "visits_24h": 51,
+      "visits_30d": 1877,
+      "visits_6h": 16,
+      "visits_7d": 371,
+      "visits_all_time": 169763
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 50,
+        "min": 0
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "visits_6h": {
+          "direction": "desc"
+        }
+      },
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "size": 10
+}

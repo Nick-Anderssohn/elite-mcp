@@ -18,7 +18,7 @@ import (
 // what visits asks for by TestSharedStationFilters.
 
 // ordered returns the arguments of an order in a direction.
-func ordered(by search.StationSort, d search.SortDirection) map[string]any {
+func ordered[O ~string](by O, d search.SortDirection) map[string]any {
 	return map[string]any{"sort_by": string(by), "sort_direction": string(d)}
 }
 
@@ -245,9 +245,17 @@ func refusedUnasked(t *testing.T, s answerSearch, extra map[string]any, want str
 	t.Helper()
 	args := s.args(extra)
 	delete(args, "reference_system")
+	refusedBeforeAsking(t, s.tool, args, want)
+}
+
+// refusedBeforeAsking checks that a call of tool with args, which name no
+// system, is refused in the words want, and that neither the player's system nor
+// the searcher is asked for anything.
+func refusedBeforeAsking(t *testing.T, tool string, args map[string]any, want string) {
+	t.Helper()
 	f, player := answering(playerHome), atHome()
 	cs, _ := connectWithPlayer(t, f, fixedNow, player.system)
-	if got := errorResultText(t, callTool(t, cs, s.tool, args)); got != want {
+	if got := errorResultText(t, callTool(t, cs, tool, args)); got != want {
 		t.Errorf("refusal = %q\nwant      %q", got, want)
 	}
 	if n, asked := player.callCount(), f.startsOf(); n != 0 || len(asked) != 0 {

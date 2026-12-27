@@ -1,14 +1,9 @@
 package searchtools
 
-import (
-	"strings"
-
-	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
-)
+import "github.com/Nick-Anderssohn/elite-mcp/internal/search"
 
 // This file holds what the three station searches share of their order: the
-// arguments that ask for one, with their texts, and the sentence of the hint
-// for an order that nothing found has a value for. What every sorted search
+// arguments that ask for one, with their texts. What every sorted search
 // shares is in sort.go. station_market takes no order.
 //
 // find_commodity_markets has a sort_by and a sort_direction of its own, since
@@ -57,12 +52,3 @@ type stationSortNameArgs struct {
 // stationSortFields maps the query fields of a station search's order to the
 // properties that set them, for error wording.
 var stationSortFields = with(sortArgFields, sortNameFields)
-
-// orderWords is how a hint names the order o: its name, and for one that takes
-// a name that name too, as the call gave it.
-func orderWords(o search.SortOrder[search.StationSort]) string {
-	if name := strings.TrimSpace(o.Name); name != "" {
-		return string(o.By) + " of " + name
-	}
-	return string(o.By)
-}

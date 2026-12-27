@@ -21,7 +21,7 @@ const findStarsName = "find_stars"
 // call the tool. Key words come first; it ends with two example calls. The
 // scoopable kinds it lists, in the text and in an example, come from package
 // search, the one place that says which they are.
-var findStarsDescription = "Finds Elite Dangerous stars near a reference system, nearest first: " +
+var findStarsDescription = "Finds Elite Dangerous stars near a reference system, nearest first or by sort_by, such as the hottest by surface_temperature_k or the most massive by solar_masses: " +
 	"the nearest star of a given kind, such as a neutron star, a white dwarf or a black hole; stars a ship can scoop fuel from; " +
 	"and the main star of each system, the one a ship arrives at. " +
 	"A kind is a family of stars: a kind of one letter, such as g or m, is a spectral class with its giants and supergiants; " +
@@ -33,7 +33,8 @@ var findStarsDescription = "Finds Elite Dangerous stars near a reference system,
 	"main_star_only keeps only the star a ship arrives at when it jumps into a system. " +
 	"It matters because another star of the same system can be tens of thousands of light seconds from where the ship arrives: ask for main stars when the star must be close at hand, such as one to scoop fuel from on a route. " +
 	"star_name finds one star by its name, and spectral_class and luminosity_class narrow the search to a star's exact class, as a row gives it. " +
-	"Rings and ring hotspots are not searched here: find_bodies searches them, and its results include stars, such as brown dwarfs with rings. " +
+	"find_stars has no filter on rings or ring hotspots, and no row shows them: find_bodies filters on them and shows those asked about, and its results include stars, such as brown dwarfs with rings. " +
+	"sort_by can still order stars by their rings. " +
 	"Only stars that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching star yet. " +
 	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. " +
@@ -59,6 +60,7 @@ type findStarsInput struct {
 	// UpdatedAfter is read by the searches' one rule (readUpdatedAfter),
 	// before the domain checks anything.
 	UpdatedAfter string `json:"updated_after,omitempty" jsonschema:"Only stars whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. A row gives that time as updated_at. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused."`
+	starSortArgs
 	pageArgs
 }
 
@@ -73,7 +75,7 @@ var starKind = searchKind{
 type findStarsOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
 	playerLocation
-	Stars []starRow `json:"stars" jsonschema:"The stars found, nearest first. Empty when nothing matched."`
+	Stars []starRow `json:"stars" jsonschema:"The stars found, in the order asked for, nearest first when the call asks for none. Empty when nothing matched."`
 	starPageInfo
 }
 
@@ -99,11 +101,12 @@ type starRow struct {
 	ArrivalLS       int64           `json:"arrival_ls" jsonschema:"Distance from the arrival star, in light seconds."`
 	UpdatedAt       string          `json:"updated_at" jsonschema:"When the star's data was last reported, in UTC (RFC 3339)."`
 	AgeDays         *int64          `json:"age_days,omitempty" jsonschema:"Whole days since updated_at. Absent when updated_at lies more than five minutes in the future: the age is then unknown."`
+	sortValueOut
 }
 
 // starQueryFields maps each StarQuery field find_stars sets, by its Go name,
 // to the property that sets it, for error wording.
-var starQueryFields = with(originArgFields, pageArgFields, updatedAfterFields, map[string]string{
+var starQueryFields = with(originArgFields, pageArgFields, updatedAfterFields, sortArgFields, sortNameFields, map[string]string{
 	"StarName":          "star_name",
 	"SpectralClasses":   "spectral_class",
 	"LuminosityClasses": "luminosity_class",
@@ -119,7 +122,7 @@ func findStarsDef() toolkit.Def {
 		Name:        findStarsName,
 		Description: findStarsDescription,
 		OpenWorld:   true,
-		Props: with(originArgProps(), pageArgProps(), map[string]toolkit.Prop{
+		Props: with(originArgProps(), pageArgProps(), sortArgProps(search.AllStarOrders()), map[string]toolkit.Prop{
 			"kinds":            {Enum: strs(search.AllStarKinds())},
 			"spectral_class":   {MaxItems: &maxClasses},
 			"luminosity_class": {MaxItems: &maxClasses},
@@ -169,13 +172,15 @@ func starQuery(in findStarsInput, updatedAfter time.Time) search.StarQuery {
 		MainStarOnly:        in.MainStarOnly,
 		MaxArrivalLS:        in.MaxArrivalLS,
 		UpdatedAfter:        updatedAfter,
+		Sort:                in.starSortArgs.order(),
 		Limit:               in.Limit,
 		Page:                in.Page,
 	}
 }
 
-// starsOutput maps a page to the answer. now is the time ages are measured
-// from.
+// starsOutput maps a page to the answer. That nothing found has a value to sort
+// by is the domain's to say, and is added to the hint. now is the time ages are
+// measured from.
 func starsOutput(in findStarsInput, p search.StarPage, now time.Time) findStarsOutput {
 	f := pageFacts{
 		reference: p.Reference.Name,
@@ -183,10 +188,14 @@ func starsOutput(in findStarsInput, p search.StarPage, now time.Time) findStarsO
 		page: p.Page, limit: p.Limit,
 		rows: len(p.Stars),
 	}
+	nav := f.nav(starKind, widenStars(in))
+	if p.NoSortValueFound {
+		nav.Hint = addHint(nav.Hint, noSortValueHint(orderWords(in.starSortArgs.order()), starKind))
+	}
 	out := findStarsOutput{
 		ReferenceSystem: p.Reference.Name,
 		Stars:           make([]starRow, 0, len(p.Stars)), // never nil: nil encodes as null
-		starPageInfo:    starPageInfo{Total: p.Total, pageNav: f.nav(starKind, widenStars(in))},
+		starPageInfo:    starPageInfo{Total: p.Total, pageNav: nav},
 	}
 	for _, s := range p.Stars {
 		out.Stars = append(out.Stars, starRowOf(s, now))
@@ -195,7 +204,8 @@ func starsOutput(in findStarsInput, p search.StarPage, now time.Time) findStarsO
 }
 
 // starRowOf maps one star to a row. Whether it is scoopable is read from its
-// kind, through search, and is shown only when the kind is known.
+// kind, through search, and is shown only when the kind is known. Its
+// sort_value is the one place that shows most of what a star can be sorted by.
 func starRowOf(s search.Star, now time.Time) starRow {
 	row := starRow{
 		Name:            s.Name,
@@ -209,6 +219,7 @@ func starRowOf(s search.Star, now time.Time) starRow {
 		ArrivalLS:       int64(math.Round(s.ArrivalLS)),
 		UpdatedAt:       timestamp(s.UpdatedAt),
 		AgeDays:         ageDays(s.UpdatedAt, now),
+		sortValueOut:    sortValueOf(s.SortValue),
 	}
 	if s.Kind != "" {
 		scoopable := s.Kind.Scoopable()

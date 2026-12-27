@@ -75,7 +75,7 @@ func TestRingHotspots(t *testing.T) {
 			"How many more kinds of hotspot Spansh lists for the ring, left out to keep the answer short. Absent when none was left out. " +
 				"Not given with ring_hotspots, when the ring can have kinds that hotspots does not list."},
 		{"the_text_of_rings", out["bodies.rings"],
-			"The body's rings that answer the search. Absent when neither ring types nor hotspots were asked for."},
+			"The body's rings that answer the search. Absent when neither ring types nor hotspots were asked for, whatever the search sorts by."},
 		{"the_text_of_ring_types", in["ring_types"],
 			"Types of ring; the body must have a ring of one of them. " +
 				"Without ring_hotspots, each ring a row lists shows its hotspots, the most numerous kinds first."},

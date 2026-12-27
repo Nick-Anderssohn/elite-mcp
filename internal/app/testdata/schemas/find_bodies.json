@@ -1,6 +1,6 @@
 {
   "name": "find_bodies",
-  "description": "Finds Elite Dangerous planets, moons and stars near a reference system, nearest first: landable bodies with a raw material at a given share of the surface, and bodies by surface signals such as biological or geological ones, genera of organic life, ring hotspots of a mineral such as Painite, ring type, kind of body such as an Earth-like world, volcanism or atmosphere. Only bodies that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching body yet. Only bodies that can be landed on have material shares. Stars are bodies too, and are in the results unless a filter leaves them out: giving landable, true or false, a gravity limit, any material or any surface signal leaves stars out. Asking for any volcanism, No volcanism included, leaves stars out as well, and so does asking for atmospheres, unless No atmosphere is among them, because that is every star's atmosphere. A moon is a Planet. body_name finds one body by its name. To find stars by kind, or a system's main star, use find_stars; ring and hotspot searches here include stars, such as brown dwarfs with rings. Give at most 3 materials and at most 2 ring hotspot minerals; with several materials, signals or minerals, each row is a body that has every one of them. Hotspots belong to a body's rings, and a hotspot's min_count must be met in one ring: hotspots in two rings are not added together. A kind of volcanism can come in up to three strengths, each a name of its own, such as Minor Water Geysers, Water Geysers and Major Water Geysers, so name each strength wanted; No volcanism is a value too. About half of all bodies have no volcanism recorded, and a volcanism search never finds them. An atmosphere's name can carry a prefix, as Thin Ammonia and Thick Ammonia do beside Ammonia; a body that can be landed on has No atmosphere or a thin one, whose name starts with Thin or Hot thin. system_power_state keeps the search to bodies in systems of a given Powerplay state, and system_controlling_power to those in systems a given Power controls. Material, mineral, subtype, volcanism and atmosphere names are matched against Spansh's lists, ignoring case, spaces and punctuation; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. A row lists only the materials asked for, and its genera only when genera or biological signals were asked for. When rings or hotspots were asked about, it lists at most 2 rings that answer the search; rings_omitted counts the others. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. The data comes from Spansh and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 50, \"landable\": true, \"materials\": [{\"name\": \"Polonium\", \"min_percent\": 1}]}\nExample: {\"reference_system\": \"Sol\", \"ring_hotspots\": [{\"mineral\": \"Painite\", \"min_count\": 2}]}",
+  "description": "Finds Elite Dangerous planets, moons and stars near a reference system, nearest first or by sort_by, such as the highest share of a material or the strongest gravity: landable bodies with a raw material at a given share of the surface, and bodies by surface signals such as biological or geological ones, genera of organic life, ring hotspots of a mineral such as Painite, ring type, kind of body such as an Earth-like world, volcanism or atmosphere. Only bodies that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching body yet. Only bodies that can be landed on have material shares. Stars are bodies too, and are in the results unless a filter leaves them out: giving landable, true or false, a gravity limit, any material or any surface signal leaves stars out. Asking for any volcanism, No volcanism included, leaves stars out as well, and so does asking for atmospheres, unless No atmosphere is among them, because that is every star's atmosphere. A moon is a Planet. body_name finds one body by its name. To find stars by kind, or a system's main star, use find_stars; ring and hotspot searches here include stars, such as brown dwarfs with rings. Give at most 3 materials and at most 2 ring hotspot minerals; with several materials, signals or minerals, each row is a body that has every one of them. Hotspots belong to a body's rings, and a hotspot's min_count must be met in one ring: hotspots in two rings are not added together. A kind of volcanism can come in up to three strengths, each a name of its own, such as Minor Water Geysers, Water Geysers and Major Water Geysers, so name each strength wanted; No volcanism is a value too. About half of all bodies have no volcanism recorded, and a volcanism search never finds them. An atmosphere's name can carry a prefix, as Thin Ammonia and Thick Ammonia do beside Ammonia; a body that can be landed on has No atmosphere or a thin one, whose name starts with Thin or Hot thin. system_power_state keeps the search to bodies in systems of a given Powerplay state, and system_controlling_power to those in systems a given Power controls. Material, mineral, subtype, volcanism and atmosphere names are matched against Spansh's lists, ignoring case, spaces and punctuation; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. A row lists only the materials asked for, and its genera only when genera or biological signals were asked for. When rings or hotspots were asked about, it lists at most 2 rings that answer the search; rings_omitted counts the others. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. The data comes from Spansh and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 50, \"landable\": true, \"materials\": [{\"name\": \"Polonium\", \"min_percent\": 1}]}\nExample: {\"reference_system\": \"Sol\", \"ring_hotspots\": [{\"mineral\": \"Painite\", \"min_count\": 2}]}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -209,6 +209,75 @@
           "array"
         ]
       },
+      "sort_by": {
+        "description": "The order of the rows. Left out, by distance: nearest first, unless sort_direction is descending. Every order but distance needs sort_direction, and each row then gives in sort_value what it was sorted by. material_percent, atmosphere_percent, solid_percent, signals_of_kind and ring_hotspots need sort_name too. A sort adds no material and no ring to a row: sort_value holds what the row was sorted by. Rows for which Spansh has no value stand last in both directions. Rows with the same value are nearest first. The three shares, material_percent, atmosphere_percent and solid_percent, are ordered by a rounded value, so two that differ by less than 0.0001 can stand either way. A few of Spansh's records give a part of the solid body a share above 100, which is impossible, and a descending sort by solid_percent puts those first. signals_of_kind is the count of one kind of surface signal, and signal_count that of every surface signal of the body, kinds a row does not list among them. A body with several rings or belts is placed by its lowest value when ascending and by its highest when descending. ring_hotspots is the count of the mineral's hotspots in one ring: ascending goes by the ring with the fewest and descending by the ring with the most, whichever rings the search asked about, and a ring for which Spansh lists none of the mineral does not count. orbital_synchronicity_days is the size of the difference between the orbital and the rotational period. The values in credits are Spansh's own figures. Words are in the order of Spansh's own words, character by character, capitals before small letters: so reserve_level, spectral_class and luminosity_class go by the word and not by rank or heat, and the hottest stars are asked for with surface_temperature_k, descending. The system_ orders are of the body's system, and system is its name. updated_at is when Spansh's record was updated, not when a player was there. Keep sort_by, sort_direction and sort_name the same from page to page: a later page asked with another order skips or repeats rows.",
+        "enum": [
+          "distance",
+          "age_million_years",
+          "arg_of_periapsis_deg",
+          "arrival_ls",
+          "ascending_node_deg",
+          "atmosphere",
+          "atmosphere_percent",
+          "axis_tilt_deg",
+          "belt_inner_radius_km",
+          "belt_outer_radius_km",
+          "earth_masses",
+          "estimated_mapping_value_cr",
+          "estimated_scan_value_cr",
+          "gravity_g",
+          "landmark_value_cr",
+          "luminosity_class",
+          "material_percent",
+          "mean_anomaly_deg",
+          "name",
+          "orbital_eccentricity",
+          "orbital_inclination_deg",
+          "orbital_period_days",
+          "orbital_synchronicity_days",
+          "radius_km",
+          "reserve_level",
+          "ring_hotspots",
+          "ring_inner_radius_km",
+          "ring_outer_radius_km",
+          "rotational_period_days",
+          "semi_major_axis_au",
+          "signal_count",
+          "signals_of_kind",
+          "signals_updated_at",
+          "solar_masses",
+          "solar_radius",
+          "solid_percent",
+          "spectral_class",
+          "subtype",
+          "surface_pressure_atm",
+          "surface_temperature_k",
+          "system",
+          "system_controlling_power",
+          "system_power_state",
+          "system_region",
+          "system_x_ly",
+          "system_y_ly",
+          "system_z_ly",
+          "terraforming_state",
+          "type",
+          "updated_at",
+          "volcanism"
+        ],
+        "type": "string"
+      },
+      "sort_direction": {
+        "description": "The direction of sort_by. ascending: the lowest number, the earliest time or the first word first. descending: the highest, the latest or the last first. Given without sort_by, it applies to the order the search has without one.",
+        "enum": [
+          "ascending",
+          "descending"
+        ],
+        "type": "string"
+      },
+      "sort_name": {
+        "description": "The one thing that sort_by goes by, by its name, for the five orders that need it; no other order takes it. material_percent: a raw material, for example Polonium. atmosphere_percent: a gas of the atmosphere, for example Carbon dioxide. solid_percent: a part of the solid body, which is Ice, Metal or Rock. signals_of_kind: a kind of surface signal, for example Geological or Planetary Mining Location. ring_hotspots: a mineral, for example Painite. It is matched against Spansh's list for that order, ignoring case, spaces and punctuation; a name the list lacks is refused, and the refusal gives the names to choose from.",
+        "type": "string"
+      },
       "subtypes": {
         "description": "Kinds of body; the body must be one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example Earth-like world or High metal content world.",
         "items": {
@@ -266,7 +335,7 @@
     "additionalProperties": false,
     "properties": {
       "bodies": {
-        "description": "The bodies found, nearest first. Empty when nothing matched.",
+        "description": "The bodies found, in the order asked for, nearest first when the call asks for none. Empty when nothing matched.",
         "items": {
           "additionalProperties": false,
           "properties": {
@@ -339,7 +408,7 @@
               "type": "string"
             },
             "rings": {
-              "description": "The body's rings that answer the search. Absent when neither ring types nor hotspots were asked for.",
+              "description": "The body's rings that answer the search. Absent when neither ring types nor hotspots were asked for, whatever the search sorts by.",
               "items": {
                 "additionalProperties": false,
                 "properties": {
@@ -416,6 +485,9 @@
                 "null",
                 "array"
               ]
+            },
+            "sort_value": {
+              "description": "What the row was sorted by, given for every order that needs sort_direction: a number, in the unit the order's name gives, if any, such as ly or percent, and not rounded as the row's own property can be; a time, in UTC (RFC 3339); or Spansh's own word, such as Fortified, which can differ from the word of the arguments and of the row. Absent for any other order, and when Spansh has no value for the row."
             },
             "subtype": {
               "description": "Spansh's name for the kind of planet or star, for example Earth-like world.",

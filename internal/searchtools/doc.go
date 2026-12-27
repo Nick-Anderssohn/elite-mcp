@@ -561,43 +561,48 @@
 //
 // # Sort orders
 //
-// `find_systems` and the three station searches take `sort_by` and
-// `sort_direction`, one of `search.AllSortDirections`. The orders are an enum of
-// the search's own list: `search.AllSystemOrders`, and
-// `search.StationSortsFor`, 43 in `find_stations` and `find_ships_and_modules`
-// and 45 in `find_commodity_markets`, which alone has `price` and `quantity`.
-// Left out, both, a call is nearest first, but best price first for a named
-// commodity. The rule for what is left out and for what is refused is the
-// domain's, in the `Normalize` of the query, so an order that needs a direction
-// and has none (`search.ProblemNeedsDirection`) is refused before a journal file
-// is read; this package words the refusal. No argument has a default in its
-// schema, since the SDK would fill it in before the domain could tell a
-// direction that was given from one that was not: the texts state the defaults.
+// The six searches whose names start with `find_` take `sort_by` and
+// `sort_direction`, one of `search.AllSortDirections`. The orders are an enum
+// of the search's own list: `search.AllSystemOrders`; `search.StationSortsFor`,
+// 43 in `find_stations` and `find_ships_and_modules` and 45 in
+// `find_commodity_markets`, which alone has `price` and `quantity`;
+// `search.AllBodyOrders`, 51 in `find_bodies`; and `search.AllStarOrders`, 35
+// in `find_stars`. Left out, both, a call is nearest first, but best price
+// first for a named commodity. The rule for what is left out and for what is
+// refused is the domain's, in the `Normalize` of the query, so an order that
+// needs a direction and has none (`search.ProblemNeedsDirection`) is refused
+// before a journal file is read; this package words the refusal. No argument
+// has a default in its schema, since the SDK would fill it in before the domain
+// could tell a direction that was given from one that was not: the texts state
+// the defaults.
 //
-// The three station searches take `sort_name` too, a free string passed on as
-// typed: the name an order takes, for `economy_share` an economy, which the
-// service resolves with the call's other names. An order that takes a name is
-// refused without one (`search.ProblemNeedsName`), and a name beside any other
-// order, the default among them, is refused (`search.ProblemTakesNoName`). The
-// two refusals hold no word that is true of stations alone, since an order of
-// another search may take a name one day; the text of `sort_name` names the
-// orders that do, so it is each kind of search's own.
+// All but `find_systems` take `sort_name` too, a free string passed on as
+// typed: the name an order takes, which the service resolves with the call's
+// other names. In the station searches `economy_share` takes an economy; in
+// `find_bodies` `material_percent` takes a raw material, `atmosphere_percent` a
+// gas, `solid_percent` a part of the solid body, `signals_of_kind` a kind of
+// surface signal and `ring_hotspots` a mineral; in `find_stars` `ring_hotspots`
+// alone takes one. An order that takes a name is refused without one
+// (`search.ProblemNeedsName`), and a name beside any other order, the default
+// among them, is refused (`search.ProblemTakesNoName`). The two refusals hold
+// no word that is true of one kind of search alone; the text of `sort_name`
+// names the orders that take a name, so it is each kind of search's own.
 //
 // A row shows `sort_value`, what it was sorted by, from the `SortValue` the
-// source gave and from no other field of the row, whenever there is one: a number
-// to twelve significant digits (`significant`), so that rows that differ show it,
-// 0.57 times 100 is 57 and a very small number is not 0; a time as `updated_at`
-// is written; and Spansh's own word, which can differ from the row's `security`,
-// `power_state` or `government`. It stands also beside the row's own property of
-// the same name. It is absent by distance and by price, and where Spansh has no
-// value, never 0.
+// source gave and from no other field of the row, whenever there is one: a
+// number to twelve significant digits (`significant`), so that rows that differ
+// show it, 0.57 times 100 is 57 and a very small number is not 0; a time as
+// `updated_at` is written; and Spansh's own word, which can differ from the
+// row's `security`, `power_state`, `system_power_state` or `government`. It
+// stands also beside the row's own property of the same name. It is absent by
+// distance and by price, and where Spansh has no value, never 0.
 //
-// When the page says that the source has a value for nothing found
-// (`NoSortValueFound` of a system page and of a station page), the hint says
-// that the rows are in no order of it (`noSortValueHint`), with the name of an
-// order that takes one, after what it says of absent factions or of carriers
-// left out, if anything. The tool never judges it from the rows shown, since the
-// rows with a value can be those that were left out.
+// When the page says that the source has a value for nothing found (the
+// `NoSortValueFound` of the page), the hint says that the rows are in no order
+// of it (`noSortValueHint`), with the name of an order that takes one, after
+// what it says of absent factions or of carriers left out, if anything. The
+// tool never judges it from the rows shown, since the rows with a value can be
+// those that were left out.
 //
 // A `*search.SourceOrderMissingError`, an order whose field Spansh's list of
 // sortable fields no longer holds, gets a text of its own, `orderMissingText`,
@@ -608,15 +613,23 @@
 // What every sorted search shares is in `sort.go`: the argument
 // `sort_direction` and the property `sort_value`, the wording and the sentence
 // of the hint. The orders and the text of `sort_by` are each kind of search's
-// own. Those of the station searches are in `station_sort.go`: one `sort_by` for
-// the two tools without a commodity, and a `sort_by` and a `sort_direction` of
-// `find_commodity_markets`' own, since what is said there of every order but
+// own. Those of the station searches are in `station_sort.go`: one `sort_by`
+// for the two tools without a commodity, and a `sort_by` and a `sort_direction`
+// of `find_commodity_markets`' own, since what is said there of every order but
 // distance is false of a price, which has a direction of its own and whose rows
-// of one value stand in no order of distance. `station_market` and every search
-// a tool makes inside itself take no order and stay nearest first.
-// `TestStationSortArguments`, `TestStationSortValue`,
+// of one value stand in no order of distance. Those of `find_bodies` and
+// `find_stars` are in `body_sort.go`, a `sort_by` and a `sort_name` for each,
+// since `find_stars` lacks 16 of the orders and its texts name none of them. A
+// sort by a material, a ring or a kind of signal adds nothing to a row but
+// `sort_value`, and the text of `sort_by` says so, and that a body with several
+// rings or belts goes by its lowest value ascending and its highest descending.
+// `station_market` and every search a tool makes inside itself take no order
+// and stay nearest first. `TestStationSortArguments`, `TestStationSortValue`,
 // `TestStationSortRefusals`, `TestStationNoSortValueHint` and
-// `TestStationSortTexts` hold the station searches' part.
+// `TestStationSortTexts` hold the station searches' part, and
+// `TestBodySortArguments`, `TestBodySortRefusals`, `TestBodySortValue`,
+// `TestBodyNoSortValueHint` and `TestBodySortTexts` that of the bodies and the
+// stars.
 //
 // # Ships and modules
 //

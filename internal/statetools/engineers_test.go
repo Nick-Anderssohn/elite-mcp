@@ -666,8 +666,9 @@ func longestOfferJSON(t *testing.T) (offer string, reason string) {
 
 // largestEngineers is every engineer of the table and ten in no table, every
 // part of each known, and every warning; every row is also given room for an
-// offers_max_grade with the longest reason in doubt of the table, so that
-// the answer is larger than any offers filter gives.
+// offers_max_grade with the longest reason in doubt of the table, and the
+// answer for an offers_read_as of the longest kind's name, so that the answer
+// is larger than any offers filter gives.
 func largestEngineers(t *testing.T) {
 	const extra = 10
 	text, got := answerTo(t, &fakeTracker{engineers: largestEngineersView(extra)}, engineers, map[string]any{})
@@ -680,7 +681,14 @@ func largestEngineers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fitsBudget(t, text+strings.Repeat("W", len(rows)*len(b)))
+	longest := ""
+	for _, g := range gamedata.ModuleGroups() {
+		if len(g.Name()) > len(longest) {
+			longest = g.Name()
+		}
+	}
+	readAs := fmt.Sprintf(`"offers_read_as":%q,`, longest)
+	fitsBudget(t, text+readAs+strings.Repeat("W", len(rows)*len(b)))
 }
 
 // largestEngineersNamed is the most engineers one call may name, in full:
@@ -731,7 +739,7 @@ func largestEngineersNamed(t *testing.T) {
 
 // engineersFields are the property paths engineers may answer with.
 var engineersFields = append([]string{
-	"progress_as_of", "total",
+	"progress_as_of", "offers_read_as", "total",
 	"engineers", "engineers[]", "engineers[].name", "engineers[].status", "engineers[].status_as_of",
 	"engineers[].rank", "engineers[].rank_progress_percent", "engineers[].rank_progress_as_of",
 	"engineers[].system", "engineers[].on_foot", "engineers[].unsure", "engineers[].offers_max_grade", "engineers[].offers_unsure",
@@ -792,6 +800,9 @@ func onlyListedEngineers(t *testing.T) {
 			"M-howinvited": "engineers[].how_to_get_invited", "M-howunlocked": "engineers[].how_to_unlock",
 			"M-howraised": "engineers[].how_to_raise_rank", "M-unsure": "engineers[].unsure",
 		})
+		if got["offers_read_as"] != "Frame Shift Drive" {
+			t.Errorf("offers_read_as = %v; the test no longer reaches it", got["offers_read_as"])
+		}
 		if rows := rowsOf(t, got, "engineers"); len(rows) != 1 || rows[0]["offers_max_grade"] == nil || len(offersOf(t, rows[0])) == 0 {
 			t.Errorf("rows = %v; the test no longer reaches offers_max_grade and offers", rows)
 		}
@@ -814,4 +825,35 @@ func onlyListedEngineers(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestEngineersOffersReadAs checks offers_read_as: the English name of the kind
+// of module offers was read as, given whenever the call gives offers, also with
+// no engineer listed and with the player's progress not known.
+func TestEngineersOffersReadAs(t *testing.T) {
+	unknown := engineersView()
+	unknown.Engineers = commander.Engineers{Known: commander.NotInJournals}
+	for _, c := range []struct {
+		name string
+		v    commander.EngineersView
+		args map[string]any
+		want any // nil for none given
+		none bool
+	}{
+		{"generator", engineersView(), map[string]any{"offers": "generator"}, "Shield Generator", false},
+		{"weapon_which_no_engineer_offers", engineersView(), map[string]any{"offers": "weapon"}, "Experimental Weapon Stabiliser", true},
+		{"a_full_name", engineersView(), map[string]any{"offers": "frame shift drive"}, "Frame Shift Drive", false},
+		{"no_offers", engineersView(), map[string]any{}, nil, false},
+		{"progress_not_known", unknown, map[string]any{"offers": "generator"}, "Shield Generator", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, got := answerTo(t, &fakeTracker{engineers: c.v}, engineers, c.args)
+			if readAs, given := got["offers_read_as"]; readAs != c.want || given != (c.want != nil) {
+				t.Errorf("offers_read_as = %v, given %v; want %v", readAs, given, c.want)
+			}
+			if n := len(rowsOf(t, got, "engineers")); (n == 0) != c.none {
+				t.Errorf("%d engineers listed, want none %v", n, c.none)
+			}
+		})
+	}
 }

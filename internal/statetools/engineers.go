@@ -63,13 +63,14 @@ const rankRaisedNotKnown = "Not known: the source the server's table is read fro
 type engineersInput struct {
 	Names  []string `json:"names,omitempty" jsonschema:"Engineers to list, in full, each by name, such as Felicity Farseer, matched loosely: case, spaces and punctuation are ignored, and a nickname in quotes may be left out. Left out, every engineer is listed, in short rows."`
 	Status string   `json:"status,omitempty" jsonschema:"Only the engineers at this stage of the player's progress. not_met is an engineer the journal has never named."`
-	Offers string   `json:"offers,omitempty" jsonschema:"A kind of module, such as frame shift drive or shield booster, matched loosely: only the engineers who work on it, each with the highest grade they offer on it. The word must name one kind: one several kinds share, such as limpet controller, is refused with the kinds it names."`
+	Offers string   `json:"offers,omitempty" jsonschema:"A kind of module, such as frame shift drive or shield booster, matched loosely: only the engineers who work on it, each with the highest grade they offer on it. The word must name one kind: one several kinds share, such as limpet controller, is refused with the kinds it names. offers_read_as says which kind it was read as."`
 }
 
 // engineersOutput is the tool's answer. A part that is not known is left out
 // and listed in not_known.
 type engineersOutput struct {
 	ProgressAsOf string           `json:"progress_as_of,omitempty" jsonschema:"When the game last wrote the full list of the player's progress with the engineers, in UTC, RFC 3339. It writes one at every login."`
+	OffersReadAs string           `json:"offers_read_as,omitempty" jsonschema:"With offers: the kind of module offers was read as, by its English name. If that is not what the user meant, call again with the kind's full name."`
 	Engineers    []engineerOutput `json:"engineers" jsonschema:"One row for each engineer listed, in name order. Empty when none passes the filters."`
 	Total        int              `json:"total" jsonschema:"How many rows engineers holds."`
 	envelope
@@ -159,6 +160,9 @@ type engineersQuery struct {
 	// offers holds, when a kind of module is asked for, what each engineer
 	// who works on it offers on it, by id; nil for none asked for.
 	offers map[commander.EngineerID]gamedata.EngineerOffer
+	// offersReadAs is the English name of that kind of module, "" for none
+	// asked for.
+	offersReadAs string
 }
 
 // engineersQueryOf finds what the arguments name in the tables. A name that
@@ -198,6 +202,7 @@ func engineersQueryOf(in engineersInput) (engineersQuery, error) {
 			return engineersQuery{}, toolkit.UserError(unknownEngineeringSentence(g, update) + " " +
 				"Call again with another kind of module in offers, or without offers to see every engineer.")
 		}
+		q.offersReadAs = moduleGroupName(g)
 		q.offers = map[commander.EngineerID]gamedata.EngineerOffer{}
 		for _, o := range gamedata.OffersFor(g) {
 			q.offers[o.EngineerID] = o
@@ -225,7 +230,7 @@ func noSuchNameError(what, name string, suggestions []string, without string) er
 // engineersOut maps a view and the tables to the answer, keeping the
 // engineers the query asks for. Only the fields named here reach the model.
 func engineersOut(v commander.EngineersView, q engineersQuery) engineersOutput {
-	out := engineersOutput{Engineers: []engineerOutput{}}
+	out := engineersOutput{OffersReadAs: q.offersReadAs, Engineers: []engineerOutput{}}
 	var missing []notKnown
 	progress := v.Engineers
 	known := progress.Known == commander.KnownYes

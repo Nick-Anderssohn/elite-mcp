@@ -62,6 +62,25 @@
 // gives the search `gamedata.WriteOutAbbreviations` through
 // `search.WithModuleAbbreviations`, because `search` imports no `gamedata`.
 //
+// # The ship and the drives of a route
+//
+// It hands `plan_route` two functions, in `route_ship.go`. `playerShip`, beside
+// the player's system and pledge in the `searchtools.Journal` of `journalOf`,
+// gives a ship of the player's from `Tracker.JumpShip`, the ship flown or the
+// one an id names, as `search.PlayerShip`: figure by figure, each value or its
+// reason, with no rule of its own, and without the ship's name and ident, for
+// which `search` has no place. A `commander.FolderError` is
+// `NoShipJournalFolder`, any other error `ShipCouldNotBeRead`; the view's read
+// counts go to the call's log line, and no journal value does. `driveByName`
+// finds a drive of `gamedata`'s table by a typed name, and offers the closest
+// names, or all of them, for one that fits none.
+// `TestEveryFigureReasonReachesTheTool` walks `commander`'s reasons, and
+// `TestRouteTextsAgreeWithTheTables` holds the figures and the drives' names in
+// the schema texts of `plan_route` to `gamedata`'s tables.
+//
+// A call for a route waits for its plot through `Options.Clock`'s Sleep, by
+// `search.WithWait`, so no in-process test waits.
+//
 // The HTTP caller sends `buildinfo.UserAgent`, which `TestSearchSendsUserAgent`
 // holds for every request of a search.
 //

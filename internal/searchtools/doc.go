@@ -1,12 +1,12 @@
 // Package searchtools is the edge between the search domain and the model: the
-// search tools, the tool that lists every minor faction of one system, and the
-// tool that gives the distance between two systems. Each tool turns its
-// arguments into a domain query, runs it through a Searcher, and turns the
-// page, the factions, the distance or the domain error into what the model
-// reads.
+// search tools, the tool that lists every minor faction of one system, the
+// tool that gives the distance between two systems, and the tool that plots a
+// route between them. Each tool turns its arguments into a domain query, runs
+// it through a Searcher, and turns the page, the factions, the distance, the
+// route or the domain error into what the model reads.
 //
-// In full, it is the search tools and the tool for the distance between two
-// systems, the edge between the search domain and the model. Each tool turns
+// In full, it is the search tools and the tools for the distance and the route
+// between two systems, the edge between the search domain and the model. Each tool turns
 // its arguments into a domain query, runs it through a `Searcher` (which
 // `*search.Service` satisfies), and turns the page or the domain error into
 // what the model reads. Every enum list, limit and default in a tool's schema
@@ -15,7 +15,8 @@
 // The `page` text of `pageArgs`, which the seven searches share, ends with the
 // sentence that `limit` must stay the same from page to page, since a page
 // starts at `page` times `limit` and the server keeps nothing between calls; a
-// test holds every tool with both `limit` and `page` to it.
+// test holds every tool with both `limit` and `page` to it, `plan_route` among
+// them, whose pages are of stops and whose text is its own.
 //
 // # The age of a row
 //
@@ -235,11 +236,11 @@
 // # Where a search starts
 //
 // A search that leaves its starting system out, `reference_system`, or
-// `from_system` of `system_distance`, starts from the system a `PlayerSystem`
-// function gives, which `app` builds from `Tracker.Place` and passes to
-// `Register` with the journal folder flag's name; the answer then says so and
-// how old the position is, on `Register`'s clock. The function is called only
-// then, so a search that names its system reads no journal file; when it
+// `from_system` of `system_distance` and `plan_route`, starts from the system a
+// `PlayerSystem` function gives, which `app` builds from `Tracker.Place` and
+// passes to `Register` in a `Journal`, with the journal folder flag's name; the
+// answer then says so and how old the position is, on `Register`'s clock. The
+// function is called only then, so a search that names its system reads no journal file; when it
 // cannot give the system, the search does not run, and the text says why.
 //
 // Every search with a query, the seven searches and `system_distance`, starts
@@ -629,6 +630,65 @@
 // Spansh lists no prohibited goods for it
 // (`TestStationMarketTexts/never_says_nothing_is_prohibited`), and its largest
 // answer is held to the budget by `TestLargestAnswerFitsBudget/station_market`.
+//
+// # Route plots
+//
+// `plan_route` is two calls in one tool. A call with `plot_id` collects a route
+// asked for before, through `Searcher.CollectRoute`, and any argument but
+// `limit` and `page` beside it is refused by name, also with its default as its
+// value, since a plot cannot be changed. Any other call asks for a new route,
+// through `Searcher.PlanRoute`. So the schema requires no argument, and
+// `checkNewRoute` asks for the two a new route needs, `to_system` and
+// `use_neutron_stars`; the tool never picks the latter, because flying into a
+// neutron star's jet is the player's choice. Only `limit` and `page` have a
+// schema default, and every yes or no and every number whose 0 means something
+// is a pointer, so that one not given is told from one given.
+//
+// A new route is checked in this order: the tool's own two questions; the
+// drive's name, by the `DriveByName` function; the domain's rules of the query,
+// with a stand-in for a start not named; all before anything is read. Then the
+// player's ship is read, by the `PlayerShip` function, only when
+// `search.NeedsPlayerShip` says the call needs it, and the player's system when
+// the call names no start. The domain completes the ship, by the rules of its
+// section "The ship of a route", and refuses what is missing before it sends
+// anything. Both functions come from `app`, since this package may not import
+// the state side or the game's tables.
+//
+// A missing figure is refused with every argument that would fill one, the
+// drive once for all the figures it gives, and with why the ship did not give
+// it: `figureReasonWhy` has words for each reason of `search.AllFigureReasons`.
+// A ship that cannot be read is a `NoPlayerShipError`, whose text names the
+// journal folder's flag for a folder problem, never a path, and what the call
+// must give to do without. No text offers a guessed figure.
+//
+// An answer to a call for a new route always says what was asked, each figure
+// with where it came from, the ship that was read and the two ranges, also with
+// `status` `still_plotting`. One to a call with `plot_id` says it once the route
+// is complete, from Spansh's echo, which holds values alone: no origin, no
+// drive's name and no ship, and the schema texts say so. An answer without a
+// route has a `hint` and neither `stops` nor `jumps`, so that it never reads as
+// an empty route. The ship is given by its type and id; its name is not known
+// here.
+//
+// The warnings are constants beside `shipWarnings`, each given only with its
+// cause: a complete route starts with a full tank, the ship has no fuel scoop,
+// a module changed after the loadout, the hold of the ship flown is not known,
+// and the maximum fuel used rests on one source. Nothing is said of wear, of
+// how much a jet damages, or that a scoop is required for a boost, for which
+// there is no source.
+//
+// The text of every failure is in `route_errors.go`. Each about a plot Spansh
+// gave an id for holds the id, so that an accepted plot can always be
+// collected. No figure, system or plot id of a call may reach the log, and the
+// text of an error can quote any of them, so `routeToolError` logs the kind of
+// an error and never its detail, also for a route from a named system.
+// `TestRouteErrorsStayOutOfTheLog` holds it.
+//
+// The tables' figures in the texts of `guardian_booster_ly`,
+// `neutron_boost_factor`, `fsd_injection_grade` and `drive` are held to
+// `gamedata` by a test in `app`. The texts that state a rule of the game are
+// `neutronJetSentences`, `fuelScoopWarning` and `oneSourceFuelWarning`, and
+// those schema texts.
 //
 // # Imports
 //

@@ -26,9 +26,9 @@ const (
 // searchTools are the seven tools that search from a reference system.
 var searchTools = []string{findStations, findCommodityMarkets, stationMarket, findShipsAndModules, findBodies, findSystems, findStars}
 
-// allTools are the nine tools that start from a system: the seven searches,
-// system_distance and system_factions.
-var allTools = append(append([]string{}, searchTools...), systemDistance, systemFactions)
+// allTools are the ten tools that start from a system: the seven searches,
+// system_distance, system_factions and plan_route.
+var allTools = append(append([]string{}, searchTools...), systemDistance, systemFactions, planRoute)
 
 // TestReferenceSystemSentenceIsShared checks that each of the seven search
 // descriptions holds the one sentence about the reference system, once, and
@@ -68,7 +68,7 @@ func TestReferenceSystemSentenceIsShared(t *testing.T) {
 }
 
 // TestDescriptionsSayThePlayersSystemGoesToSpansh checks that each of the
-// nine descriptions says, once, that the name of the player's current
+// ten descriptions says, once, that the name of the player's current
 // system is sent to Spansh when the starting system is left out, and that
 // the starting property's own description says what leaving it out does.
 func TestDescriptionsSayThePlayersSystemGoesToSpansh(t *testing.T) {
@@ -132,7 +132,7 @@ func TestNoDescriptionAsksForASystemToBeNamed(t *testing.T) {
 // startProp is the property the named tool starts from.
 func startProp(tool string) string {
 	switch tool {
-	case systemDistance:
+	case systemDistance, planRoute:
 		return "from_system"
 	case systemFactions:
 		return "system"
@@ -144,7 +144,7 @@ func startProp(tool string) string {
 // the named tool's starting system by.
 func startField(tool string) string {
 	switch tool {
-	case systemDistance:
+	case systemDistance, planRoute:
 		return "From"
 	case systemFactions:
 		return "System"

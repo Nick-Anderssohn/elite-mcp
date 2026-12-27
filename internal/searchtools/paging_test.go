@@ -8,21 +8,29 @@ import (
 )
 
 // keepLimitSentence is what the text of page says after its first words, in
-// each of the seven searches that page.
+// each tool that pages.
 const keepLimitSentence = "Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows."
 
+// pagingTools are the tools with both limit and page: the seven searches, whose
+// pages are of results, and plan_route, whose pages are of stops.
+var pagingTools = append(append([]string{}, searchTools...), planRoute)
+
 // TestEveryPagingToolSaysToKeepTheLimit checks that the text of page of each
-// of the seven searches says to keep limit the same from page to page, once,
-// after its own first words, and that no other tool has both limit and page.
+// paging tool says to keep limit the same from page to page, once, after its
+// own first words, and that no other tool has both limit and page.
 func TestEveryPagingToolSaysToKeepTheLimit(t *testing.T) {
 	cs, _ := connect(t, &fakeSearcher{}, fixedNow)
-	for _, name := range searchTools {
+	for _, name := range pagingTools {
+		first := "Which page of results, from 0. "
+		if name == planRoute {
+			first = "Which page of stops, from 0. "
+		}
 		t.Run(name, func(t *testing.T) {
 			d, ok := propertyDescription(t, listedToolNamed(t, cs, name), "page")
 			if !ok {
 				t.Fatal("the tool has no page argument")
 			}
-			if !strings.HasPrefix(d, "Which page of results, from 0. ") {
+			if !strings.HasPrefix(d, first) {
 				t.Errorf("the text of page lost its first words: %q", d)
 			}
 			if n := strings.Count(d, keepLimitSentence); n != 1 {
@@ -41,8 +49,8 @@ func TestEveryPagingToolSaysToKeepTheLimit(t *testing.T) {
 		for _, tool := range res.Tools {
 			_, hasLimit := propertyDescription(t, tool, "limit")
 			_, hasPage := propertyDescription(t, tool, "page")
-			if (hasLimit && hasPage) != slices.Contains(searchTools, tool.Name) {
-				t.Errorf("%s has limit %t and page %t; the seven searches alone have both", tool.Name, hasLimit, hasPage)
+			if (hasLimit && hasPage) != slices.Contains(pagingTools, tool.Name) {
+				t.Errorf("%s has limit %t and page %t; the seven searches and plan_route alone have both", tool.Name, hasLimit, hasPage)
 			}
 		}
 	})

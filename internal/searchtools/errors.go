@@ -56,8 +56,8 @@ var problemText = map[search.Problem]struct{ what, try string }{
 		"is above {other}, so nothing can meet both",
 		"Lower it, raise {other}, or leave one of the two out, and call again.",
 	},
-	// Only find_ships_and_modules reports it, for max_ship_price_cr without
-	// ships.
+	// find_ships_and_modules reports it, for max_ship_price_cr without ships;
+	// plan_route words its own two (invalidRouteText).
 	search.ProblemNeedsOther: {
 		"narrows {other}, and the call gives no {other}",
 		"Give {other} too, or leave this argument out, and call again.",
@@ -67,6 +67,11 @@ var problemText = map[search.Problem]struct{ what, try string }{
 	search.ProblemOnlyAlone: {
 		"is given together with another allegiance, and " + sourceName + " cannot look for both at once",
 		"Search twice, once with independent alone and once with the others.",
+	},
+	// Only plan_route reports it, for plot_id.
+	search.ProblemNotAnID: {
+		"cannot be the id of a route",
+		"Give the plot_id exactly as the earlier answer gave it, or ask for the route again.",
 	},
 }
 

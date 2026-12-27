@@ -376,6 +376,61 @@
 // copy with every row's genera edited, `genera_filter_ignored`, shows that
 // verification catches a genus filter Spansh ignored.
 //
+// # Route plots
+//
+// `StartRoute` starts a plot of Spansh's exact plotter and `RoutePlot` asks
+// after one (route.go). When to do either, what a plot that runs holds back
+// and whether a finished route is the one asked for are `search`'s.
+//
+// The start is a form, `POST /api/generic/route`, with the same 22 fields
+// whatever is asked for (`routeForm`): the two systems by id, the figures of
+// the ship, the settings, a yes or no as `1` or `0`. `base_mass` is the unladen
+// mass and `internal_tank_size` together, the second always sent as 0.63, since
+// the plotter takes that tank off the mass again. `algorithm` is always sent:
+// without it the plotter takes another style than `search`'s default.
+// `injection_multiplier` is 2 without injections. `max_time` has no effect, and
+// `via`, which has none either, is not sent. The plotter keeps no value lists,
+// so a style (`routeStyleNames`) and a grade (`injectionStrengths`) are checked
+// against none; the echo shows what it made of them.
+//
+// A start is sent once. The answer, 202, holds the id of the job in `job`. What
+// a failed start means is `upstream.MayHaveTaken`'s to say, and `startFailure`
+// makes a `*search.RouteStartError` of it: it never left; it was refused, with
+// the status of any 4xx, a 429 among them; or, for everything else, its answer
+// was lost and Spansh may be plotting. An answer with no `job`, or with one that
+// is not a `search.ValidPlotID`, is a lost one. No failed start is a contract
+// error, so none says that Spansh's format changed.
+//
+// The question is `GET /api/results/<id>`, the id one escaped part of the path,
+// and only a `search.ValidPlotID` is ever asked after. It is retried as every
+// other GET is. A 404 is `search.PlotNotKnown`, as Spansh's other plotter
+// answers an unknown id; `TestLiveUnknownPlot` asks the real one. Any other
+// failure is read as a search's is.
+//
+// `decodeRoutePlot` reads the answer (route_decode.go) by its `state`:
+// `unstarted` and `started` run, `completed` has ended, and any other, or none,
+// is a `*search.SourceContractError`. Of an ended plot, `incomplete` is read
+// first: when it is true there is no route, only the `reason`, and `jumps`,
+// which then holds a partial route, is never decoded. A route needs every key of
+// each jump but the coordinates, a name and an id, and an echo that is whole,
+// since a `has_neutron` or a setting read as false because it was missing would
+// hide what the check in `search` looks for. The echo, `parameters`, writes a
+// yes or no as true or false, or as 1 or 0, an id as a string, and an end of the
+// route as an object or as its id alone; `updated_at`, when the plot ended, is
+// UTC without saying so. The echo of a plot that runs or found no route is left
+// out when it cannot be read.
+//
+// `has_neutron`, `must_refuel` and `must_inject` say what to do in a system
+// before the next jump, `distance` and `fuel_used` are those of the jump that
+// arrived, and `is_scoopable` says nothing of either end. The rows are handed on
+// as Spansh gives them; `search` counts them.
+//
+// The recorded plot, of 2026-12-26 from Sol to Maia for a made-up ship, answers
+// in `responses/route_starts` and `responses/route_plots`, where its variants
+// were edited by hand, as the notes of its two routes in the manifest say. A
+// plot keeps Spansh busy for most of a minute, so no test of this package starts
+// one.
+//
 // # Tests, HTTP and recorded answers
 //
 // A test that proves an error is or is not a contract error finds one with

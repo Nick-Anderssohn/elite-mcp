@@ -398,6 +398,26 @@ var starSubtypes = map[search.StarKind][]string{
 	search.StarBlackHole: {"Black Hole", "Supermassive Black Hole"},
 }
 
+// routeStyleNames is the route plotter's algorithm for each way to look for a
+// route. The plotter keeps no value list to check one against; it honoured each
+// of these on 2026-12-26.
+var routeStyleNames = map[search.RouteStyle]string{
+	search.StyleBeam:        "beam",
+	search.StyleFuel:        "fuel",
+	search.StyleFuelJumps:   "fuel_jumps",
+	search.StyleGuided:      "guided",
+	search.StyleOptimistic:  "optimistic",
+	search.StylePessimistic: "pessimistic",
+}
+
+// injectionStrengths is the route plotter's injection_multiplier for each
+// grade of FSD injection: what it multiplies the range of a jump by.
+var injectionStrengths = map[search.InjectionGrade]float64{
+	search.GradeBasic:    1.25,
+	search.GradeStandard: 1.5,
+	search.GradePremium:  2,
+}
+
 // vocabFields is the value list that holds each open vocabulary's names.
 // Hotspot minerals come from ring_signals, not from signals, which also
 // holds the surface signal kinds. Power names come from controlling_power,
@@ -498,6 +518,8 @@ var (
 	factionGovernmentsByName = reverse(factionGovernmentNames)
 
 	bodyTypesByName = reverse(bodyTypeNames)
+
+	routeStylesByName = reverse(routeStyleNames)
 )
 
 // coveredList is the value list of a covered filter: one whose values the

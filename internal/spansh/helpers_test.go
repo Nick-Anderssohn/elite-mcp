@@ -35,6 +35,8 @@ const (
 	kindSystemSearch      = "system_search"
 	kindSystemFieldValues = "system_field_values"
 	kindFactionNames      = "faction_names" // the minor faction name lookups
+	kindRouteStarts       = "route_starts"
+	kindRoutePlots        = "route_plots" // the answers to a question after a plot
 	kindErrors            = "errors"
 )
 

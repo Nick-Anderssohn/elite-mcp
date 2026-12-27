@@ -64,12 +64,27 @@
 // ship with no name has no name in the answer and nothing in `not_known`, and
 // a name or ident that is empty or only spaces is never shown; the ident is
 // the player's own or the one the game gave the ship; in the `ship` of the
-// first three, a name or ident the journal has not given is listed in
-// `not_known`, as not written yet for the ship flown, and, for a ship in
-// storage, as given by no journal file the server read (`shipOutOf`), while a
-// row of `stored_ships` lists nothing. Only fields of a tool's output type
+// first three, for `engineering_plan` only with `ship_id`, a name or ident the
+// journal has not given is listed in `not_known`, as not written yet for the
+// ship flown, and, for a ship in storage, as given by no journal file the
+// server read (`shipOutOf`), while a row of `stored_ships` lists nothing. Only fields of a tool's output type
 // reach the model: no raw line, no account id, no folder path. Adds the call's
 // read counts to its log line through `toolkit.Count`.
+//
+// Three answers show a ship by its type and id alone: `ship_cargo`, always;
+// `material_trade`, when an entry of its plan names a `fitted_module`; and
+// `engineering_plan` without `ship_id`, when an entry does. They say which ship
+// the figures are of, from the snapshot the figures are of, and its id is the
+// one `ship_loadout` and `engineering_plan` take in `ship_id`. The ship's name
+// and ident are personal values, so none of the three gives one or lists one
+// in `not_known`; `engineering_plan` gives them only with `ship_id`.
+// `shortShipOf` works out a ship's type and id once, for these and for
+// `shipOutOf`; `shortShipFlown` words the property, a ship not known being
+// listed as `ship` in `ship_loadout`'s words, and one with no id shown by its
+// type with `ship.id` listed. The texts of `engineering_plan`'s `ship`, which
+// say what is given only with `ship_id`, are its own (`planShipOutput`), since
+// those of `shipOutput` serve `commander_status` and `ship_loadout`, where they
+// would not be true.
 //
 // Only fields of a tool's output type reach the model. No raw journal line, no
 // account id and no folder path is ever part of an answer: the views hold none
@@ -103,6 +118,30 @@
 // `engineers` and `module_kind` of an `engineering_plan` entry, `oneKind`
 // reads the word the same way and refuses one that names several kinds,
 // listing them.
+//
+// # What a filter leaves out because it is not known
+//
+// A filter can ask about a value the server does not know of an item, and the
+// item is then left out though it may be what was asked for. An answer says so
+// in one of two ways, by who can fill the gap. `not_known` is for what the game
+// has still to write: `ship_loadout` names there each module its `engineering`
+// filter could not judge, whose engineering the game's next loadout line gives,
+// with what makes the game write it. A count is for what the server's tables do
+// not hold, which nothing the player does will change: `left_out_not_known` of
+// `stored_modules`, for a module whose code tells no class or no rating and one
+// no table holds, and of `materials`, for a held material whose cap is not known
+// because its grade is in doubt and one no table holds.
+//
+// The count is of the items that no filter given rules out on a value the server
+// knows and that at least one filter given cannot judge: one with two values not
+// known counts once, and one that a known value rules out is not counted. It is
+// over every page and given only above 0, so a call without a filter gives none.
+// Each filter judges an item once, as kept, ruled out or not to be told
+// (`verdict`, in `filters.go`), and `sift` takes both the list and the count
+// from that, so the two cannot disagree. In `materials` a material the player
+// holds none of is at no cap, so `at_cap_only` rules it out whatever its cap,
+// a grade in doubt is the table's grade to `grade`, and `names` only picks what
+// is judged.
 //
 // # Typed names that are echoed
 //
@@ -165,7 +204,11 @@
 // id, with the engineers table and the table of who works on what, finds a
 // typed engineer and kind of module in those tables before it asks, keeps an
 // engineer named, at a stage or working on a kind of module, and adds the
-// warnings of what it shows itself, through `commander.EngineerWarnings`. A full
+// warnings of what it shows itself, through `commander.EngineerWarnings`.
+// `offers_read_as` is the English name of the one kind `offers` was read as,
+// given whenever the call gives `offers`, also when no engineer is listed or the
+// player's progress is not known: a word such as weapon can name a kind no
+// engineer works on, and an empty list alone would not say so. A full
 // row says in `how_to_raise_rank` what raises the player's rank: the table's
 // text, for an engineer on foot, for whom the table has none, a sentence that it
 // is not known, and nothing for an engineer the table does not hold.
@@ -190,6 +233,17 @@
 // of `modules_changed_at` name the rebuy cost among those figures; the
 // description of `ship_loadout` names neither the rebuy cost nor the
 // ammunition.
+//
+// # The plotted route
+//
+// `plotted_route`, in `route.go`, asks `Route` and maps the route `commander`
+// judged against the player's system. `player_system` names that system, on the
+// route or not, whenever a route is plotted. When it is not known it is left out
+// and listed in `not_known` under its own name, in the place's words
+// (`playerSystemPart`), and `on_route` is left out too, since `false` would say
+// that the route was plotted from elsewhere and nobody knows that; the stops are
+// then the whole route, with no warning. With no route plotted, or a route not
+// known, neither is given and `player_system` is not listed.
 //
 // # A ship named by its id
 //
@@ -230,11 +284,15 @@
 // characters before it asks, and refuses an id before it resolves an entry.
 //
 // Its entries are resolved against the loadout of the view it asked for,
-// whatever ship that is of, and with `ship_id` alone it gives `ship`, mapped
-// by the one helper for a ship's name and ident, `loadout_as_of` and
+// whatever ship that is of. With `ship_id` it gives `ship` whole, mapped by the
+// one helper for a ship's name and ident, `loadout_as_of` and
 // `ship_in_storage`, and lists a loadout that is not known once, as `loadout`,
-// whether or not an entry names a fitted module (`planShipOut`); a plan whose
-// entries all name a kind of module is still worked out. Its description names
+// whether or not an entry names a fitted module (`planShipOut`). Without it, it
+// gives `ship` by type and id alone, and neither of the other two, when an entry
+// names a `fitted_module` (`namesFittedModule`), also when the loadout is not
+// known and there is no plan. A plan whose entries all name a kind of module
+// uses no ship: without `ship_id` it gives none and lists none, and it is worked
+// out whatever is known of the loadout. Its description names
 // `ship_id` in one sentence alone, which says that the ship's name and ident
 // then leave the PC with the answer. The texts of a plan's entry, which
 // `engineering_plan` and `material_trade` share, the text of `fitted_module`
@@ -270,6 +328,12 @@
 // words the trade, with the warning of each row in doubt it shows. It takes no
 // ship: a plan passed to it is for the ship the player flies, and its
 // description and the text of `plan` say so and that it takes no `ship_id`.
+// When the plan names a `fitted_module` the answer gives that ship by type and
+// id, also when the loadout is not known and there is no trade.
+// `options_ruled_out_by_plan` is `engineering`'s count of the materials that
+// could pay but for what the plan keeps of them, given only above 0, so never
+// without a plan or when the trade was not worked out; `no_trade_reason` says
+// the same with it and without it.
 // `kept_for_plan_note` is given exactly when a plan was passed, its needs were
 // worked out and `engineering.Needs` calls them an estimate: it says that what is
 // kept is one too, counted as `engineering_plan` counts the plan, that the plan
@@ -559,7 +623,12 @@
 // with the view's count of what each leaves out, given only above zero;
 // `unsold`, the view's totals of the analysed species not sold on the bodies
 // kept, on every page, zeros included; `unmatched_sales`, the view's sale
-// items matched to no analysis, given only when there is one; `no_record`,
+// items matched to no analysis, given only when there is one;
+// `removed_by_deaths`, the view's figures of the analysed species not sold that
+// deaths took out, on the bodies `system` and `bodies` keep, the same on every
+// page and whatever `unsold_only`, with the time of the last such death, given
+// only when there is one, its two counts of values not known and in doubt only
+// above zero; `no_record`,
 // the names of `bodies` the view matched to no body, given, possibly empty,
 // exactly when the view answers a query by `bodies`; and where the log counts
 // from and why, in the words of `fines_and_bounties`. Every figure, sum,
@@ -591,13 +660,16 @@
 // that the server's matching of an item to the oldest unsold analysis of its
 // species is its own guess; `deathSentence`, that a death losing all unsold
 // data is the server's assumption, from Frontier's guide on a lost ship and
-// players' reports, that such species leave the log, and that unsold data
-// survives logging out, boarding and changing ships; and `bonusSentence`,
+// players' reports, that such species leave the log and `removed_by_deaths`
+// counts the analysed ones, and that unsold data survives logging out, boarding
+// and changing ships; and `bonusSentence`,
 // that a base value has no bonus and comes from a table bundled with the
 // server, copied from EDDI, that `value_unsure` says why the sources dispute
 // one, and that a bonus, when not zero, has been 4 times the value, what earns
 // it not being settled, so `unsold` counts base values only. No text of the
-// tool says anything of `find_bodies` or of Spansh, nor what section 6 says a
+// tool says that the game removed data, or that the player lost it as a fact:
+// `removed_by_deaths` says that the server took it out, by its own assumption. No
+// text says anything of `find_bodies` or of Spansh, nor what section 6 says a
 // text must not state; a test holds each statement, the five constants word
 // for word, and a list of words no text may hold: `waslogged`, `was_logged`,
 // `footfall`, `first to`, `first-time`, `first time`, `first discover`,
@@ -674,7 +746,8 @@
 // the warnings of the rows they show through `commander.StoredShipWarnings`
 // and `commander.StoredModuleWarnings`; `stored_modules` filters by a module's
 // name or kind, read as `ship_loadout` reads a word, and by class and rating,
-// whose bounds and letters come from `gamedata`.
+// whose bounds and letters come from `gamedata`, and counts in
+// `left_out_not_known` the modules those filters could not judge.
 //
 // `stored_ships` gives each row the rebuy cost `commander` holds for it,
 // `rebuy_cost_cr`, with `rebuy_as_of`, when the game wrote that loadout; when

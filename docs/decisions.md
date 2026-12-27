@@ -43,9 +43,9 @@ Kept: the answers that still bind. (Rows 2, the first five search tools, and 10,
 
 Kept: the scope these decisions set.
 
-- **A table of stock power plant capacities is bundled** (decision 2): "About 40 rows, one per class and rating, so the server can show power used against power available. No other module figures are bundled; this does not become a build planner."
-- **"Jumps between two systems" goes as far as the distance and the least possible jumps, at a given range** (decision 3). Spansh's route plotters stay out, as the approved plan has it.
-- **Still out of scope:** route plotting, game mechanics, the current meta and damage calculations.
+- **A table of stock power plant capacities is bundled** (decision 2): "About 40 rows, one per class and rating, so the server can show power used against power available." *The rest of that answer, which kept every other module figure out, was dropped by the owner on 2026-12-26.*
+- **"Jumps between two systems" goes as far as the distance and the least possible jumps, at a given range** (decision 3): that is `system_distance`. *A real route is `plan_route`'s, by the entry of 2026-12-26, "The route plotter, `plan_route`"; until then Spansh's route plotters stayed out.*
+- **Still out of scope:** game mechanics, the current meta and damage calculations.
 
 What later plan sets left out, with why, is in their sections below ("Not planned").
 
@@ -87,8 +87,18 @@ The repository rule is in `CLAUDE.md`: no commander name, account id, ship name,
 - **Which player-chosen names a state tool may return, and the account id:** "Milestone 2: two decisions before the plan", decision 2, below.
 - **A ship's ident counts as a personal value** (2026-12-06), whether the player's own or the one the game gave the ship: on the build PC the idents the game gave start with the first two letters of the commander's name.
 - **The pledge stays out of the repository** (2026-12-10): which Power the owner is pledged to, their rank and their merits are never written into the repository, a plan, a fixture or a commit, and a fixture names a Power that does not exist in the game.
-- **What a search may send to Spansh** (2026-12-11): "The plan set from cycle 30: scope, privacy and sources", point 3.
+- **What may be sent to Spansh:** the entry of 2026-12-26, below.
 - **The real journals in tests, the guard, and what a check may print:** under "Testing", below.
+
+### 2026-12-26 — Anything may go to Spansh, unless it can identify the player
+
+The owner: "it sounds like we are being way too strict about what can go to spansh. let's change the rule so that it is fine to send anything to spansh, so long as it is not PII or could identify the individual user."
+
+This replaces the closed list of 2026-12-11, under which the player's system and pledged Power were the only values from the journal that went there. What it binds, as read when it was written down:
+
+- **A tool may send any game value it needs,** from the journal files too, such as a ship's jump range, without a new decision each time.
+- **Never sent:** the commander's name, the account id, and any name or ident the player or the game gave to something of the player's own, such as a ship, a fleet carrier or a squadron.
+- **Unchanged:** an answer says which value it took from the journal files, and `README.md` ("What leaves your PC") and `docs/tools.md` list what is sent. Both change with the tool that sends something new.
 
 ### 2026-12-05 — Milestone 2: two decisions before the plan
 
@@ -123,7 +133,7 @@ Kept: decisions 2 to 4 (decision 1, one run for milestone 2, is done).
 | 4 | Is a table of module names bundled? | **Yes, names only.** |
 
 - **3.** Build agents run read-only tests over the real journals in each cycle's Validation. The tests print counts only, never a value from a journal; the live test of a state tool is built so that it cannot print an answer, and a test proves that. A guard test reads the commander's name, the account id and every ship name and ident out of the real journals and fails the cycle if any appears in any file of the working tree or in a commit message of the branch; it reports the file and line, never the value, and a hit stops the cycle for the owner. The risk the owner accepted: an agent that debugs a failing live test sees real lines in its own session. The repo rule is unchanged and is in the run's notes.
-- **4.** The table holds no figures, so decision 2 of "More features, from a play session" stands: no module figures are bundled but stock power.
+- **4.** The table holds no figures.
 
 ### 2026-12-05 — Milestone 2: a live check may print an unknown game code
 
@@ -271,7 +281,7 @@ The fix was built in cycle 21: a station name is searched in every spelling Span
 Kept: the points that still bind (point 1, the order of the set, is built; point 6 is replaced, see "How the server answers and words things").
 
 2. **Every plan can reach `main` alone, and none needs a later one.** All are launched once they are ready and reviewed. A run still needs the owner's word.
-3. **Privacy.** A search may read the pledged Power from the journal and send its name to Spansh, and the answer then says so, as a search already does with the system the player is in. A faction's name that goes to Spansh is always an argument the caller passed: the server sends no faction it read from the journal. Nothing else read from the journal goes to Spansh.
+3. **Privacy.** *Replaced on 2026-12-26: "Anything may go to Spansh, unless it can identify the player".*
 4. **Sources.** Spansh stays the only source of the searches; EDSM stays out. A new table is copied only from EDDI, EliteDangerousCore or EDEngineer, as `NOTICE` says. A rule of the game that no source settles is not built: the tool says what is not known.
 5. **Research, decisions and probe records are committed to `feat/searches` as the planning goes.** Nothing goes to `main`.
 
@@ -376,7 +386,38 @@ The owner asked for four things found missing in use, decided the points below o
 
 Points 2 and 18 change what "The plan set from cycle 38" did not plan, a filter on a station's allegiance.
 
-**Not planned, with why:** a filter on a field Spansh ignores one on (the server would have to leave rows out itself, and pages would come up short); the rolls of a grade that is already full (whether the game allows them is not known); a word for a faction's reputation (no source gives thresholds for a faction); a tool for stock module figures, where a material was collected, and a carrier looked up in the current system (set aside; the signals tool never names carriers); power-only loadout simulation and neutron star routes (later decisions of their own).
+**Not planned, with why:** a filter on a field Spansh ignores one on (the server would have to leave rows out itself, and pages would come up short); the rolls of a grade that is already full (whether the game allows them is not known); a word for a faction's reputation (no source gives thresholds for a faction); a tool for stock module figures, where a material was collected, and a carrier looked up in the current system (set aside; the signals tool never names carriers); power-only loadout simulation (a later decision of its own). *Neutron star routes stood here too: decided on 2026-12-26, below.*
+
+## 2026-12-26 — The route plotter, `plan_route`
+
+The owner asked for long routes with neutron star boosts, decided the points below one by one, and approved the whole tool ("Yes, go ahead and write the plan."). A quote marks the owner's own words on a point; the points without one were approved with the tool. This replaces the rule of 2026-12-05 that kept Spansh's route plotters out.
+
+**The tool**
+
+1. **One route plotter, and each request says whether to use neutron stars** ("Yes, the tool should be one route plotter where each request says whether to use neutron stars."). The tool itself refuses a new route that does not say, and never picks a default ("Yes, enforce it"): flying into a neutron star's jet is the player's choice.
+2. **Spansh's exact plotter, and no local copy of the systems** ("Use the exact plotter").
+3. **It offers what the plotter supports, as named arguments,** and not only the uses the request named. Left out are the settings Spansh ignores, below, so a trip with stops is one call for each leg.
+4. **A slow plot answers "still being plotted" with an id** ("Yes, with an id"), and a later call collects the route by it.
+5. **Plots go to Spansh one at a time** ("Let's keep it one at a time. I want to be courteous, of course."). The tool starts no second plot while one of its own is running.
+6. **The live checks of a run may make up to three plots a round,** one at a time ("Yes, that is fine.").
+
+**The ship**
+
+7. **Every ship figure is an optional argument that defaults to the ship's own** ("Yes, with those rules"), by four rules: values that set the same thing, a jump range and an optimal mass, are refused together; a drive can be named, its fixed figures then come from the server's table, and a drive the ship does not have also needs a jump range or an optimal mass; the answer lists every figure used, where each came from and the jump range that results; and with every needed figure typed no ship of the journals is needed, where otherwise the refusal names the missing ones.
+8. **A typed jump range changes only how far the ship jumps** ("Yes, only the range"). It is the game's MAX figure, with no cargo and fuel for one jump; mass, tank and fuel per jump stay the ship's.
+9. **Cargo is what the ship being flown carries now, and a typed number wins** ("current cargo, but we should provide a way for the LLM to override that."). Another ship, or a hold not written yet, counts as empty.
+10. **Module figures may be bundled** ("we can completely get rid of that rule."). The rule of 2026-12-05 that bundled none but stock power is gone.
+
+**What was measured on 2026-12-26,** and may rest a text:
+
+- *The plotter.* `POST https://spansh.co.uk/api/generic/route`, a form, answers 202 with a job id; `GET /api/results/<id>` answers 202 while it runs and 200 when it has ended. 24 requests for a route. In the default style a plot takes 31 to 53 s whatever the distance, in another style 8 to 82 s, and one that finds no route up to 272 s. A plot without a route is HTTP 200 with `incomplete` and a `reason`, and can hold a long partial route. The same request gives the same job. A job of another client more than two months old was plotted again when asked for.
+- *Its settings.* It honours a route without neutron stars, FSD injections always and their strength, a ship already supercharged, secondary stars left out, a refuel at every scoopable star, a least fuel to keep, and the six route styles. "Injections when required" is echoed and changed nothing in two tests. It ignores `via` and `max_time`. No field gives the fuel in the tank: every route starts with a full one.
+- *The ship.* The jump mass is the unladen mass, the cargo and the main tank's fuel; the reserve tank does not count. The fuel of every jump of every route, recomputed from the figures sent, was within 0.0001 t.
+- *The game's range.* Worked out again from the drive's figures, `MaxJumpRange` agreed within 0.0001% on all 241 `Loadout` lines of the journals. The game writes no `Loadout` after an engineering roll: none of 57 rolls on a drive was followed by one at once, and in 7 cases jumps were flown first.
+- *The drive figures* are EDDI's. Its class 8 SCO rows are wrong: public `Loadout` lines give an 8E drive 13.6 t of fuel for a jump and an optimal mass of 2,800, and an 8A one 4,670, as coriolis-data and EDSY do. For the ordinary class 8 drives no second source gives any figure but the power and the multiplier.
+- *The game's rules.* Frontier's journal manual says that a neutron star's or white dwarf's jet can damage a ship's modules (`JetConeDamage`). Frontier's update notes of 2025-12-02 speak of supercharging "when using a fuel scoop", which ties the two and does not say that a scoop is required.
+
+**Not planned, with why:** stops on the way, calculation time and the fuel in the tank at the start (above); a laden range in `ship_loadout`; reading a pasted EDSY or Coriolis build, since every figure can be typed.
 
 ## Open items
 

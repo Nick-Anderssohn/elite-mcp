@@ -23,16 +23,16 @@ On 2026-12-17 `record_cleaner` was mapped to Spansh's new name for the service, 
 
 **The v0.1 release** is out: `v0.1.0`, on `main` at `f351c74`, was published on 2026-12-23 (https://github.com/Nick-Anderssohn/elite-mcp/releases/tag/v0.1.0). `cmd/pack` makes the release files, `.github/workflows/release.yml` builds them from a pushed tag into a draft release, and `README.md` says how to install them (`docs/decisions.md`, "The open-source release"). The repository is public. Release immutability is on, so the files and the tag of a published release cannot change, and a fix is a new version. Checked after publishing: the README's three download links work without signing in, and the files match their checksums. The bundle, installed in the Claude desktop app over the rehearsal's `v0.1.0-rc.1`, was offered as an update, left one copy at 0.1.0, and answers in the app's Code tab. No app but Claude's has been tested.
 
-**The v0.2 release** is a draft: `v0.2.0`, on `main` at `494e5b3`, was tagged on 2026-12-26 and holds cycles 45 to 49. The four live tests of the built program passed on that commit before it was tagged.
+**The v0.2 release** is out: `v0.2.0`, on `main` at `494e5b3`, was tagged and published on 2026-12-26 (https://github.com/Nick-Anderssohn/elite-mcp/releases/tag/v0.2.0) and holds cycles 45 to 49. The four live tests of the built program passed on that commit before it was tagged.
 
 **Branches:**
 
-- `main` is at `494e5b3`, the merge of PR #70 and the commit `v0.2.0` is built from.
-- `feat/searches` was fast-forwarded to `494e5b3` and holds, besides, this record of the run and the docs' words on future versions. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
+- `main` is at `9c4bf05`, the merge of PR #75. `v0.2.0` is built from `494e5b3`, the merge of PR #70.
+- `feat/searches` was fast-forwarded to `9c4bf05`. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
 - No standing PR of a run is open; the next run's first stable point opens one from `feat/searches-main`, which the owner merges with a merge commit. The cycle branches of every run are still on GitHub.
 
 ## Next steps, in order
 
 1. Minor points the run's reviews left open: the largest `exobiology_log` answer is 68,901 characters of the 70,000 budget, and the 100-character cap on a body name does not bound it once JSON-encoded; the server instructions do not mention `find_bodies`' genus filter; `do_first` of `engineering_plan` cannot tell two entries apart that were given the same label; and the list "When the game updates" in `CLAUDE.md` does not name the schema text that states the engineer rank rule's figure.
-2. `v0.2.0` is tagged on `494e5b3` and waits as a draft release. The owner uses it for a while, makes the manual checks listed in PR #70's description, then publishes it.
-3. Choose what to build next. `docs/features.md` holds candidates, such as the data of the game's files that no tool reads yet.
+2. `plan_route`, a route plotter through Spansh, with or without neutron star boosts, is planned as cycles 50 and 51 (`docs/decisions.md`, "The route plotter, `plan_route`"). They run on the owner's word.
+3. Choose what to build after it. `docs/features.md` holds candidates, such as the data of the game's files that no tool reads yet.

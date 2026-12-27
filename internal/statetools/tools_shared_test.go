@@ -359,11 +359,15 @@ func largestPlottedRoute(t *testing.T) {
 	}
 	v.Route.Ahead, v.Route.Destination = ahead, ahead[0]
 	v.Route.DistanceLeftLY = 123456.789
+	v.Route.PlayerSystem.System = long
 	v.LoginArriving = true
 	v.Warnings = largestWarnings()
 	text, got := answerTo(t, &fakeTracker{route: v}, plottedRoute, map[string]any{"limit": commander.MaxRouteStops})
 	if n := len(rowsOf(t, got, "stops")); n != commander.MaxRouteStops {
 		t.Fatalf("the answer lists %d stops, want %d", n, commander.MaxRouteStops)
+	}
+	if got["player_system"] != long || got["on_route"] != true {
+		t.Fatalf("player_system, on_route = %v, %v; want both, as in the largest answer", got["player_system"], got["on_route"])
 	}
 	fitsBudget(t, text)
 }
@@ -465,7 +469,7 @@ func gamedataModule(code, stem, name, group, rating, mount, size string) gamedat
 
 // plottedRouteFields are the property paths plotted_route may answer with.
 var plottedRouteFields = append([]string{
-	"has_route", "plotted_at", "on_route", "jumps_left", "distance_left_ly", "scoopable_stops_left",
+	"has_route", "plotted_at", "player_system", "on_route", "jumps_left", "distance_left_ly", "scoopable_stops_left",
 	"destination", "destination.system", "destination.star_class", "destination.star_kind", "destination.scoopable", "destination.jump_ly",
 	"stops", "stops[]", "stops[].system", "stops[].star_class", "stops[].star_kind", "stops[].scoopable", "stops[].jump_ly",
 	"stops_total", "page", "next_page",
@@ -486,6 +490,7 @@ func onlyListedPlottedRoute(t *testing.T) {
 		marked("M-system", "M-starclass", "M-starcode", "M-starkind"),
 	}
 	v.Route.Destination = marked("M-destsystem", "M-destclass", "M-destcode", "M-destkind")
+	v.Route.PlayerSystem.System = "M-playersystem"
 	v.LoginArriving = true
 	v.Warnings = largestWarnings()
 	requireEveryStringMarked(t, reflect.ValueOf(v), "RouteView")
@@ -494,6 +499,7 @@ func onlyListedPlottedRoute(t *testing.T) {
 	onlyListed(t, text, got, plottedRouteFields, map[string]string{
 		"M-system": "stops[].system", "M-starclass": "stops[].star_class", "M-starkind": "stops[].star_kind",
 		"M-destsystem": "destination.system", "M-destclass": "destination.star_class", "M-destkind": "destination.star_kind",
+		"M-playersystem": "player_system",
 	})
 	for _, hidden := range []string{"M-starcode", "M-destcode"} {
 		if strings.Contains(text, hidden) {

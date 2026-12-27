@@ -372,7 +372,7 @@ The owner asked for four things found missing in use, decided the points below o
 18. **The stations' `allegiance` offers `independent`,** sent to Spansh as a missing allegiance. Its text says that construction sites, engineers' bases and prison ships have none either and can be among the rows. Beside another allegiance it is refused, with an error that says to search twice.
 19. **Every faction condition of `find_systems` describes one and the same faction, with no exception.** So `faction_states` with `factions_present` now asks for the named faction in that state, where any faction in the state was enough before. With several names, all must still be present, and at least one of them must meet all the other conditions. `controlling_faction` alone names the faction that must meet them; with `factions_present`, one of the present factions must meet them and the controlling one only has to control.
 
-**Room.** `engineering_plan` and `find_systems` cut words before they add any; each station search keeps 200 bytes of its description free for carrier access; the largest `find_systems` answer grows by at most 1,500 characters; the server instructions grow by at most 200 and stay under 3,200. The filters of point 2 put their words in the arguments' own texts and add no field to a row; `find_systems`' description may end a few bytes longer with them, under 4,000.
+**Room.** `engineering_plan` and `find_systems` cut words before they add any; each station search keeps 200 bytes of its description free for carrier access; the largest `find_systems` answer grows by at most 1,500 characters; the server instructions grow by at most 200 and stay under 3,200. The filters of point 2 put their words in the arguments' own texts; `find_systems`' description may end a few bytes longer with them, under 4,000.
 
 **What was measured on 2026-12-25,** as counts, and may rest a text:
 
@@ -448,6 +448,22 @@ The owner asked for every sort order that Spansh supports, in all six searches (
 - *Visits.* Spansh does not document what it counts as a visit, how `trending_24h` is worked out, or how far behind the figures are. Only stations with 20 or more visits in 24 hours had a `trending_24h`, 71 of 1,577. Spansh's system search was seen to be refreshed about once an hour, over one interval; its station search was not watched.
 
 **Not planned, with why:** a filter on the other fields no row shows (point 3); live activity from the game's event feed, of which the visit figures answer the most asked part.
+
+## 2026-12-27 — What the answers left out
+
+A review of all 33 tools against the rule in `CLAUDE.md`, "An answer shows what the request was matched on", found nine gaps. The owner chose to close them all ("Yes, close all 9 that way with plan 55 added to the run"):
+
+1. **`find_commodity_markets` and `find_ships_and_modules`** show on a row its government, allegiance, material trader, technology broker and the time its record was updated, each only when the call filtered on it. This replaces the limit of 2026-12-25 that the shared station filters add no field to a row.
+2. **The same two** say once the greatest age of the data that the server took, when the call gave none.
+3. **`find_bodies`** shows the hotspots of the rings that a search by ring type alone found, at most four kinds a ring with a count of the rest.
+4. **`engineering_plan`, `material_trade` and `ship_cargo`** say which ship the answer is of, by its type and id. The ship's name and ident are given only when the call names a ship, as before.
+5. **`exobiology_log`** says when a death removed unsold data from the log, and what was lost.
+6. **`stored_modules` and `materials`** count what a filter left out because the value it needs is not known, in one count for each tool that covers all its filters. The review named the rating and the cap; the owner widened it.
+7. **`plotted_route`** names the system the jumps left are counted from.
+8. **`material_trade` with a plan** counts the materials that could pay but for the plan.
+9. **`engineers`** names the kind of module that `offers` was read as.
+
+What a request fixes is not repeated on a row: the services, the one faction, the one body or the one prohibited good it asked for.
 
 ## Open items
 

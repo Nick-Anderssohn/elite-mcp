@@ -59,6 +59,19 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		namesMapped(t, search.AllRouteStyles(), routeStyleNames,
 			[]string{"beam", "fuel", "fuel_jumps", "guided", "optimistic", "pessimistic"})
 	})
+	t.Run("SystemOrder", func(t *testing.T) {
+		fields := map[search.SystemOrder]string{}
+		for by, field := range systemSortFields {
+			fields[by] = field.name
+			if (field.read == nil) != (by == search.SystemOrderDistance) {
+				t.Errorf("%s has a way to read its value: %t; every order but distance has one", by, field.read != nil)
+			}
+		}
+		namesMapped(t, search.AllSystemOrders(), fields, recordedSortableFields(t, sortableSystems))
+	})
+	t.Run("SortDirection", func(t *testing.T) {
+		namesMapped(t, search.AllSortDirections(), sortDirections, []string{"asc", "desc"})
+	})
 	t.Run("InjectionGrade", func(t *testing.T) {
 		if len(injectionStrengths) != len(search.AllInjectionGrades()) {
 			t.Errorf("%d strengths, the domain has %d grades", len(injectionStrengths), len(search.AllInjectionGrades()))

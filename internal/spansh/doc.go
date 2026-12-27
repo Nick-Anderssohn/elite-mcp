@@ -3,12 +3,14 @@
 // domain's results.
 //
 // Spansh accepts almost any request and silently ignores what it does not
-// understand, so this package guards the two ways a request can go wrong
+// understand, so this package guards the three ways a request can go wrong
 // without an error. Every filter is built by the one typed builder for its
 // kind (filters.go), in the shape verified against the live service. And no
 // value is written into a request unless Spansh's own list for that field
 // contains it: the lists are fetched on first use and kept for the life of the
-// process. The domain then checks every row of the answer.
+// process. And no search is sorted by a field but distance and a commodity's
+// price unless Spansh's list of sortable fields contains it (see "Sort
+// orders"). The domain then checks every row of the answer, and their order.
 //
 // It owns the mapping between the domain's closed sets and Spansh's strings
 // (vocab.go), and nothing else names a Spansh string.
@@ -375,6 +377,54 @@
 // Bacterium or Fungoida, replays through the service and the adapter, and its
 // copy with every row's genera edited, `genera_filter_ignored`, shows that
 // verification catches a genus filter Spansh ignored.
+//
+// # Sort orders
+//
+// Spansh skips a sort key it does not know, with status 200 and no error, and
+// sorts by the next one. So a field is asked for only while Spansh's own list
+// of sortable fields holds it, and `search` checks the order of every page.
+//
+// All of it is in `sort.go`. `systemSortFields` maps each order of a system
+// search (`search.SystemOrder`) to Spansh's field and to the way the field's key
+// is read from a row. `sortKeys` is the one place the two keys of a sort are
+// written: `[{"<field>": {"direction": "desc"}}, {"distance": {"direction":
+// "asc"}}]`, the direction asked for in the first and always nearest first in
+// the second; by distance, one key, `asc` or `desc`. It asks the list for the
+// field before it writes it, and a field the list lacks is a
+// `*search.SourceOrderMissingError`, with no search sent. A station search still
+// writes its sort from `sortRules`, and a body and a star search `nearestFirst`.
+//
+// The list is `GET /api/systems/sortable_fields`, `{"fields": [{"field":
+// "<name>", "type": "<type>"}, ...]}`: its names stand under `fields` and not
+// under `values`, so it is no value list and none of `listFields`. It is asked
+// for by the first order but distance of the process, before its search, and
+// kept by its path as the value lists are kept: one request for all callers, and
+// an answer that fails, does not decode, lists nothing or holds an entry with no
+// name is not kept. A search by distance never asks for it. A `sortableList` is
+// one kind of search's list, so that another kind can join with its own.
+//
+// What a row was sorted by, its `search.SortValue`, is read by `decodeSortValues`
+// from the key Spansh sorted by and from no other field of the row, for a search
+// by any order but distance alone, so no other search can fail on a key that
+// only sorting needs, such as `body_count` or `region`. A missing key, null, an
+// empty word and an empty list are no value; 0 is one. Spansh gives none of the
+// three control figures of a system no Power controls, so such a row has no
+// value there, whatever `search.SystemInfo` holds. A word is Spansh's own, never
+// the domain's for it; the control progress is Spansh's fraction times 100; a
+// list, `power`, gives the entry Spansh sorts by, the lowest by its bytes when
+// ascending and the highest when descending. A key of another type is a
+// `*search.SourceContractError` that names the row.
+//
+// The recorded list is `responses/sortable_fields/systems.json`, and
+// `sortedSystemCases` are the recorded sorted searches, whose rows between them
+// hold a value for each of the 25 orders. `TestEverySortableFieldIsCovered`
+// holds every field of a recorded list to be an order of each tool of its kind,
+// by the adapter's own mapping, or to stand with a reason in the table of
+// `docs/features.md`, "Sort orders of Spansh no search offers", never both and
+// never neither. `compareSortable` compares a recorded list with Spansh's of
+// today: a field an order uses that is gone is a failure, and a new field, or a
+// field with a reason that is gone, a note. A kind of search joins both by its
+// recorded list and its tools in `sortedKinds`.
 //
 // # Route plots
 //

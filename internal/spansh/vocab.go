@@ -213,9 +213,10 @@ func (r sortRule) key(commodity string) sortKey {
 }
 
 // nearestFirst is the sort by distance from the reference system, nearest
-// first: every distance sort of a station search, and the one sort of a body
-// search, a system search and a star search.
-var nearestFirst = sortRule{field: "distance", direction: "asc"}
+// first: every distance sort of a station search, the one sort of a body search
+// and a star search, and the second key of a system search by any order but
+// distance, which puts rows of one value nearest first (see sortKeys).
+var nearestFirst = sortRule{field: distanceField, direction: "asc"}
 
 // sortRules maps each sort choice the domain allows to Spansh's sort. It is
 // the one sort table. A price sort depends on the side: the cheapest first

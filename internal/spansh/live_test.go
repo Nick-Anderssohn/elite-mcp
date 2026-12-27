@@ -25,11 +25,12 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 200 calls.
+// and lookups it caches are fetched once. The suite makes about 210 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
-// for 4; the search of TestLiveCarrierDockingAccess asks for 25; and the
+// for 4; the search of TestLiveCarrierDockingAccess and the first of
+// TestLiveSortedSystems, by a number, ask for 25; and the
 // search for every faction of Sol, the search that looks for a faction's name
 // as typed when the name lookup does not offer it, and the two station market
 // searches of TestLiveStationMarket ask for 1. Later cycles add their live
@@ -1435,4 +1436,82 @@ func TestLiveRowFilters(t *testing.T) {
 				below.Total, above.Total, all.Total)
 		}
 	})
+}
+
+// TestLiveSortableFields compares each recorded list of the fields Spansh can
+// sort a kind of search by with Spansh's of today, in a subtest named for the
+// kind. A field an order uses that is gone fails it: every search by that order
+// is refused. A new field, which needs an order or a reason in
+// docs/features.md, and a field with a reason that is gone are logged.
+func TestLiveSortableFields(t *testing.T) {
+	skipUnlessLive(t)
+	for _, kind := range sortedKinds() {
+		t.Run(kind.list.kind, func(t *testing.T) {
+			c, _, ctx := liveClient(t)
+			today, err := c.sortable(ctx, kind.list)
+			if err != nil {
+				t.Fatal(err)
+			}
+			failures, notes := compareSortable(recordedSortableFields(t, kind.list), today, kind.used())
+			for _, f := range failures {
+				t.Errorf("%s: %s", kind.list, f)
+			}
+			for _, n := range notes {
+				t.Logf("%s: %s", kind.list, n)
+			}
+			t.Logf("%s: %d fields, %d of them used by an order", kind.list, len(today), len(kind.used()))
+		})
+	}
+}
+
+// TestLiveSortedSystems runs a system search from Sol by one order of each kind
+// of value, and by distance, farthest first, against the real Spansh through
+// search.Service: each must pass the service's own check of the order and have a
+// row, and each but the one by distance a row with a value. The first asks for a
+// page of 25, so that systems no Power controls, which have no value and must
+// stand last, can be among its rows. It logs how many rows have a value, and the
+// first and last of them.
+func TestLiveSortedSystems(t *testing.T) {
+	skipUnlessLive(t)
+	byNumber := sortedFromSol(11, search.SystemOrderPowerUndermining, search.SortAscending)
+	byNumber.Limit = 25
+	for _, c := range []struct {
+		name  string
+		query search.SystemQuery
+	}{
+		{"by_a_number", byNumber},
+		{"by_a_word", sortedFromSol(15, search.SystemOrderGovernment, search.SortAscending)},
+		{"by_a_list", sortedFromSol(20, search.SystemOrderPowers, search.SortDescending)},
+		{"by_a_time", sortedFromSol(50, search.SystemOrderUpdatedAt, search.SortDescending)},
+		{"by_distance_farthest_first", sortedFromSol(20, search.SystemOrderDistance, search.SortDescending)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, svc, ctx := liveClient(t)
+			page, err := svc.Systems(ctx, c.query)
+			if err != nil {
+				t.Fatalf("Systems: %v", err)
+			}
+			if len(page.Systems) == 0 {
+				t.Fatal("no rows")
+			}
+			var values []search.SortValue
+			for _, s := range page.Systems {
+				if !s.SortValue.IsNone() {
+					values = append(values, s.SortValue)
+				}
+			}
+			t.Logf("%d of %d (capped %t); from %g ly to %g ly", len(page.Systems), page.Total, page.TotalIsCapped,
+				page.Systems[0].DistanceLY, page.Systems[len(page.Systems)-1].DistanceLY)
+			if c.query.Sort.By == search.SystemOrderDistance {
+				if len(values) != 0 {
+					t.Errorf("%d rows have a value to sort by, want none by distance", len(values))
+				}
+				return
+			}
+			if len(values) == 0 {
+				t.Fatalf("no row has a value for %s", c.query.Sort.By)
+			}
+			t.Logf("%d rows have a value for %s, from %s to %s", len(values), c.query.Sort.By, values[0], values[len(values)-1])
+		})
+	}
 }

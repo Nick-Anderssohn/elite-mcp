@@ -423,7 +423,9 @@
 // `docs/features.md`, "Sort orders of Spansh no search offers", never both and
 // never neither. `compareSortable` compares a recorded list with Spansh's of
 // today: a field an order uses that is gone is a failure, and a new field, or a
-// field with a reason that is gone, a note. A kind of search joins both by its
+// field with a reason that is gone, a note; `TestLiveSortableFields` makes the
+// comparison. `TestLiveSortedSystems` asks the real Spansh for one order of each
+// kind of value. A kind of search joins the check and the comparison by its
 // recorded list and its tools in `sortedKinds`.
 //
 // # Route plots

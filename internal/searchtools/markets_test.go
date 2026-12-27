@@ -377,7 +377,7 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 		t.Errorf("sort_by default = %v, want none: it depends on what is searched for", sortBy.Default)
 	}
 	sortText, _ := propertyDescription(t, listedToolNamed(t, cs, findCommodityMarkets), "sort_by")
-	if want := fmt.Sprintf("Left out, it is %s for a named commodity; with rare_goods rows are nearest first", n.Sort.By); !strings.Contains(sortText, want) ||
+	if want := fmt.Sprintf("Left out, it is %s for a named commodity; with rare_goods rows are nearest first, unless sort_direction is descending, and price and quantity are refused there.", n.Sort.By); !strings.Contains(sortText, want) ||
 		r.Sort.By != search.SortDistance {
 		t.Errorf("sort_by text %q does not give the sorts Normalize applies, %s and %s", sortText, n.Sort.By, r.Sort.By)
 	}
@@ -437,7 +437,7 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 	// own, so their schemas are the same.
 	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
 	shared := append([]string{"reference_system", "max_distance_ly", "reference_system_only", "large_pad_only", "max_arrival_ls",
-		"location", "include_fleet_carriers", "include_settlements", "limit", "page"}, stationFilterNames()...)
+		"location", "include_fleet_carriers", "include_settlements", "limit", "page", "sort_name"}, stationFilterNames()...)
 	for _, name := range shared {
 		if !reflect.DeepEqual(props[name], stations[name]) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
@@ -446,7 +446,7 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 
 	// A market search uses every StationQuery field but the ships and
 	// modules.
-	wantProps := append(shared, "commodity", "intent", "min_quantity", "max_price_cr", "min_price_cr", "max_age_days", "sort_by", "rare_goods")
+	wantProps := append(shared, "commodity", "intent", "min_quantity", "max_price_cr", "min_price_cr", "max_age_days", "sort_by", "sort_direction", "rare_goods")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -540,10 +540,10 @@ func largestMarketAnswer(t *testing.T) (string, map[string]any) {
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
 		Market:   &search.MarketFilter{Commodity: long, Side: search.SideSell, MinQuantity: 999999999},
-		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(),
+		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(), MaxAgeDays: search.DefaultRareGoodsMaxAgeDays,
 	}
 	for i := range search.MaxLimit {
-		p.Stations = append(p.Stations, search.Station{
+		p.Stations = append(p.Stations, atItsWidest(search.Station{
 			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
 			CarrierDockingAccess: widestDockingAccess(),
@@ -551,15 +551,20 @@ func largestMarketAnswer(t *testing.T) (string, map[string]any) {
 			MarketUpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			// Both marks, so each row has rare_good and home_station.
 			Market: &search.MarketOffer{Commodity: long, BuyPrice: 999999999, SellPrice: 999999999, Supply: 999999999, Demand: 999999999, Rare: true, HomeStation: true},
-		})
+		}))
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, withCoveredFilters(map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, withEveryRowProperty(map[string]any{
 		"reference_system": long, "commodity": long, "intent": "sell", "limit": search.MaxLimit, "include_fleet_carriers": true,
 		"carrier_docking_access": []string{string(widestDockingAccess())},
 	})))
-	if rows, _ := got["stations"].([]any); len(rows) != search.MaxLimit {
+	rows, _ := got["stations"].([]any)
+	if len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
+	}
+	rowsAreAtTheirWidest(t, rows)
+	if got["max_age_days"] != float64(search.DefaultRareGoodsMaxAgeDays) {
+		t.Fatalf("max_age_days = %v, want the age the search took", got["max_age_days"])
 	}
 	return text, got
 }
@@ -727,6 +732,7 @@ func TestFindCommodityMarketsRareGoods(t *testing.T) {
 		{"refuses_intent_sell", map[string]any{"rare_goods": true, "intent": "sell"}, refusal("intent sell")},
 		{"refuses_min_price_cr", map[string]any{"rare_goods": true, "min_price_cr": 5}, refusal("min_price_cr")},
 		{"refuses_sort_by_price", map[string]any{"rare_goods": true, "sort_by": "price"}, refusal("sort_by price")},
+		{"refuses_sort_by_quantity", map[string]any{"rare_goods": true, "sort_by": "quantity", "sort_direction": "descending"}, refusal("sort_by quantity")},
 		{"names_every_argument_refused", map[string]any{
 			"rare_goods": true, "sort_by": "price", "min_price_cr": 5, "intent": "sell", "commodity": "Example Brandy", "min_quantity": 5, "max_price_cr": 5,
 		}, refusal("intent sell, min_price_cr, sort_by price")},
@@ -951,9 +957,9 @@ func TestRareGoodsTexts(t *testing.T) {
 	d := tool.Description
 	const sentences = "A row of a named commodity has rare_good true when Spansh marks the commodity as a rare good, " +
 		"and home_station true when Spansh marks the station as the one that rare good comes from. " +
-		"With rare_goods true, the search is instead for the stations that rare goods come from, nearest first: " +
+		"With rare_goods true, the search is instead for the stations that rare goods come from, nearest first by default: " +
 		"each row lists in home_rare_goods the rare goods that come from the station and meet the search, each with the price and the supply Spansh last had for it, either of which can be 0. " +
-		"commodity, min_quantity and max_price_cr then narrow the goods; intent sell, min_price_cr and sort_by price are refused. " +
+		"commodity, min_quantity and max_price_cr then narrow the goods; intent sell, min_price_cr, sort_by price and sort_by quantity are refused. " +
 		"Left out, max_age_days is 3, and 30 with rare_goods. " +
 		"Spansh holds no allocation limit: for a rare good it has the supply, demand and prices it has for any commodity and nothing more, " +
 		"and what the supply of a rare good means is not known. " +
@@ -993,8 +999,7 @@ func TestRareGoodsTexts(t *testing.T) {
 			"intent":       "buy: the player wants to buy the commodity, so find stations that sell it. sell: the player wants to sell it, so find stations that buy it. Required unless rare_goods is true; it is then left out or buy.",
 			"min_quantity": "Least stock when buying, or least demand when selling, in units. The default depends on intent, as the tool description says. With rare_goods it is the least supply Spansh last had for the rare good, with no default.",
 			"max_age_days": "How old the market data may be, in days. Older data is never shown. Left out, it is 3, and 30 with rare_goods.",
-			"sort_by":      "price: cheapest first when buying, best-paying first when selling. distance: nearest first. Left out, it is price for a named commodity; with rare_goods rows are nearest first, and price is refused.",
-			"rare_goods":   "True: find the stations that rare goods come from, nearest first, each row with the rare goods that come from it and meet commodity, min_quantity and max_price_cr, when given. Spansh marks which goods are rare and where each comes from; the server holds no list of them.",
+			"rare_goods":   "True: find the stations that rare goods come from, nearest first by default, each row with the rare goods that come from it and meet commodity, min_quantity and max_price_cr, when given. Spansh marks which goods are rare and where each comes from; the server holds no list of them.",
 		} {
 			if texts[prop] != want {
 				t.Errorf("the text of %s is %q\nwant %q", prop, texts[prop], want)
@@ -1055,29 +1060,34 @@ func largestRareGoodsAnswer(t *testing.T) (string, map[string]any) {
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
-		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(),
+		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(), MaxAgeDays: search.DefaultRareGoodsMaxAgeDays,
 	}
 	goods := make([]search.MarketOffer, search.MaxRareGoods)
 	for i := range goods {
 		goods[i] = search.MarketOffer{Commodity: long, BuyPrice: 999999999, Supply: 999999999, Rare: true, HomeStation: true}
 	}
 	for i := range search.MaxLimit {
-		p.Stations = append(p.Stations, search.Station{
+		p.Stations = append(p.Stations, atItsWidest(search.Station{
 			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
 			CarrierDockingAccess: widestDockingAccess(),
 			Services:             search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			MarketUpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			RareGoods:       goods, RareGoodsOmitted: 999999,
-		})
+		}))
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, withCoveredFilters(map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, withEveryRowProperty(map[string]any{
 		"reference_system": long, "rare_goods": true, "limit": search.MaxLimit, "include_fleet_carriers": true,
 		"carrier_docking_access": []string{string(widestDockingAccess())},
 	})))
-	if rows, _ := got["stations"].([]any); len(rows) != search.MaxLimit {
+	rows, _ := got["stations"].([]any)
+	if len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
+	}
+	rowsAreAtTheirWidest(t, rows)
+	if got["max_age_days"] != float64(search.DefaultRareGoodsMaxAgeDays) {
+		t.Fatalf("max_age_days = %v, want the age the search took", got["max_age_days"])
 	}
 	return text, got
 }

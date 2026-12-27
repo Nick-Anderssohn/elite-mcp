@@ -1,6 +1,6 @@
 {
   "name": "find_commodity_markets",
-  "description": "Finds Elite Dangerous station markets near a reference system where the player can buy or sell a commodity, best price first unless sort_by is distance: cheapest when buying, best-paying when selling. With intent buy, a row is a station that sells the commodity: price_cr is what the player pays per unit, and quantity is the station's stock. With intent sell, a row is a station that buys it: price_cr is what the player is paid per unit, and quantity is the station's demand. Left out, min_quantity is 1 when buying and 2 when selling: Spansh reports a station that does not buy the commodity as a demand of 1, so a sell row with quantity 1 means the station states no demand. The commodity is matched against Spansh's list of names, ignoring case, spaces and punctuation; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. A row of a named commodity has rare_good true when Spansh marks the commodity as a rare good, and home_station true when Spansh marks the station as the one that rare good comes from. With rare_goods true, the search is instead for the stations that rare goods come from, nearest first: each row lists in home_rare_goods the rare goods that come from the station and meet the search, each with the price and the supply Spansh last had for it, either of which can be 0. commodity, min_quantity and max_price_cr then narrow the goods; intent sell, min_price_cr and sort_by price are refused. Left out, max_age_days is 3, and 30 with rare_goods. Spansh holds no allocation limit: for a rare good it has the supply, demand and prices it has for any commodity and nothing more, and what the supply of a rare good means is not known. Frontier has said that each commander has a personal allocation of a rare good; nothing this server reads gives it. To sell a rare good, name it with intent sell. On 2026-12-11 such a search, with fleet carriers and settlements left out, found no station for any of the four rare goods tried, because no station of the other types listed a demand of 2 or more for them; that is what Spansh held that day, not a rule of the game. Market data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives market_updated_at and market_age_hours, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. The station filters, such as services, government and material_trader, must hold together with the rest; find_stations with station_name shows all three for a station. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true; carrier prices and stock change quickly, and carriers move. A fleet carrier's row says who may dock in carrier_docking_access; unknown there does not mean open. The argument of that name narrows the fleet carriers alone. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"commodity\": \"Tritium\", \"intent\": \"buy\", \"min_quantity\": 1000, \"max_distance_ly\": 50}",
+  "description": "Finds Elite Dangerous station markets near a reference system where the player can buy or sell a commodity, best price first by default: cheapest when buying, best-paying when selling. With intent buy, a row is a station that sells the commodity: price_cr is what the player pays per unit, and quantity is the station's stock. With intent sell, a row is a station that buys it: price_cr is what the player is paid per unit, and quantity is the station's demand. Left out, min_quantity is 1 when buying and 2 when selling: Spansh reports a station that does not buy the commodity as a demand of 1, so a sell row with quantity 1 means the station states no demand. The commodity is matched against Spansh's list of names, ignoring case, spaces and punctuation; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. A row of a named commodity has rare_good true when Spansh marks the commodity as a rare good, and home_station true when Spansh marks the station as the one that rare good comes from. With rare_goods true, the search is instead for the stations that rare goods come from, nearest first by default: each row lists in home_rare_goods the rare goods that come from the station and meet the search, each with the price and the supply Spansh last had for it, either of which can be 0. commodity, min_quantity and max_price_cr then narrow the goods; intent sell, min_price_cr, sort_by price and sort_by quantity are refused. Left out, max_age_days is 3, and 30 with rare_goods. Spansh holds no allocation limit: for a rare good it has the supply, demand and prices it has for any commodity and nothing more, and what the supply of a rare good means is not known. Frontier has said that each commander has a personal allocation of a rare good; nothing this server reads gives it. To sell a rare good, name it with intent sell. On 2026-12-11 such a search, with fleet carriers and settlements left out, found no station for any of the four rare goods tried, because no station of the other types listed a demand of 2 or more for them; that is what Spansh held that day, not a rule of the game. Market data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives market_updated_at and market_age_hours, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. The station filters, such as services, government and material_trader, must hold together with the rest; find_stations with station_name shows all three for a station. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true; carrier prices and stock change quickly, and carriers move. A fleet carrier's row says who may dock in carrier_docking_access; unknown there does not mean open. The argument of that name narrows the fleet carriers alone. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"commodity\": \"Tritium\", \"intent\": \"buy\", \"min_quantity\": 1000, \"max_distance_ly\": 50}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -185,7 +185,7 @@
       },
       "rare_goods": {
         "default": false,
-        "description": "True: find the stations that rare goods come from, nearest first, each row with the rare goods that come from it and meet commodity, min_quantity and max_price_cr, when given. Spansh marks which goods are rare and where each comes from; the server holds no list of them.",
+        "description": "True: find the stations that rare goods come from, nearest first by default, each row with the rare goods that come from it and meet commodity, min_quantity and max_price_cr, when given. Spansh marks which goods are rare and where each comes from; the server holds no list of them.",
         "type": "boolean"
       },
       "reference_system": {
@@ -228,7 +228,7 @@
         ]
       },
       "sort_by": {
-        "description": "price: cheapest first when buying, best-paying first when selling. distance: nearest first. Left out, it is price for a named commodity; with rare_goods rows are nearest first, and price is refused.",
+        "description": "The order of the rows. price: a row's price_cr, cheapest first when buying and best-paying first when selling, unless sort_direction says otherwise. quantity: a row's quantity, the station's stock when buying and its demand when selling. distance: nearest first, unless sort_direction is descending. Left out, it is price for a named commodity; with rare_goods rows are nearest first, unless sort_direction is descending, and price and quantity are refused there. Every order but price and distance needs sort_direction, and each row then gives in sort_value what it was sorted by. Rows for which Spansh has no value stand last in both directions. Rows with the same value are nearest first, but for rows of one price, which stand in no order of distance. Words are in the order of Spansh's own words, character by character, capitals before small letters: so government goes by Anarchy where this server says criminal. The body_ orders are of the body a station on a surface stands on; the system_ orders are of the station's system, and system is its name. system_powers goes by the one of the system's Powers that comes first in that order when ascending, and by the one that comes last when descending. real_name is a second name that Spansh has been seen to give only to some space construction sites and system colonisation ships; most stations have none. economy_share is Spansh's own figure for the economy sort_name names, and no percentage. carrier_name and carrier_docking_access are given for fleet carriers alone, so they need include_fleet_carriers. The visits_ orders and trending_24h are the figures of the argument visits. Spansh does not document what it counts as a visit, how trending_24h is worked out, or how far behind the figures are. updated_at is when Spansh's record was updated, not when a player was there. A record can be dated in the future by mistake and then comes first in descending order; updated_after leaves such records out. Keep sort_by, sort_direction and sort_name the same from page to page: a later page asked with another order skips or repeats rows.",
         "enum": [
           "distance",
           "price",
@@ -278,6 +278,18 @@
         ],
         "type": "string"
       },
+      "sort_direction": {
+        "description": "The direction of sort_by. ascending: the lowest number, the earliest time or the first word first. descending: the highest, the latest or the last first. price needs none, since it is then best first: the cheapest when buying, the best-paying when selling. With one, ascending is the cheapest first and descending the dearest first, buying or selling. Given without sort_by, it applies to the order the search has without one.",
+        "enum": [
+          "ascending",
+          "descending"
+        ],
+        "type": "string"
+      },
+      "sort_name": {
+        "description": "The economy that sort_by economy_share goes by, by its name, for example Refinery. That order needs it, and no other order takes it. It is matched against Spansh's list of economies, ignoring case, spaces and punctuation; a name the list lacks is refused, and the refusal gives the names to choose from.",
+        "type": "string"
+      },
       "station_name": {
         "description": "The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back. A fleet carrier or an on-foot settlement is found by its name only in a search that includes them.",
         "type": "string"
@@ -324,6 +336,53 @@
       "updated_after": {
         "description": "Only stations whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. It is the time of the station's whole record, which a row of find_stations gives as updated_at; the age of its market, shipyard or outfitting data is max_age_days', in the tools that have it. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused.",
         "type": "string"
+      },
+      "visits": {
+        "description": "Limits on Spansh's figures of the visits to a station, each limit on one figure; a station must meet every limit. Both ends are included, and 0 is a limit like any other: for a count, a max of 0 asks for stations with no visit in that time. A station for which Spansh gives no such figure meets no limit on it, a max alone included. Each row then gives the figures the limits name, in a visits of its own. Spansh does not document what it counts as a visit, how trending_24h is worked out, or how far behind the figures are.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "figure": {
+              "description": "The figure to limit, once in a call: visits_6h, visits_12h, visits_24h, visits_7d and visits_30d are Spansh's counts for that many hours or days, visits_all_time its count for all time, and trending_24h a figure of its own that is no count.",
+              "enum": [
+                "visits_6h",
+                "visits_12h",
+                "visits_24h",
+                "visits_7d",
+                "visits_30d",
+                "visits_all_time",
+                "trending_24h"
+              ],
+              "type": "string"
+            },
+            "max": {
+              "description": "Greatest value of the figure. A whole number, but for trending_24h, which takes fractions. Give min, max or both.",
+              "maximum": 999999999,
+              "minimum": 0,
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "min": {
+              "description": "Least value of the figure. A whole number, but for trending_24h, which takes fractions. Give min, max or both.",
+              "maximum": 999999999,
+              "minimum": 0,
+              "type": [
+                "null",
+                "number"
+              ]
+            }
+          },
+          "required": [
+            "figure"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
       }
     },
     "type": "object"
@@ -500,6 +559,9 @@
               "description": "True when Spansh marks the commodity as a rare good. Absent otherwise.",
               "type": "boolean"
             },
+            "sort_value": {
+              "description": "What the row was sorted by, given for every order that needs sort_direction: a number, in the unit the order's name gives, if any, such as ly or percent, and not rounded as the row's own property can be; a time, in UTC (RFC 3339); or Spansh's own word, such as Fortified, which can differ from the word of the arguments and of the row. Absent for any other order, and when Spansh has no value for the row."
+            },
             "system": {
               "type": "string"
             },
@@ -514,6 +576,31 @@
             "updated_at": {
               "description": "Given only when the call gives updated_after. When Spansh's record of the station was last reported, in UTC (RFC 3339). It is one time for the whole record.",
               "type": "string"
+            },
+            "visits": {
+              "description": "The figures the limits of the input's visits name, in their order. Present only when visits was given.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "figure": {
+                    "description": "The figure, as the input's visits names it.",
+                    "type": "string"
+                  },
+                  "value": {
+                    "description": "Spansh's value of the figure for the station.",
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "figure",
+                  "value"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
             }
           },
           "required": [

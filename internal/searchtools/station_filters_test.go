@@ -246,7 +246,7 @@ func TestFindStationsNewTexts(t *testing.T) {
 		d := tool.Description
 		first := "Finds Elite Dangerous stations near a reference system that offer given services, " +
 			"a material trader or technology broker of a given kind, a large landing pad, a given location, type or government, " +
-			"or that prohibit a commodity, nearest first, a station by its name, or the stations on a given body's surface. "
+			"or that prohibit a commodity, nearest first or in another order, such as by the visits Spansh counts, a station by its name, or the stations on a given body's surface. "
 		if !strings.HasPrefix(d, first) {
 			t.Errorf("the description does not start %q: %q", first, d)
 		}

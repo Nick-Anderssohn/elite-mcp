@@ -660,7 +660,7 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 	// among them.
 	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
 	shared := append([]string{"reference_system", "max_distance_ly", "reference_system_only", "large_pad_only", "max_arrival_ls",
-		"location", "include_fleet_carriers", "limit", "page"}, stationFilterNames()...)
+		"location", "include_fleet_carriers", "limit", "page", "sort_by", "sort_direction", "sort_name"}, stationFilterNames()...)
 	for _, name := range shared {
 		if !reflect.DeepEqual(props[name], stations[name]) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
@@ -760,7 +760,7 @@ func largestShipsAnswer(t *testing.T) (string, map[string]any) {
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
-		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(),
+		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(), MaxAgeDays: search.DefaultShipsAndModulesMaxAgeDays,
 	}
 	var ships []string
 	var shipOffers []search.ShipOffer
@@ -783,17 +783,17 @@ func largestShipsAnswer(t *testing.T) (string, map[string]any) {
 		})
 	}
 	for i := range search.MaxLimit {
-		p.Stations = append(p.Stations, search.Station{
+		p.Stations = append(p.Stations, atItsWidest(search.Station{
 			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
 			CarrierDockingAccess: widestDockingAccess(),
 			Services:             search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			Ships: shipOffers, ShipyardUpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			Modules: moduleOffers, ModulesOmitted: 999999, OutfittingUpdatedAt: fixedNow.Add(-99999 * time.Hour),
-		})
+		}))
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, withCoveredFilters(map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, withEveryRowProperty(map[string]any{
 		"reference_system": long, "ships": ships, "modules": modulesAsked,
 		"limit": search.MaxLimit, "include_fleet_carriers": true,
 		"carrier_docking_access": []string{string(widestDockingAccess())},
@@ -801,6 +801,10 @@ func largestShipsAnswer(t *testing.T) (string, map[string]any) {
 	rows, _ := got["stations"].([]any)
 	if len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
+	}
+	rowsAreAtTheirWidest(t, rows)
+	if got["max_age_days"] != float64(search.DefaultShipsAndModulesMaxAgeDays) {
+		t.Fatalf("max_age_days = %v, want the age the search took", got["max_age_days"])
 	}
 	row, _ := rows[0].(map[string]any)
 	if s, _ := row["ships"].([]any); len(s) != search.MaxShips {

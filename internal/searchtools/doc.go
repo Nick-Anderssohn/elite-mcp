@@ -47,10 +47,11 @@
 // # The shared station filters
 //
 // `find_stations`, `find_commodity_markets` and `find_ships_and_modules` take
-// twelve station filters from one definition, in `station_filters.go`. Eleven
+// thirteen station filters from one definition, in `station_filters.go`. Twelve
 // reach Spansh: `station_name`, `services`, `material_trader`,
 // `technology_broker`, `controlling_faction`, `government`, `allegiance`,
-// `body_name`, `station_types`, `prohibited_commodity` and `updated_after`. One
+// `body_name`, `station_types`, `prohibited_commodity`, `updated_after` and
+// `visits`. One
 // does not, since the service applies it itself: `carrier_docking_access`.
 // Each works the same beside a commodity, `rare_goods`, ships or modules, as
 // the domain has it, and a filter added there appears in the three tools. For
@@ -121,6 +122,26 @@
 // another allegiance the domain refuses it (`search.ProblemOnlyAlone`), and the
 // refusal says to search twice. The hint of an empty answer suggests more
 // values only when one can be added (`widenStationAllegiance`).
+//
+// # Visits
+//
+// `visits` is a list of limits, each with `figure`, one of
+// `search.AllVisitFigures` and required, and `min`, `max` or both, pointers with
+// the bounds 0 and `search.MaxVisits`, so a given 0 is a limit. The domain
+// refuses a limit with neither end, a figure given twice, a `min` above its
+// `max` and a fraction for a count, in words that name `visits.figure`,
+// `visits.min` or `visits.max`. The hint of an empty answer suggests only an end
+// that can move (`widenVisits`), or to leave `visits` out.
+//
+// A row of each of the three tools, one of a rare goods search too, shows in
+// `visits` the figures the limits name, in their order, each with `figure` and
+// `value`, a 0 as 0. The domain picks them (`search.Station.Visits`), and
+// `visitsOf` shows what it is given, a value as `sort_value` shows one, so a
+// call without limits has no such property. `TestVisitsOnRows` holds it.
+//
+// Spansh does not document what it counts as a visit, how `trending_24h` is
+// worked out, or how far behind the figures are. The texts of `visits` and of
+// `sort_by` say so in one sentence, and no text calls a station busy or quiet.
 //
 // # What a row was matched on
 //
@@ -288,9 +309,10 @@
 //
 // The schema of `find_stars` holds every rule the domain has but that a name of
 // a class is not blank; that of `find_stations` holds every one
-// but that `carrier_docking_access` needs `include_fleet_carriers` and that
-// `independent` is given alone in `allegiance`, which the domain refuses here as
-// in the two other station searches; `system_factions`
+// but that `carrier_docking_access` needs `include_fleet_carriers`, that
+// `independent` is given alone in `allegiance`, those of an order's direction
+// and name, and those of a limit of `visits` beyond its bounds, which the domain
+// refuses here as in the two other station searches; `system_factions`
 // has no query and resolves its system itself. `TestCheckedStart` holds the
 // rule, and `TestRefusedArgumentsReadNoJournal`,
 // `TestRefusedRoleReadsNoJournal` and the refusals of `find_commodity_markets`
@@ -527,29 +549,43 @@
 //
 // # Sort orders
 //
-// `find_systems` takes `sort_by`, an enum of `search.AllSystemOrders`, and
-// `sort_direction`, one of `search.AllSortDirections`. Left out, both, a call is
-// what it was before there were orders: nearest first. The rule for what is left
-// out and for what is refused is the domain's, in the `Normalize` of the query,
-// so an order that needs a direction and has none
-// (`search.ProblemNeedsDirection`) is refused before a journal file is read;
-// this package words the refusal. Neither argument has a default in its schema,
-// since the SDK would fill it in before the domain could tell a direction that
-// was given from one that was not: the texts state the defaults.
+// `find_systems` and the three station searches take `sort_by` and
+// `sort_direction`, one of `search.AllSortDirections`. The orders are an enum of
+// the search's own list: `search.AllSystemOrders`, and
+// `search.StationSortsFor`, 43 in `find_stations` and `find_ships_and_modules`
+// and 45 in `find_commodity_markets`, which alone has `price` and `quantity`.
+// Left out, both, a call is nearest first, but best price first for a named
+// commodity. The rule for what is left out and for what is refused is the
+// domain's, in the `Normalize` of the query, so an order that needs a direction
+// and has none (`search.ProblemNeedsDirection`) is refused before a journal file
+// is read; this package words the refusal. No argument has a default in its
+// schema, since the SDK would fill it in before the domain could tell a
+// direction that was given from one that was not: the texts state the defaults.
+//
+// The three station searches take `sort_name` too, a free string passed on as
+// typed: the name an order takes, for `economy_share` an economy, which the
+// service resolves with the call's other names. An order that takes a name is
+// refused without one (`search.ProblemNeedsName`), and a name beside any other
+// order, the default among them, is refused (`search.ProblemTakesNoName`). The
+// two refusals hold no word that is true of stations alone, since an order of
+// another search may take a name one day; the text of `sort_name` names the
+// orders that do, so it is each kind of search's own.
 //
 // A row shows `sort_value`, what it was sorted by, from the `SortValue` the
 // source gave and from no other field of the row, whenever there is one: a number
 // to twelve significant digits (`significant`), so that rows that differ show it,
 // 0.57 times 100 is 57 and a very small number is not 0; a time as `updated_at`
-// is written; and Spansh's own word, which can differ from the row's `security`
-// or `power_state`. It stands also beside the row's own property of the same
-// name. It is absent by distance and where Spansh has no value, never 0.
+// is written; and Spansh's own word, which can differ from the row's `security`,
+// `power_state` or `government`. It stands also beside the row's own property of
+// the same name. It is absent by distance and by price, and where Spansh has no
+// value, never 0.
 //
 // When the page says that the source has a value for nothing found
-// (`search.SystemPage.NoSortValueFound`), the hint says that the rows are in no
-// order of it (`noSortValueHint`), after what it says of absent factions, if
-// anything. The tool never judges it from the rows shown, since the rows with a
-// value can be those an absent faction left out.
+// (`NoSortValueFound` of a system page and of a station page), the hint says
+// that the rows are in no order of it (`noSortValueHint`), with the name of an
+// order that takes one, after what it says of absent factions or of carriers
+// left out, if anything. The tool never judges it from the rows shown, since the
+// rows with a value can be those that were left out.
 //
 // A `*search.SourceOrderMissingError`, an order whose field Spansh's list of
 // sortable fields no longer holds, gets a text of its own, `orderMissingText`,
@@ -558,10 +594,17 @@
 // player's system names the list and the field, and never the detail.
 //
 // What every sorted search shares is in `sort.go`: the argument
-// `sort_direction` and the property `sort_value`, each with one text true of
-// every search, the wording and the sentence of the hint. The orders and the
-// text of `sort_by` are the tool's own. `find_commodity_markets` has an older
-// `sort_by` of its own, `distance` or `price`, which takes no direction.
+// `sort_direction` and the property `sort_value`, the wording and the sentence
+// of the hint. The orders and the text of `sort_by` are each kind of search's
+// own. Those of the station searches are in `station_sort.go`: one `sort_by` for
+// the two tools without a commodity, and a `sort_by` and a `sort_direction` of
+// `find_commodity_markets`' own, since what is said there of every order but
+// distance is false of a price, which has a direction of its own and whose rows
+// of one value stand in no order of distance. `station_market` and every search
+// a tool makes inside itself take no order and stay nearest first.
+// `TestStationSortArguments`, `TestStationSortValue`,
+// `TestStationSortRefusals`, `TestStationNoSortValueHint` and
+// `TestStationSortTexts` hold the station searches' part.
 //
 // # Ships and modules
 //
@@ -593,7 +636,8 @@
 //
 // `find_commodity_markets` takes `rare_goods`: with it, the search
 // is for the stations Spansh marks rare goods as coming from
-// (`search.StationQuery.HomeRareGoods`), nearest first, and a row gives
+// (`search.StationQuery.HomeRareGoods`), nearest first unless the call names
+// another order, and a row gives
 // `home_rare_goods`, each good's `commodity`, `price_cr`, the price the player
 // pays, and `supply`, every figure shown when it is 0, with
 // `home_rare_goods_omitted`, and no `price_cr` or `quantity` of its own; the
@@ -621,8 +665,8 @@
 // `Normalize` applies them. The tool's own rules of the call, checked before
 // any journal file is read or anything sent, refuse a call with neither a
 // commodity nor `rare_goods` (`noMarketQuestion`), and a rare goods call that
-// gives `intent` `sell`, `min_price_cr` or `sort_by` `price`,
-// naming each it gave in one text, in that order; a commodity with no intent
+// gives `intent` `sell`, `min_price_cr`, `sort_by` `price` or `sort_by`
+// `quantity`, whose rows have no figure of either, naming each it gave in one text, in that order; a commodity with no intent
 // is the domain's to refuse, and the handler runs the domain's check of the
 // arguments, through `checkedStart`, before it reads a journal file, so that
 // call too reads none. The arguments a rare goods search refuses are one list,

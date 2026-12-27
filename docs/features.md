@@ -49,7 +49,7 @@ Every field that a row of `find_stations`, `find_commodity_markets`, `find_ships
 | `find_ships_and_modules` | `modules_omitted` | The server's own: a count of what the row leaves out. |
 | `find_bodies` | `rings_omitted` | The server's own: a count of what the row leaves out. |
 | `find_systems` | `factions_omitted`, `powers_omitted`, `conflict_progress_omitted` | The server's own: a count of what the row leaves out. |
-| `find_systems` | `sort_value` | The sort's own: what the row was sorted by, shown only because the search sorted by it. |
+| `find_stations`, `find_commodity_markets`, `find_ships_and_modules`, `find_systems` | `sort_value` | The sort's own: what the row was sorted by, shown only because the search sorted by it. |
 
 ## Sort orders of Spansh no search offers
 

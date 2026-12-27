@@ -149,7 +149,7 @@ var rowFilterSearches = []rowFilterSearch{
 		refusals: stationRefusals(),
 		hints:    stationHints(),
 		texts:    map[string]string{"station_name": stationNameText, "allegiance": stationAllegianceText, "body_name": stationBodyText},
-		says:     []string{"nearest first, a station by its name, or the stations on a given body's surface. "},
+		says:     []string{"nearest first or in another order, such as by the visits Spansh counts, a station by its name, or the stations on a given body's surface. "},
 	},
 	{
 		tool: findCommodityMarkets,
@@ -204,9 +204,9 @@ var rowFilterSearches = []rowFilterSearch{
 				"where max_price_cr is the limit. No limit when absent.",
 		},
 		says: []string{
-			"With rare_goods true, the search is instead for the stations that rare goods come from, nearest first: " +
+			"With rare_goods true, the search is instead for the stations that rare goods come from, nearest first by default: " +
 				"each row lists in home_rare_goods the rare goods that come from the station and meet the search, each with the price ",
-			"commodity, min_quantity and max_price_cr then narrow the goods; intent sell, min_price_cr and sort_by price are refused. ",
+			"commodity, min_quantity and max_price_cr then narrow the goods; intent sell, min_price_cr, sort_by price and sort_by quantity are refused. ",
 			"Left out, max_age_days is 3, and 30 with rare_goods. ",
 		},
 	},

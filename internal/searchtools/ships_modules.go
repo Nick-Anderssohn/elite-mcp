@@ -17,7 +17,7 @@ const findShipsAndModulesName = "find_ships_and_modules"
 // findShipsAndModulesDescription is what the model reads to decide when and
 // how to call the tool. Key words come first; it ends with one example call.
 // The limits it states come from package search.
-var findShipsAndModulesDescription = "Finds Elite Dangerous stations near a reference system whose shipyard sells given ships or whose outfitting sells given modules, nearest first. " +
+var findShipsAndModulesDescription = "Finds Elite Dangerous stations near a reference system whose shipyard sells given ships or whose outfitting sells given modules, nearest first by default, or by sort_by. " +
 	fmt.Sprintf("Give at least one ship in ships or one module in modules, and at most %d ships and %d modules; ", search.MaxShips, search.MaxModules) +
 	"with several, each row is one station that sells every one of them. " +
 	"Names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + ", so \"Python Mk II\" finds " + sourceName + "'s \"Python MkII\"; " + nameRefused + ". " +
@@ -60,13 +60,14 @@ const neitherShipsNorModules = "The call names no ship and no module, so there i
 	"To find stations that have a shipyard or outfitting at all, use find_stations with its services."
 
 // findShipsAndModulesInput is the tool's arguments: the shared station
-// arguments, without the settlements switch, the shared station filters, and
-// what the station must sell. max_age_days has no schema default, so that a
-// call that leaves it out can be told the age the search took (ageLimitOf): the
-// SDK would fill one in before the handler runs.
+// arguments, without the settlements switch, the shared station filters, the
+// shared order, and what the station must sell. max_age_days has no schema
+// default, so that a call that leaves it out can be told the age the search
+// took (ageLimitOf): the SDK would fill one in before the handler runs.
 type findShipsAndModulesInput struct {
 	stationArgs
 	stationFilterArgs
+	stationSortArgs
 	Ships []string `json:"ships,omitempty" jsonschema:"Ships the station's shipyard must sell; it must sell every one. Each name is matched against Spansh's ship names, ignoring case, spaces and punctuation, for example Python Mk II."`
 	// MaxShipPriceCR is one limit for every ship of the call: Ships stays a
 	// list of names. A pointer, so that a given 0 is refused and never read
@@ -88,7 +89,7 @@ type moduleArg struct {
 type findShipsAndModulesOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
 	playerLocation
-	Stations []shipsModulesRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched, or when carrier_docking_access left out every station of the page."`
+	Stations []shipsModulesRow `json:"stations" jsonschema:"The stations found, in the order asked for. Empty when nothing matched, or when carrier_docking_access left out every station of the page."`
 	ageLimitOut
 	unmappedWarnings
 	pageInfo
@@ -101,6 +102,8 @@ type findShipsAndModulesOutput struct {
 type shipsModulesRow struct {
 	stationBase
 	matchedOut
+	visitsOut
+	sortValueOut
 	Ships               []shipOfferOut   `json:"ships,omitempty" jsonschema:"The station's offer for each ship asked for, in the order asked. Absent when no ship was asked for."`
 	ShipyardUpdatedAt   string           `json:"shipyard_updated_at,omitempty" jsonschema:"When the station's shipyard data was last reported, in UTC (RFC 3339). Absent when no ship was asked for."`
 	ShipyardAgeDays     *int64           `json:"shipyard_age_days,omitempty" jsonschema:"Whole days since shipyard_updated_at. Absent when no ship was asked for, and when shipyard_updated_at lies more than five minutes in the future: the age is then unknown."`
@@ -130,7 +133,7 @@ type moduleOfferOut struct {
 // find_ships_and_modules sets, by the name an InvalidQueryError gives it, to
 // the property that sets it, for error wording. A module filter's fields are
 // named as the Props keys name them, by the list and the item property.
-var shipsModulesQueryFields = with(stationArgFields, stationFilterFields, map[string]string{
+var shipsModulesQueryFields = with(stationArgFields, stationFilterFields, stationSortFields, map[string]string{
 	"Ships":            "ships",
 	"MaxShipPrice":     "max_ship_price_cr",
 	"Modules":          "modules",
@@ -156,7 +159,7 @@ func findShipsAndModulesDef() toolkit.Def {
 		Name:        findShipsAndModulesName,
 		Description: findShipsAndModulesDescription,
 		OpenWorld:   true,
-		Props: with(stationArgProps(), stationFilterProps(), map[string]toolkit.Prop{
+		Props: with(stationArgProps(), stationFilterProps(), sortArgProps(search.StationSortsFor(false)), map[string]toolkit.Prop{
 			"ships":                {MaxItems: &maxShips},
 			"max_ship_price_cr":    priceProp(),
 			"modules":              {MaxItems: &maxModules},
@@ -213,6 +216,7 @@ func shipsModulesQuery(in findShipsAndModulesInput, updatedAfter time.Time) sear
 		q.Modules = append(q.Modules, search.ModuleFilter{Name: m.Name, Class: m.Class, Rating: m.Rating, MaxPrice: clonePtr(m.MaxPriceCR)})
 	}
 	q.MaxAgeDays = in.MaxAgeDays
+	q.Sort = in.stationSortArgs.order()
 	return q
 }
 
@@ -230,7 +234,7 @@ func shipsModulesOutput(in findShipsAndModulesInput, p search.StationPage, now t
 		Stations:         make([]shipsModulesRow, 0, len(p.Stations)), // never nil: nil encodes as null
 		ageLimitOut:      ageLimitOf(in.MaxAgeDays, p),
 		unmappedWarnings: unmappedWarnings{Warnings: warnings},
-		pageInfo:         pageInfoOf(p, widenShipsAndModules(in)),
+		pageInfo:         pageInfoOf(p, widenShipsAndModules(in), in.stationSortArgs.order()),
 	}
 	ships, modules := len(in.Ships) > 0, len(in.Modules) > 0
 	for i, st := range p.Stations {
@@ -249,7 +253,9 @@ func shipsModulesOutput(in findShipsAndModulesInput, p search.StationPage, now t
 // were asked for and its module part when modules were. in are the call's
 // arguments, read for the filters the station was matched on.
 func shipsModulesRowOf(st search.Station, in findShipsAndModulesInput, ships, modules bool, now time.Time) shipsModulesRow {
-	row := shipsModulesRow{stationBase: stationBaseOf(st), matchedOut: in.matchedOn(st)}
+	row := shipsModulesRow{
+		stationBase: stationBaseOf(st), matchedOut: in.matchedOn(st), visitsOut: visitsOf(st), sortValueOut: sortValueOf(st.SortValue),
+	}
 	if ships {
 		for _, o := range st.Ships {
 			row.Ships = append(row.Ships, shipOfferOut{Name: o.Name, PriceCR: clonePtr(o.Price)})

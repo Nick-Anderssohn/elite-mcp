@@ -86,6 +86,8 @@ func rowFieldArguments() []fieldArgument {
 			{"planetary", "location"},
 			{"carrier_docking_access", "carrier_docking_access"},
 			{"carrier_record_updated_at", "updated_after"},
+			{"visits.figure", "visits"},
+			{"visits.value", "visits"},
 		}...)
 	}
 	add("find_stations", [][2]string{

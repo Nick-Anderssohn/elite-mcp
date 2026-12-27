@@ -132,5 +132,6 @@ Plans and designs must spell out module boundaries, which module owns which data
 - **Inara is out of scope.** Do not call Inara's API and do not scrape the site.
 - **`pilotso11/ed-mcp` is a reference only.** Read it to learn how something is done. If any code or fixture is copied from it, credit it and keep its MIT notice.
 - **No personal data in the repo.** No commander name, account id, ship name, visited system or real journal line may appear in code, fixtures, docs or commit messages. Build test fixtures by hand or scrub them.
+- **An answer shows what the request was matched on.** A tool's answer returns the data that has a strong tie to the request: above all the actual value where the request leaves it open, as behind a minimum, a maximum or a filter that takes any of several values. It does not repeat a value the request already fixes, and it is not filled with data the request has nothing to do with.
 - **Never merge into `main`.** The owner merges the standing PR.
 - **Never commit `plans/`.** It is git-ignored on purpose. `docs/plans/` holds the plans of the newest finished run, the models for the next; its README keeps a row for every cycle and the commit to read an older plan at.

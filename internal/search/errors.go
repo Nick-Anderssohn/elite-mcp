@@ -396,8 +396,10 @@ func (e *RouteBusyError) Error() string {
 // PlotError is every error of a call about a plot the source has given an id
 // for. Err says what is wrong: ErrNoSuchPlot; a *NoRouteError; a
 // *SourceUnavailableError, when the source did not answer; a
-// *SourceContractError, when its answer cannot be read or fails the check; or
-// another error of the source's.
+// *SourceContractError, when its answer cannot be read or fails the check; an
+// *UnreadablePlotError around one of those two, when the answer says that the
+// plot has ended and cannot be read beyond that; or another error of the
+// source's.
 type PlotError struct {
 	PlotID string
 	Err    error

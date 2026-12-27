@@ -337,6 +337,26 @@ func asStartError(err error) (*RouteStartError, bool) {
 	return e, ok
 }
 
+// UnreadablePlotError reports that the source said that a plot has ended, and
+// that the rest of its answer cannot be read. Such a plot no longer runs, which
+// Err, the cause, does not say by itself.
+type UnreadablePlotError struct {
+	Err error
+}
+
+func (e *UnreadablePlotError) Error() string {
+	return "a plot has ended, and its answer cannot be read: " + e.Err.Error()
+}
+
+func (e *UnreadablePlotError) Unwrap() error { return e.Err }
+
+// hasEnded reports whether err, of a question after a plot, says that the plot
+// has ended.
+func hasEnded(err error) bool {
+	var e *UnreadablePlotError
+	return errors.As(err, &e)
+}
+
 // RouteBusyReason says what holds a new route back. It is a closed set.
 type RouteBusyReason string
 

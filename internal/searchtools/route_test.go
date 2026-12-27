@@ -848,6 +848,8 @@ func TestRouteErrorWording(t *testing.T) {
 		{"no_route", ofAPlot(&search.NoRouteError{From: "Example A", To: "Example B", Reason: "Could not generate route"}),
 			[]string{plotID, `from "Example A" to "Example B"`, `"Could not generate route"`, "another route_style", "longer jump range"}, nil},
 		{"no_route_and_no_more_known", ofAPlot(&search.NoRouteError{}), []string{plotID, "Spansh found no route. "}, []string{`""`, "reason"}},
+		{"an_ended_plot_too_large", ofAPlot(&search.UnreadablePlotError{Err: &search.SourceUnavailableError{}}), []string{plotID, "too large"}, []string{"shortly"}},
+		{"an_ended_plot_that_breaks_its_contract", ofAPlot(&search.UnreadablePlotError{Err: &search.SourceContractError{Detail: "secret"}}), []string{plotID, "does not match the search"}, []string{"secret"}},
 		{"a_broken_contract", ofAPlot(&search.SourceContractError{Detail: "secret"}), []string{plotID, "does not match the search"}, []string{"secret"}},
 		{"another_error_on_a_plot", ofAPlot(errors.New("secret")), []string{plotID, "stays good"}, []string{"secret"}},
 		{"the_lookup_not_answered", &search.SourceUnavailableError{RetryLater: true}, []string{"no route was asked for", "shortly"}, nil},

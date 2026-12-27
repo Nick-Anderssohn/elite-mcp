@@ -139,7 +139,9 @@ type Source interface {
 	// RoutePlot asks after the plot of id, which is a ValidPlotID, once, and
 	// does not wait for it to end. It decides PlotNoRoute before it reads any
 	// stop, and gives a finished route with every stop and its whole echo. An
-	// id the source does not know is PlotNotKnown, and no error.
+	// id the source does not know is PlotNotKnown, and no error. When the
+	// answer shows that the plot has ended and cannot be read beyond that, the
+	// error is an *UnreadablePlotError, since such a plot holds no other back.
 	RoutePlot(ctx context.Context, id string) (RoutePlot, error)
 }
 

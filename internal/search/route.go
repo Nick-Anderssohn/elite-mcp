@@ -507,7 +507,8 @@ func (s *Service) plotFor(ctx context.Context, req RouteRequest) (string, error)
 			busy := busyWith(BusyRunning, other.id, other.request)
 			// Once it has ended it is off the record, so each turn deals
 			// with another plot.
-			if p, err := s.askPlot(ctx, other.id); err != nil || p.State == PlotRunning {
+			p, err := s.askPlot(ctx, other.id)
+			if err != nil && !hasEnded(err) || err == nil && p.State == PlotRunning {
 				return "", busy
 			}
 		default:
@@ -575,6 +576,9 @@ func (s *Service) awaitPlot(ctx context.Context, id string, accepted bool) (Rout
 func (s *Service) askPlot(ctx context.Context, id string) (RoutePlot, error) {
 	p, err := s.src.RoutePlot(ctx, id)
 	if err != nil {
+		if hasEnded(err) {
+			s.plots.ended(id)
+		}
 		return RoutePlot{}, err
 	}
 	switch p.State {

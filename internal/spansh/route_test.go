@@ -2,6 +2,7 @@ package spansh
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"math"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/upstream"
 )
 
 // recordedPlot is the id of the plot of the recorded set, and plotPath the
@@ -379,8 +381,34 @@ func TestQuestionAfterPlotFails(t *testing.T) {
 	}
 }
 
+// TestPlotAnswerTooLarge checks that an answer over the size cap says that the
+// plot has ended, and that asking again will not help.
+func TestPlotAnswerTooLarge(t *testing.T) {
+	r := newReplay(t)
+	r.answerGet(t, plotPath, "", file(200, "route_plots/finished.json"))
+	http := upstream.New(upstream.Options{UserAgent: "elite-mcp-test", Clock: instantClock{}, MaxBodyBytes: 64})
+	p, err := New(http, r.srv.URL()+"/").RoutePlot(context.Background(), recordedPlot)
+	if asUnavailable(t, err).RetryLater {
+		t.Errorf("error %v says to try later", err)
+	}
+	wantEnded(t, err, true)
+	if !reflect.DeepEqual(p, search.RoutePlot{}) {
+		t.Errorf("%+v returned with the error", p)
+	}
+}
+
+// wantEnded checks whether err says that the plot asked after has ended.
+func wantEnded(t *testing.T, err error, want bool) {
+	t.Helper()
+	var ended *search.UnreadablePlotError
+	if got := errors.As(err, &ended); got != want {
+		t.Errorf("error %v says that the plot has ended: %t, want %t", err, got, want)
+	}
+}
+
 // TestBrokenPlotAnswers checks that an answer that cannot be read whole is a
-// contract error with nothing beside it.
+// contract error with nothing beside it, and says that the plot has ended
+// exactly when the answer does.
 func TestBrokenPlotAnswers(t *testing.T) {
 	for file, detail := range map[string]string{
 		"finished_without_jumps":     "jumps",
@@ -390,6 +418,7 @@ func TestBrokenPlotAnswers(t *testing.T) {
 		t.Run(file, func(t *testing.T) {
 			p, err := newReplay(t).asked(t, file)
 			wantDetail(t, asContract(t, err), detail)
+			wantEnded(t, err, file != "unknown_state")
 			if !reflect.DeepEqual(p, search.RoutePlot{}) {
 				t.Errorf("%+v returned with the error", p)
 			}
@@ -430,6 +459,7 @@ func TestBrokenPlotAnswers(t *testing.T) {
 		"a_jump_with_the_id_0":       {edits{{`"id64": "9467047454097"`, `"id64": "0"`}}, "not the id of a system"},
 		"a_jump_without_its_neutron": {edits{{`"has_neutron": false,`, ``}}, "entry 0 has no has_neutron"},
 		"no_time_it_ended":           {edits{{`"updated_at": "2026-12-26T21:51:52"`, `"updated_at": null`}}, "does not say when it ended"},
+		"a_time_of_another_shape":    {edits{{`"updated_at": "2026-12-26T21:51:52"`, `"updated_at": 5`}}, "does not decode"},
 		"not_JSON":                   {edits{{recorded, `{`}}, "does not decode"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -437,6 +467,7 @@ func TestBrokenPlotAnswers(t *testing.T) {
 			if ce := asContract(t, err); !strings.Contains(ce.Error(), c.why) {
 				t.Errorf("error %q does not mention %q", ce, c.why)
 			}
+			wantEnded(t, err, name != "no_state" && name != "not_JSON")
 			if !reflect.DeepEqual(p, search.RoutePlot{}) {
 				t.Errorf("%+v returned with the error", p)
 			}

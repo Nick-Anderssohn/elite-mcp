@@ -408,6 +408,11 @@
 // answers an unknown id; `TestLiveUnknownPlot` asks the real one. Any other
 // failure is read as a search's is.
 //
+// An answer that shows the plot to have ended and cannot be read beyond that
+// gives its error inside a `*search.UnreadablePlotError`: one that is
+// `completed` and breaks the contract, and one over the size cap, since the
+// answer on a plot that runs is short.
+//
 // `decodeRoutePlot` reads the answer (route_decode.go) by its `state`:
 // `unstarted` and `started` run, `completed` has ended, and any other, or none,
 // is a `*search.SourceContractError`. Of an ended plot, `incomplete` is read

@@ -448,8 +448,9 @@ func TestAnotherRouteWhileOneRuns(t *testing.T) {
 		})
 	}
 	for name, answer := range map[string]error{
-		"no_answer":         noAnswer(),
-		"unreadable_answer": &search.SourceContractError{Detail: "not JSON"},
+		"no_answer":           noAnswer(),
+		"unreadable_answer":   &search.SourceContractError{Detail: "not JSON"},
+		"too_large_an_answer": &search.SourceUnavailableError{Err: errors.New("too large")},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p, _ := begin(t)
@@ -459,6 +460,44 @@ func TestAnotherRouteWhileOneRuns(t *testing.T) {
 			p.wantStarts(t, 1)
 		})
 	}
+
+	// A plot that has ended holds nothing back, also when what the source says
+	// of it cannot be read.
+	unreadable := &search.UnreadablePlotError{Err: &search.SourceContractError{Detail: "no jumps"}}
+	endUnreadably := func(p *plotter) {
+		runs := p.plot
+		p.plot = func(ctx context.Context, id string) (search.RoutePlot, error) {
+			if id == "plot-Maia" {
+				return search.RoutePlot{}, unreadable
+			}
+			return runs(ctx, id)
+		}
+	}
+	t.Run("has_ended_and_cannot_be_read", func(t *testing.T) {
+		p, _ := begin(t)
+		endUnreadably(p)
+		r, err := p.svc.PlanRoute(ctx, routeTo("Colonia"))
+		wantStill(t, r, err, "plot-Colonia")
+		p.wantStarts(t, 2)
+	})
+	t.Run("was_seen_to_have_ended_and_cannot_be_read", func(t *testing.T) {
+		p, _ := begin(t)
+		endUnreadably(p)
+		_, err := p.svc.CollectRoute(ctx, search.RoutePlotQuery{PlotID: "plot-Maia"})
+		if cause := wantPlotError(t, err, "plot-Maia"); !isContract(cause) {
+			t.Errorf("cause = %v, want a contract error", cause)
+		}
+		// It is off the record, so the next start does not ask after it.
+		p.plot = func(_ context.Context, id string) (search.RoutePlot, error) {
+			if id == "plot-Maia" {
+				t.Error("the source was asked again after a plot that has ended")
+			}
+			return search.RoutePlot{State: search.PlotRunning}, nil
+		}
+		r, err := p.svc.PlanRoute(ctx, routeTo("Colonia"))
+		wantStill(t, r, err, "plot-Colonia")
+		p.wantStarts(t, 2)
+	})
 }
 
 // TestSameRouteAgain is D5.
@@ -1073,6 +1112,7 @@ func TestRouteErrorTexts(t *testing.T) {
 		{&search.RouteBusyError{Reason: search.BusyRunning, PlotID: "Secret", From: "Secret", To: "Secret"}, "running", nil},
 		{&search.PlotError{PlotID: "Secret", Err: cause}, "the cause", cause},
 		{&search.PlotError{PlotID: "Secret", Err: search.ErrNoSuchPlot}, "no such plot", search.ErrNoSuchPlot},
+		{&search.UnreadablePlotError{Err: cause}, "has ended, and its answer cannot be read: the cause", cause},
 		{&search.NoRouteError{From: "Secret", To: "Secret", Reason: "Secret"}, "no route", nil},
 	} {
 		text := tc.err.Error()

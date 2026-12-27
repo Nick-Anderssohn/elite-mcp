@@ -152,8 +152,9 @@ func missingKey(row any) string {
 }
 
 // decodeRoutePlot decodes the answer to a question after a plot. An answer
-// that cannot be read is a *search.SourceContractError. Its detail holds no
-// system, figure or id.
+// that cannot be read is a *search.SourceContractError, inside a
+// *search.UnreadablePlotError when the answer says that the plot has ended. Its
+// detail holds no system, figure or id.
 //
 // Whether the plot found a route is read before its jumps and its echo are: of
 // a plot without one, the jumps are never decoded. The echo of a plot that
@@ -161,17 +162,31 @@ func missingKey(row any) string {
 func decodeRoutePlot(data []byte) (search.RoutePlot, error) {
 	var answer plotAnswer
 	if err := json.Unmarshal(data, &answer); err != nil {
-		return search.RoutePlot{}, contractError("the answer on a route plot does not decode", err)
+		broken := contractError("the answer on a route plot does not decode", err)
+		// A key of another shape than expected leaves the state readable.
+		if answer.State == stateCompleted {
+			return search.RoutePlot{}, &search.UnreadablePlotError{Err: broken}
+		}
+		return search.RoutePlot{}, broken
 	}
 	echo, echoErr := decodeEcho(answer.Parameters)
 	switch answer.State {
 	case stateUnstarted, stateStarted:
 		return search.RoutePlot{State: search.PlotRunning, Request: echo}, nil
 	case stateCompleted:
+		p, err := decodeEndedPlot(answer, echo, echoErr)
+		if err != nil {
+			return search.RoutePlot{}, &search.UnreadablePlotError{Err: err}
+		}
+		return p, nil
 	default:
 		return search.RoutePlot{}, contractError(fmt.Sprintf("a route plot is in the state %q, which is not known", answer.State), nil)
 	}
+}
 
+// decodeEndedPlot reads the answer on a plot that has ended. echo and echoErr
+// are what decodeEcho gave for its parameters.
+func decodeEndedPlot(answer plotAnswer, echo search.RouteRequest, echoErr error) (search.RoutePlot, error) {
 	if isNull(answer.Result) {
 		return search.RoutePlot{}, contractError("a finished route plot has no result", nil)
 	}

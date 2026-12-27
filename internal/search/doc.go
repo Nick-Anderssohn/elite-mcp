@@ -681,10 +681,12 @@
 // One plot at a time: a source is a free service, and `routePlots`, in memory
 // only, holds which plots count as running. A plot does from when the service
 // started it, or asked after it by id and was told that it runs, until an answer
-// says that it ended, with a route or without, or that there is no such plot;
-// and at the longest for ten minutes from when it was first known, or last
-// started. A start without an answer yet counts, and one whose answer was lost
-// counts for five minutes. While one counts, a call for
+// says that it ended, with a route or without, or that there is no such plot; an
+// answer that says it ended and cannot be read beyond that, an
+// `*UnreadablePlotError`, is one of these, and any other error is not; and at
+// the longest for ten minutes from when it was first known, or last started. A
+// start without an answer yet counts, and one whose answer was lost counts for
+// five minutes. While one counts, a call for
 //
 //   - the same route (same systems, settings and figures, by the comparison an
 //     echo is checked with) starts nothing: it waits for that plot, or shares the

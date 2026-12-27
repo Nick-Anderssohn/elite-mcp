@@ -134,7 +134,8 @@ var errNotAPlotID = errors.New("spansh: the plot id does not have the shape of o
 
 // RoutePlot implements search.Source: it asks once after the plot of id. An id
 // that is not a search.ValidPlotID sends no request. A 404 is
-// search.PlotNotKnown and no error.
+// search.PlotNotKnown and no error. An answer that is too large is of a plot
+// that has ended, since that of one that runs is short.
 func (c *Client) RoutePlot(ctx context.Context, id string) (search.RoutePlot, error) {
 	if !search.ValidPlotID(id) {
 		return search.RoutePlot{}, errNotAPlotID
@@ -145,7 +146,12 @@ func (c *Client) RoutePlot(ctx context.Context, id string) (search.RoutePlot, er
 		if errors.As(err, &status) && status.Code == statusNotFound {
 			return search.RoutePlot{State: search.PlotNotKnown}, nil
 		}
-		return search.RoutePlot{}, failure("the question after a route plot", err)
+		failed := failure("the question after a route plot", err)
+		var tooLarge *upstream.TooLargeError
+		if errors.As(err, &tooLarge) {
+			failed = &search.UnreadablePlotError{Err: failed}
+		}
+		return search.RoutePlot{}, failed
 	}
 	return decodeRoutePlot(raw)
 }

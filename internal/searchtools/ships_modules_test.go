@@ -167,7 +167,7 @@ func TestFindShipsAndModulesBuildsQuery(t *testing.T) {
 			if q.MaxDistanceLY != 0 || q.MaxArrivalLS != 0 || q.LargePadOnly || q.IncludeFleetCarriers || q.IncludeSettlements {
 				t.Errorf("query has a filter that was not asked for: %+v", q)
 			}
-			if q.Services != nil || q.MaterialTraders != nil || q.TechBrokers != nil || q.Market != nil || q.Sort != "" {
+			if q.Services != nil || q.MaterialTraders != nil || q.TechBrokers != nil || q.Market != nil || q.Sort.By != "" {
 				t.Errorf("query asks about services, a market or a sort: %+v", q)
 			}
 		}},

@@ -2,6 +2,7 @@ package search
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,33 +12,45 @@ import (
 // This file holds what every sorted search shares: the shape of an order, the
 // rule for its default and its refusals, the value a row was sorted by, and
 // the check that a page is in order. Which orders a search has is a list of
-// that kind of search's own, such as SystemOrder in vocab.go.
+// that kind of search's own, such as SystemOrder and StationSort in vocab.go.
 
 // SortOrder is the order of a search's rows: what they are sorted by, one of
 // the orders O of one kind of search, and which way.
 type SortOrder[O ~string] struct {
 	By        O             // empty means the search's default
 	Direction SortDirection // empty means the order's own, for one that has its own
+	// Name says which one, for an order that takes a name, as economy_share of
+	// a station search takes an economy, and is empty for any other. A caller
+	// writes it as it likes; Service replaces it with the source's exact
+	// spelling before searching.
+	Name string
 }
 
 // orderRules are what one kind of search says of its orders, for normalize.
 type orderRules[O ~string] struct {
 	all       []O // the closed list
 	byDefault O   // the order of a query that names none
-	// own is the direction an order has when the query gives none, or empty
-	// for one that needs a direction.
+	// own is the direction an order of all has when the query gives none, or
+	// empty for one that needs a direction.
 	own func(O) SortDirection
+	// names is the open vocabulary the name an order of all takes is of, or
+	// empty for one that takes no name.
+	names func(O) OpenVocabulary
 }
 
 // normalize returns o with its defaults filled in: the search's own order when
 // it names none, and the direction of an order that has one of its own when it
-// gives none. field is the query field that holds o, by its Go name.
+// gives none. The name's surrounding spaces are removed, and a blank one is
+// none. field is the query field that holds o, by its Go name.
 //
 // Rejected: an order outside the search's list and a direction outside
-// AllSortDirections (ProblemNotInSet, for field.By and field.Direction), and an
+// AllSortDirections (ProblemNotInSet, for field.By and field.Direction); an
 // order that needs a direction and has none (ProblemNeedsDirection, for
 // field.By, with field.Direction in Other): a guessed one would answer "the
-// highest" with the lowest.
+// highest" with the lowest; an order that takes a name and has none
+// (ProblemNeedsName); and a name beside an order that takes none, also when the
+// query names no order (ProblemTakesNoName). The last two are for field.By,
+// whose value is the order the search would have, with field.Name in Other.
 func (o SortOrder[O]) normalize(field string, rules orderRules[O]) (SortOrder[O], error) {
 	n := o
 	if n.By == "" {
@@ -55,7 +68,29 @@ func (o SortOrder[O]) normalize(field string, rules orderRules[O]) (SortOrder[O]
 	if !slices.Contains(AllSortDirections(), n.Direction) {
 		return SortOrder[O]{}, invalid(field+".Direction", ProblemNotInSet, string(n.Direction))
 	}
+	n.Name = strings.TrimSpace(o.Name)
+	switch takesName := rules.names(n.By) != ""; {
+	case takesName && n.Name == "":
+		return SortOrder[O]{}, invalidWith(field+".By", ProblemNeedsName, string(n.By), field+".Name")
+	case !takesName && n.Name != "":
+		return SortOrder[O]{}, invalidWith(field+".By", ProblemTakesNoName, string(n.By), field+".Name")
+	}
 	return n, nil
+}
+
+// resolveSortName replaces the name of o, a normalised order, with the source's
+// own spelling, through r with the call's other names, from the vocabulary that
+// names gives for the order. It fetches no list for an order with no name.
+func resolveSortName[O ~string](ctx context.Context, r *nameResolver, o *SortOrder[O], names func(O) OpenVocabulary) error {
+	if o.Name == "" {
+		return nil
+	}
+	found, err := r.names(ctx, names(o.By), []string{o.Name})
+	if err != nil {
+		return err
+	}
+	o.Name = found[0]
+	return nil
 }
 
 // systemOrderRules are the orders of a system search: by distance unless the
@@ -71,7 +106,34 @@ func systemOrderRules() orderRules[SystemOrder] {
 			}
 			return ""
 		},
+		names: func(SystemOrder) OpenVocabulary { return "" },
 	}
+}
+
+// stationOrderRules are the orders of a station search whose market part is
+// market, nil for none: those of StationSortsFor, by price unless the query
+// names another with a market part, and by distance without one. Two have a
+// direction of their own: distance, nearest first, and price, best first, which
+// is the cheapest when buying and the best-paying when selling.
+func stationOrderRules(market *MarketFilter) orderRules[StationSort] {
+	rules := orderRules[StationSort]{
+		all:       StationSortsFor(market != nil),
+		byDefault: SortDistance,
+		own: func(s StationSort) SortDirection {
+			switch {
+			case s == SortPrice && market.Side == SideSell:
+				return SortDescending
+			case s == SortPrice, s == SortDistance:
+				return SortAscending
+			}
+			return ""
+		},
+		names: StationSort.NameVocabulary,
+	}
+	if market != nil {
+		rules.byDefault = SortPrice
+	}
+	return rules
 }
 
 // sortValueKind is what a SortValue holds.

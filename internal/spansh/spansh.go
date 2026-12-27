@@ -1005,7 +1005,7 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 	if loc.filter {
 		f.IsPlanetary = flagIs(loc.planetary)
 	}
-	choice := sortChoice{sort: q.Sort}
+	choice := sortChoice{sort: q.Sort.By}
 	commodity := ""
 	if q.Market != nil {
 		if f.Market, f.MarketUpdatedAt, err = c.marketFilters(ctx, q); err != nil {

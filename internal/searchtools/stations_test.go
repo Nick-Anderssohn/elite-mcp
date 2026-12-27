@@ -668,7 +668,11 @@ func TestSchemaComesFromDomain(t *testing.T) {
 		// second one is added, find_stations needs a sort property.
 		var accepted []search.StationSort
 		for _, s := range search.AllStationSorts() {
-			if _, err := (search.StationQuery{ReferenceSystem: "Sol", Sort: s}).Normalize(); err == nil {
+			order := search.SortOrder[search.StationSort]{By: s, Direction: search.SortAscending}
+			if s.NameVocabulary() != "" {
+				order.Name = "Refinery"
+			}
+			if _, err := (search.StationQuery{ReferenceSystem: "Sol", Sort: order}).Normalize(); err == nil {
 				accepted = append(accepted, s)
 			}
 		}

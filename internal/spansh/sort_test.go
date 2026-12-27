@@ -15,6 +15,10 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/upstream"
 )
 
+// nearestStations is the order of a station search that names none and has no
+// market part, as search.Service hands it on.
+var nearestStations = search.SortOrder[search.StationSort]{By: search.SortDistance, Direction: search.SortAscending}
+
 // systemOrder is an order of a system search.
 func systemOrder(by search.SystemOrder, d search.SortDirection) search.SortOrder[search.SystemOrder] {
 	return search.SortOrder[search.SystemOrder]{By: by, Direction: d}

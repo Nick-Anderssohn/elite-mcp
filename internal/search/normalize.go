@@ -11,8 +11,11 @@ import (
 // never changes q or the slices and market part q holds.
 //
 // Defaults: the reference system's surrounding spaces are removed; an empty
-// Location is LocationAny; an empty Sort is SortPrice with a market part and
-// SortDistance without one; a Limit of 0 is DefaultLimit; repeated values in
+// Location is LocationAny; a Sort with no By is by price with a market part and
+// by distance without one; by distance with no Direction it is nearest first,
+// and by price best first, the cheapest when buying and the best-paying when
+// selling; the surrounding spaces of its Name are removed, and a blank one is
+// none; a Limit of 0 is DefaultLimit; repeated values in
 // Services, MaterialTraders, TechBrokers, Governments, StationTypes and
 // CarrierDockingAccesses are dropped, keeping the first. Fleet carriers and
 // settlements stay left out unless the query includes them. The prohibited
@@ -31,13 +34,18 @@ import (
 // beside another (ProblemOnlyAlone), both for Allegiances; a docking access
 // outside AllCarrierDockingAccesses (ProblemNotInSet), and any docking access
 // without IncludeFleetCarriers (ProblemNeedsFleetCarriers, with the first one
-// given), both for CarrierDockingAccesses.
+// given), both for CarrierDockingAccesses; a Sort by an order this query cannot be sorted by (see
+// StationSortsFor) or in a direction outside AllSortDirections
+// (ProblemNotInSet, for Sort.By or Sort.Direction), by one that needs a
+// direction and has none (ProblemNeedsDirection), by one that takes a name and
+// has none (ProblemNeedsName), and a name beside any other
+// (ProblemTakesNoName).
 //
 // With a market part: the commodity's surrounding spaces are removed; a
 // MinQuantity of 0 is the side's DefaultMinQuantity; a MaxAgeDays of 0 is
-// DefaultMarketMaxAgeDays. Without one, SortPrice is rejected, because there
-// is no price to sort by. A MaxPrice or MinPrice outside MinPriceCR to
-// MaxPriceCR is rejected, a given 0 among them, and so is the one that
+// DefaultMarketMaxAgeDays. Without one, a sort by price or by quantity is
+// rejected, because there is neither to sort by. A MaxPrice or MinPrice outside
+// MinPriceCR to MaxPriceCR is rejected, a given 0 among them, and so is the one that
 // belongs to the other side (ProblemWrongSide, with the right one in Other).
 // A price limit has no default.
 //
@@ -55,9 +63,9 @@ import (
 // With HomeRareGoods: a MaxAgeDays of 0 is DefaultRareGoodsMaxAgeDays.
 // HomeRareGoods together with a market part, ships or modules is rejected,
 // for the field HomeRareGoods: each kind of data has its own age limit. It
-// has no market part, so its sort is by distance, and SortPrice is rejected
-// by the rule above. Its RareGood is copied, the commodity's surrounding
-// spaces removed, and one that gives nothing is none; a negative MinQuantity
+// has no market part, so its sort is by distance unless the query names
+// another, and one by price or by quantity is rejected by the rule above. Its
+// RareGood is copied, the commodity's surrounding spaces removed, and one that gives nothing is none; a negative MinQuantity
 // and a MaxPrice outside MinPriceCR to MaxPriceCR are rejected, and so is a
 // RareGood without HomeRareGoods (ProblemNeedsOther). Its MinQuantity has no
 // default.
@@ -180,16 +188,9 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 		}
 	}
 
-	if n.Sort == "" {
-		n.Sort = SortDistance
-		if n.Market != nil {
-			n.Sort = SortPrice
-		}
+	if n.Sort, err = q.Sort.normalize("Sort", stationOrderRules(n.Market)); err != nil {
+		return StationQuery{}, err
 	}
-	if !slices.Contains(AllStationSorts(), n.Sort) || (n.Sort == SortPrice && n.Market == nil) {
-		return StationQuery{}, invalid("Sort", ProblemNotInSet, string(q.Sort))
-	}
-
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
 		return StationQuery{}, err
 	}
@@ -493,8 +494,9 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 // undermining outside 0 to MaxControlFigure; a NaN or infinite one; a least
 // above the most of its pair (ProblemLeastAboveMost, for the least, with the
 // most in Other); a Sort by an order outside AllSystemOrders or in a direction
-// outside AllSortDirections, and one by any order but distance with no direction
-// (ProblemNeedsDirection, for Sort.By, with Sort.Direction in Other); a negative
+// outside AllSortDirections, one by any order but distance with no direction
+// (ProblemNeedsDirection, for Sort.By, with Sort.Direction in Other), and one
+// with a name, which no system order takes (ProblemTakesNoName); a negative
 // page; a limit outside 0 to MaxLimit. An empty StationService is none.
 //
 // The first problem found is returned as an *InvalidQueryError.

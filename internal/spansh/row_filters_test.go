@@ -566,7 +566,7 @@ func TestRowFiltersNotFromServiceAreRefused(t *testing.T) {
 	c := seededClient(t)
 	for name, build := range map[string]func() error{
 		"stations_updated_after": func() error {
-			_, _, err := c.stationSearch(ctx, search.StationQuery{ReferenceSystem: "Sol", Sort: search.SortDistance, Location: search.LocationAny, UpdatedAfter: recordsSince})
+			_, _, err := c.stationSearch(ctx, search.StationQuery{ReferenceSystem: "Sol", Sort: nearestStations, Location: search.LocationAny, UpdatedAfter: recordsSince})
 			return err
 		},
 		"bodies_updated_after": func() error {
@@ -582,7 +582,7 @@ func TestRowFiltersNotFromServiceAreRefused(t *testing.T) {
 			return err
 		},
 		"body_without_an_id": func() error {
-			_, _, err := c.stationSearch(ctx, search.StationQuery{ReferenceSystem: "Sol", Sort: search.SortDistance, Location: search.LocationAny, BodyName: "Mercury"})
+			_, _, err := c.stationSearch(ctx, search.StationQuery{ReferenceSystem: "Sol", Sort: nearestStations, Location: search.LocationAny, BodyName: "Mercury"})
 			return err
 		},
 		"unlisted_spectral_class": func() error {
@@ -600,7 +600,7 @@ func TestRowFiltersNotFromServiceAreRefused(t *testing.T) {
 			return err
 		},
 		"independent_beside_another": func() error {
-			_, _, err := c.stationSearch(ctx, search.StationQuery{ReferenceSystem: "Sol", Sort: search.SortDistance, Location: search.LocationAny,
+			_, _, err := c.stationSearch(ctx, search.StationQuery{ReferenceSystem: "Sol", Sort: nearestStations, Location: search.LocationAny,
 				Allegiances: []search.Allegiance{search.AllegianceEmpire, search.AllegianceIndependent}})
 			return err
 		},

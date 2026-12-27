@@ -19,7 +19,7 @@ const (
 	// because the tools and their tests read it from search.
 	MaxSuggestions = match.MaxSuggestions
 	// MaxNamesListed is the most names a list may hold for a refusal to give
-	// it whole, in UnknownNameError.Listed. Eleven of the thirteen open
+	// it whole, in UnknownNameError.Listed. Twelve of the fourteen open
 	// vocabularies with a list have one so short; the commodity list and the
 	// list of spectral classes, 220 names on 2026-12-26, are longer.
 	MaxNamesListed = 200
@@ -524,8 +524,16 @@ type StationQuery struct {
 	Location             StationLocation // empty means any
 	IncludeFleetCarriers bool            // default false
 	IncludeSettlements   bool            // default false
-	Sort                 StationSort     // empty means price with a market part, distance without
-	Limit, Page          int             // Limit 0 means DefaultLimit; Page is 0-based
+	// Sort is the order of the rows, of StationSortsFor. An empty By means by
+	// price with a market part and by distance without one, and an empty
+	// Direction then means best price first or nearest first; every other order
+	// needs a Direction, and one of them a Name (see Normalize). Rows of one
+	// value stand nearest first, but for rows of one price, which stand in any
+	// order. A source gives each row's SortValue for every order but distance
+	// and price, and has none for some rows, which stand last in both
+	// directions.
+	Sort        SortOrder[StationSort]
+	Limit, Page int // Limit 0 means DefaultLimit; Page is 0-based
 
 	// Market, when set, asks for stations that trade one commodity. A query
 	// with a market part only runs inside a freshness window.
@@ -930,7 +938,16 @@ type Station struct {
 	// OutfittingUpdatedAt is when the station's outfitting data was last
 	// updated.
 	OutfittingUpdatedAt time.Time
+
+	// SortValue is what the source sorted the row by, for a query sorted by any
+	// order but distance and price and for no other, read from the field it
+	// sorted by (see SortValue). By quantity it is the quantity of Market on
+	// the query's side.
+	SortValue SortValue
 }
+
+// sortValue returns s's SortValue, for the rules every sorted search shares.
+func (s Station) sortValue() SortValue { return s.SortValue }
 
 // HasNoAllegiance reports whether the source gives s no allegiance at all,
 // neither one the domain knows nor another. That is what a search for the
@@ -977,6 +994,13 @@ type StationPage struct {
 	// source's exact spelling of the commodity it names. Service fills it in,
 	// rows or none; it is nil for a query with none.
 	RareGood *RareGoodFilter
+	// NoSortValueFound says that the source has no value to sort by for any
+	// station of the whole search, as SystemPage.NoSortValueFound does. Service
+	// sets it, whatever the source set, from the first page as the source
+	// returned it, before CarrierDockingAccesses left any carrier out; it is
+	// false for a later page, for a page with no row and for a query sorted by
+	// distance or price.
+	NoSortValueFound bool
 	// CarrierScan is set by Service only for a query with
 	// CarrierDockingAccesses, and is nil otherwise, whatever the source set: a
 	// caller reads whether carriers were left out by their docking access from

@@ -196,7 +196,10 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		accepted := 0
 		for _, s := range search.AllStationSorts() {
 			for _, side := range sides {
-				q := search.StationQuery{ReferenceSystem: "Sol", Sort: s}
+				q := search.StationQuery{ReferenceSystem: "Sol", Sort: search.SortOrder[search.StationSort]{By: s, Direction: search.SortAscending}}
+				if s.NameVocabulary() != "" {
+					q.Sort.Name = "Refinery"
+				}
 				if side != "" {
 					q.Market = &search.MarketFilter{Commodity: "Tritium", Side: side}
 				}

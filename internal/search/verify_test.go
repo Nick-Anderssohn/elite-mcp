@@ -184,7 +184,7 @@ func TestVerifyStationsRejects(t *testing.T) {
 
 func TestVerifyStationsNeedsANormalisedSort(t *testing.T) {
 	q := strictQuery(t)
-	q.Sort = ""
+	q.Sort.By = ""
 	err := search.VerifyStations(q, strictPage())
 	var ce *search.SourceContractError
 	if err == nil || errors.As(err, &ce) {

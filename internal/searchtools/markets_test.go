@@ -76,13 +76,13 @@ func TestFindCommodityMarketsBuildsQuery(t *testing.T) {
 			}
 		}},
 		{"sort_by_price", map[string]any{"sort_by": "price"}, func(t *testing.T, q search.StationQuery) {
-			if q.Sort != search.SortPrice {
-				t.Errorf("Sort = %q, want %q", q.Sort, search.SortPrice)
+			if q.Sort.By != search.SortPrice {
+				t.Errorf("Sort = %q, want %q", q.Sort.By, search.SortPrice)
 			}
 		}},
 		{"sort_by_distance", map[string]any{"sort_by": "distance"}, func(t *testing.T, q search.StationQuery) {
-			if q.Sort != search.SortDistance {
-				t.Errorf("Sort = %q, want %q", q.Sort, search.SortDistance)
+			if q.Sort.By != search.SortDistance {
+				t.Errorf("Sort = %q, want %q", q.Sort.By, search.SortDistance)
 			}
 		}},
 		{"max_distance_ly", map[string]any{"max_distance_ly": 42.5}, func(t *testing.T, q search.StationQuery) {
@@ -377,9 +377,9 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 		t.Errorf("sort_by default = %v, want none: it depends on what is searched for", sortBy.Default)
 	}
 	sortText, _ := propertyDescription(t, listedToolNamed(t, cs, findCommodityMarkets), "sort_by")
-	if want := fmt.Sprintf("Left out, it is %s for a named commodity; with rare_goods rows are nearest first", n.Sort); !strings.Contains(sortText, want) ||
-		r.Sort != search.SortDistance {
-		t.Errorf("sort_by text %q does not give the sorts Normalize applies, %s and %s", sortText, n.Sort, r.Sort)
+	if want := fmt.Sprintf("Left out, it is %s for a named commodity; with rare_goods rows are nearest first", n.Sort.By); !strings.Contains(sortText, want) ||
+		r.Sort.By != search.SortDistance {
+		t.Errorf("sort_by text %q does not give the sorts Normalize applies, %s and %s", sortText, n.Sort.By, r.Sort.By)
 	}
 	minQ := props["min_quantity"]
 	if minQ.Minimum == nil || *minQ.Minimum != 1 || minQ.Maximum != nil {
@@ -630,7 +630,7 @@ func TestFindCommodityMarketsRareGoods(t *testing.T) {
 		})))
 		q := fake.lastQuery(t)
 		want := search.StationQuery{
-			ReferenceSystem: "Sol", HomeRareGoods: true, MaxAgeDays: 10, Sort: search.SortDistance,
+			ReferenceSystem: "Sol", HomeRareGoods: true, MaxAgeDays: 10, Sort: search.SortOrder[search.StationSort]{By: search.SortDistance},
 			MaxDistanceLY: 30, LargePadOnly: true, IncludeSettlements: true, Limit: 2,
 		}
 		// The SDK may fill in the defaults of the shared arguments, so the
@@ -692,15 +692,15 @@ func TestFindCommodityMarketsRareGoods(t *testing.T) {
 		cs, _ := connect(t, fake, fixedNow)
 		mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, rareGoodsArgs(nil)))
 		q := fake.lastQuery(t)
-		if q.Sort != "" || q.MaxAgeDays != 0 {
-			t.Errorf("sort, max age = %q, %d; want both left out", q.Sort, q.MaxAgeDays)
+		if q.Sort.By != "" || q.MaxAgeDays != 0 {
+			t.Errorf("sort, max age = %q, %d; want both left out", q.Sort.By, q.MaxAgeDays)
 		}
 		n, err := q.Normalize()
 		if err != nil {
 			t.Fatalf("Normalize: %v", err)
 		}
-		if n.Sort != search.SortDistance || n.MaxAgeDays != 30 {
-			t.Errorf("normalised sort, max age = %q, %d; want %q and 30 days", n.Sort, n.MaxAgeDays, search.SortDistance)
+		if n.Sort.By != search.SortDistance || n.MaxAgeDays != 30 {
+			t.Errorf("normalised sort, max age = %q, %d; want %q and 30 days", n.Sort.By, n.MaxAgeDays, search.SortDistance)
 		}
 	})
 

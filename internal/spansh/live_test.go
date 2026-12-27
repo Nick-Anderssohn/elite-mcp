@@ -1164,7 +1164,7 @@ func TestLiveRareGoods(t *testing.T) {
 	t.Run("BuyLavianBrandy", func(t *testing.T) {
 		_, svc, ctx := liveClient(t)
 		page, err := svc.Stations(ctx, search.StationQuery{
-			ReferenceSystem: "Sol", Sort: search.SortDistance, Limit: 3,
+			ReferenceSystem: "Sol", Sort: nearestStations, Limit: 3,
 			Market: &search.MarketFilter{Commodity: "Lavian Brandy", Side: search.SideBuy},
 		})
 		if err != nil {

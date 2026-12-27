@@ -156,7 +156,7 @@ var rowFilterSearches = []rowFilterSearch{
 		last: lastStationQuery,
 		queries: []rowFilterQuery{
 			{"the_most_to_pay", map[string]any{"max_price_cr": 51000, "min_quantity": 10000, "sort_by": "distance"}, marketPage,
-				search.StationQuery{Sort: search.SortDistance,
+				search.StationQuery{Sort: search.SortOrder[search.StationSort]{By: search.SortDistance},
 					Market: &search.MarketFilter{Commodity: "Tritium", Side: search.SideBuy, MinQuantity: 10000, MaxPrice: intPtr(51000)}}},
 			{"the_least_to_be_paid", map[string]any{"intent": "sell", "min_price_cr": 1}, marketPage,
 				search.StationQuery{Market: &search.MarketFilter{Commodity: "Tritium", Side: search.SideSell, MinPrice: intPtr(1)}}},

@@ -138,7 +138,7 @@ var marketQueryFields = with(stationArgFields, stationFilterFields, map[string]s
 	"MaxPrice":      "max_price_cr",
 	"MinPrice":      "min_price_cr",
 	"MaxAgeDays":    "max_age_days",
-	"Sort":          "sort_by",
+	"Sort.By":       "sort_by",
 	"HomeRareGoods": "rare_goods",
 })
 
@@ -283,7 +283,7 @@ func marketQuery(in findCommodityMarketsInput, updatedAfter time.Time) search.St
 		}
 	}
 	q.MaxAgeDays = in.MaxAgeDays
-	q.Sort = in.SortBy
+	q.Sort.By = in.SortBy
 	return q
 }
 

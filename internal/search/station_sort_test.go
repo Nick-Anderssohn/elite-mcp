@@ -14,7 +14,8 @@ import (
 
 // The tests of this file cover the order of a station search: which orders a
 // query can have, the defaults and refusals, the name an order takes, the check
-// that a page is in it, whether nothing found has a value to sort by. Every station is made up.
+// that a page is in it, whether nothing found has a value to sort by, and the
+// age limit a page says its search ran with. Every station is made up.
 
 // stationsBy is an order of a station search.
 func stationsBy(by search.StationSort, d search.SortDirection) search.SortOrder[search.StationSort] {
@@ -421,5 +422,51 @@ func TestStationMarketTakesNoOrder(t *testing.T) {
 	}
 	if sent := src.queries[0]; sent.Sort != nearestStations || sent.Sort.Name != "" || len(sent.Visits) != 0 {
 		t.Errorf("the source was asked %+v, want nearest first, with no name and no visit limit", sent)
+	}
+}
+
+// TestPageSaysItsAgeLimit checks that a page says the age limit its search ran
+// with, for a call no search is made for too.
+func TestPageSaysItsAgeLimit(t *testing.T) {
+	commodity := marketQuery("Tritium", search.SideBuy, 0)
+	ships := search.StationQuery{ReferenceSystem: "Sol", Ships: []string{"Python"}}
+	modules := search.StationQuery{ReferenceSystem: "Sol", Modules: []search.ModuleFilter{{Name: "Fuel Scoop"}}}
+	aged := func(q search.StationQuery, days int) search.StationQuery {
+		q.MaxAgeDays = days
+		return q
+	}
+	unsearched := func(q search.StationQuery) search.StationQuery {
+		q.UpdatedAfter = fixedNow().Add(time.Hour)
+		return q
+	}
+	for _, c := range []struct {
+		name     string
+		q        search.StationQuery
+		want     int
+		searches int
+	}{
+		{"commodity", commodity, 3, 1},
+		{"rare_goods", rareGoodsQuery(), 30, 1},
+		{"ships", ships, 30, 1},
+		{"modules", modules, 30, 1},
+		{"commodity_7", aged(commodity, 7), 7, 1},
+		{"rare_goods_7", aged(rareGoodsQuery(), 7), 7, 1},
+		{"ships_7", aged(ships, 7), 7, 1},
+		{"commodity_with_no_search_made", unsearched(commodity), 3, 0},
+		{"rare_goods_with_no_search_made", unsearched(rareGoodsQuery()), 30, 0},
+		{"plain", search.StationQuery{ReferenceSystem: "Sol"}, 0, 1},
+		{"plain_7", aged(search.StationQuery{ReferenceSystem: "Sol"}, 7), 0, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			// What a source says of the limit is never taken.
+			src := sortSource(search.StationPage{MaxAgeDays: 99})
+			got, err := search.NewService(src, fixedNow).Stations(context.Background(), c.q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.MaxAgeDays != c.want || len(src.queries) != c.searches {
+				t.Errorf("MaxAgeDays = %d after %d searches, want %d after %d", got.MaxAgeDays, len(src.queries), c.want, c.searches)
+			}
+		})
 	}
 }

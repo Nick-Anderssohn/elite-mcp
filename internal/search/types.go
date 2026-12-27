@@ -1044,6 +1044,11 @@ type StationPage struct {
 	// source's exact spelling of the commodity it names. Service fills it in,
 	// rows or none; it is nil for a query with none.
 	RareGood *RareGoodFilter
+	// MaxAgeDays is the age limit, in days, the search ran with on the data the
+	// query asks about (StationQuery.MaxAgeDays), the query's own or the
+	// default. Service fills it in, rows or none; it is 0 for a query with no
+	// market part, HomeRareGoods, ships or modules, which has none.
+	MaxAgeDays int
 	// NoSortValueFound says that the source has no value to sort by for any
 	// station of the whole search, as SystemPage.NoSortValueFound does. Service
 	// sets it, whatever the source set, from the first page as the source

@@ -353,6 +353,15 @@
 // name, in the order of the limits, and none without a limit, also when the
 // query sorts by one: `trimVisits` is the one place that picks them.
 //
+// # The age limit of a search
+//
+// `StationPage.MaxAgeDays` is the age limit the search ran with on the data the
+// query asks about, the query's own or the default of its kind, so that no tool
+// works the default out again; 0 for a query with no market part,
+// `HomeRareGoods`, ships or modules, which has none. `StationQuery.headed` fills
+// it in with the rest that a page says of its search, for a page with rows and
+// for one no search was made for.
+//
 // # Values a source no longer lists
 //
 // A string a source maps a value to that the source's own list no longer holds
@@ -581,7 +590,7 @@
 // later than now among them, the service asks for no search, after resolving
 // the call's names, and answers an empty page: its reference, page and limit
 // set, no row and a total of 0, with what the page otherwise says of the query:
-// a station page's market part, rare good and, for a query with docking
+// a station page's market part, rare good, age limit and, for a query with docking
 // accesses, the two counts of `CarrierScan`, both 0; and a system page's
 // `RolePower` and, for a query with absent factions, the two counts of
 // `Absent`, both 0. So no request ever carries a range whose start is after

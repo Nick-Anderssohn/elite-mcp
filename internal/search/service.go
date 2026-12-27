@@ -41,7 +41,7 @@ type Source interface {
 	// by any of its spellings answers. A query with a market part, ships or
 	// modules carries its freshness window. It returns the rows in the order of
 	// the query's Sort, with Total and TotalIsCapped; Service fills in
-	// Reference, Page, Limit, Market, RareGood, NoSortValueFound and
+	// Reference, Page, Limit, Market, RareGood, MaxAgeDays, NoSortValueFound and
 	// CarrierScan. Sorted by any order but distance and price, the rows and
 	// their SortValue are as those of Systems, and so is the error for an order
 	// its own list lacks; an order that takes a name is by the entry of that
@@ -243,8 +243,8 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 //
 // A window of UpdatedAfter that holds no whole second, UpdatedAfter later
 // than now among them, is never sent: the source is asked for no search, and
-// the answer is an empty page, with its reference, page, limit and market
-// part set, no row and a total of 0, and, when q has docking accesses, a
+// the answer is an empty page, with its reference, page, limit, market part and
+// age limit set, no row and a total of 0, and, when q has docking accesses, a
 // CarrierScan of 0 and 0.
 func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, error) {
 	n, err := q.Normalize()
@@ -318,11 +318,15 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 
 // headed returns p with what a page says of the search q that gave it: the
 // reference system, the page and its size, and, as the search ran them, the
-// market part and the rare good. It is the one place they are
+// market part, the rare good and the age limit. It is the one place they are
 // filled in, for a page with rows and for one no search was made for.
 func (q StationQuery) headed(p StationPage, ref System) StationPage {
 	p.Reference, p.Page, p.Limit = ref, q.Page, q.Limit
 	p.Market, p.RareGood = marketOf(q), rareGoodOf(q)
+	p.MaxAgeDays = 0
+	if q.needsWindow() {
+		p.MaxAgeDays = q.MaxAgeDays
+	}
 	return p
 }
 

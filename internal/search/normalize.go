@@ -432,7 +432,8 @@ func sameNumber(a, b *int) bool {
 // repeated genus is dropped, keeping the first. The body name's surrounding
 // spaces are removed, and a blank one means any; NamedBodies and UpdatedAfter
 // are kept as given: only Service fills in the one, and turns the other into
-// a window.
+// a window. A Sort with no By is by distance, and by distance with no Direction
+// ascending, nearest first; its Name's surrounding spaces are removed.
 //
 // Rejected: an empty reference system, subtype, material, mineral, volcanism,
 // atmosphere or controlling Power; a negative, NaN or infinite distance,
@@ -440,7 +441,11 @@ func sameNumber(a, b *int) bool {
 // MaxMaterialPercent; a negative count; a body type, signal kind, ring type or
 // system Powerplay state outside its closed set; a genus outside AllGenera;
 // more than MaxMaterials material filters, MaxHotspots hotspot filters or
-// MaxGenera genera; a negative page; a limit outside 0 to MaxLimit.
+// MaxGenera genera; a Sort by an order outside AllBodyOrders or in a direction
+// outside AllSortDirections, one by any order but distance with no direction,
+// one that takes a name (BodyOrder.NameVocabulary) without one, and a name
+// beside any other (see SortOrder.normalize); a negative page; a limit outside
+// 0 to MaxLimit.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q BodyQuery) Normalize() (BodyQuery, error) {
@@ -497,6 +502,9 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 		return BodyQuery{}, err
 	}
 	if n.SystemControllingPowers, err = uniqueNames("SystemControllingPowers", q.SystemControllingPowers); err != nil {
+		return BodyQuery{}, err
+	}
+	if n.Sort, err = q.Sort.normalize("Sort", bodyOrderRules()); err != nil {
 		return BodyQuery{}, err
 	}
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
@@ -758,13 +766,15 @@ func countFolded(lists []string, more ...string) int {
 // Defaults: the surrounding spaces of the reference system, the star's name
 // and every class are removed; a Limit of 0 is DefaultLimit. A kind or a
 // class given twice is asked for once, at its first place. A blank StarName
-// means any; NamedBodies and UpdatedAfter are kept as given, as in a body
-// query.
+// means any; NamedBodies and UpdatedAfter are kept as given, and a Sort has the
+// defaults, as in a body query.
 //
 // Rejected: an empty reference system or class; a negative, NaN or infinite
 // distance or arrival limit; a kind outside AllStarKinds; more than
 // MaxStarClasses spectral or luminosity classes (ProblemAboveMax, its value
-// the number given); a negative page; a limit outside 0 to MaxLimit.
+// the number given); a Sort by an order outside AllStarOrders, and what else a
+// body query's Sort is rejected for; a negative page; a limit outside 0 to
+// MaxLimit.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q StarQuery) Normalize() (StarQuery, error) {
@@ -791,6 +801,9 @@ func (q StarQuery) Normalize() (StarQuery, error) {
 		return StarQuery{}, err
 	}
 	if n.LuminosityClasses, err = normalizeClasses("LuminosityClasses", q.LuminosityClasses); err != nil {
+		return StarQuery{}, err
+	}
+	if n.Sort, err = q.Sort.normalize("Sort", starOrderRules()); err != nil {
 		return StarQuery{}, err
 	}
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {

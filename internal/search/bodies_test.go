@@ -112,6 +112,9 @@ func strictBodyPage() search.BodyPage {
 	}
 }
 
+// nearestBodies is the order Normalize gives a body query that names none.
+var nearestBodies = search.SortOrder[search.BodyOrder]{By: search.BodyOrderDistance, Direction: search.SortAscending}
+
 func TestNormalizeBodyDefaults(t *testing.T) {
 	tests := []struct {
 		name string
@@ -121,7 +124,7 @@ func TestNormalizeBodyDefaults(t *testing.T) {
 		{
 			name: "bare query",
 			in:   search.BodyQuery{ReferenceSystem: "Sol"},
-			want: search.BodyQuery{ReferenceSystem: "Sol", Limit: search.DefaultLimit},
+			want: search.BodyQuery{ReferenceSystem: "Sol", Limit: search.DefaultLimit, Sort: nearestBodies},
 		},
 		{
 			name: "names trimmed and minimum counts defaulted",
@@ -139,6 +142,7 @@ func TestNormalizeBodyDefaults(t *testing.T) {
 				Signals:         []search.SignalFilter{{Kind: search.SignalBiological, MinCount: search.DefaultMinCount}},
 				Hotspots:        []search.HotspotFilter{{Mineral: "painite", MinCount: search.DefaultMinCount}},
 				Limit:           search.DefaultLimit,
+				Sort:            nearestBodies,
 			},
 		},
 		{
@@ -169,6 +173,7 @@ func TestNormalizeBodyDefaults(t *testing.T) {
 				MaxGravityG:     1.5,
 				MaxArrivalLS:    5000,
 				Limit:           search.MaxLimit,
+				Sort:            nearestBodies,
 				Page:            3,
 			},
 		},
@@ -193,6 +198,7 @@ func TestNormalizeBodyDefaults(t *testing.T) {
 				Hotspots:        []search.HotspotFilter{{Mineral: "Painite", MinCount: 3}},
 				RingTypes:       []search.RingType{search.RingIcy, search.RingMetalRich},
 				Limit:           search.DefaultLimit,
+				Sort:            nearestBodies,
 			},
 		},
 	}
@@ -640,6 +646,7 @@ func TestServiceBodiesSteps(t *testing.T) {
 			MaxGravityG:     0.5,
 			MaxArrivalLS:    5000,
 			Limit:           3,
+			Sort:            nearestBodies,
 			Page:            2,
 		}
 		if len(src.bodyQueries) != 1 || !reflect.DeepEqual(src.bodyQueries[0], want) {

@@ -551,6 +551,249 @@ func AllSystemOrders() []SystemOrder {
 	}
 }
 
+// BodyOrder is what a body search can be sorted by. The list is the body
+// search's own, as SystemOrder is the system search's. A name ends with its
+// unit where the figure has one; one that starts with system_ is of the body's
+// system, one that starts with ring_ or belt_ of its rings or belts.
+type BodyOrder string
+
+// The orders of a body search: by distance, then the rest by name.
+const (
+	BodyOrderDistance               BodyOrder = "distance"
+	BodyOrderAge                    BodyOrder = "age_million_years"
+	BodyOrderArgOfPeriapsis         BodyOrder = "arg_of_periapsis_deg"
+	BodyOrderArrival                BodyOrder = "arrival_ls"
+	BodyOrderAscendingNode          BodyOrder = "ascending_node_deg"
+	BodyOrderAtmosphere             BodyOrder = "atmosphere"
+	BodyOrderAtmospherePercent      BodyOrder = "atmosphere_percent" // of the gas the order names
+	BodyOrderAxisTilt               BodyOrder = "axis_tilt_deg"
+	BodyOrderBeltInnerRadius        BodyOrder = "belt_inner_radius_km"
+	BodyOrderBeltOuterRadius        BodyOrder = "belt_outer_radius_km"
+	BodyOrderEarthMasses            BodyOrder = "earth_masses"
+	BodyOrderEstimatedMappingValue  BodyOrder = "estimated_mapping_value_cr"
+	BodyOrderEstimatedScanValue     BodyOrder = "estimated_scan_value_cr"
+	BodyOrderGravity                BodyOrder = "gravity_g" // in Earth gravities
+	BodyOrderLandmarkValue          BodyOrder = "landmark_value_cr"
+	BodyOrderLuminosityClass        BodyOrder = "luminosity_class"
+	BodyOrderMaterialPercent        BodyOrder = "material_percent" // of the raw material the order names
+	BodyOrderMeanAnomaly            BodyOrder = "mean_anomaly_deg"
+	BodyOrderName                   BodyOrder = "name"
+	BodyOrderOrbitalEccentricity    BodyOrder = "orbital_eccentricity"
+	BodyOrderOrbitalInclination     BodyOrder = "orbital_inclination_deg"
+	BodyOrderOrbitalPeriod          BodyOrder = "orbital_period_days"
+	BodyOrderOrbitalSynchronicity   BodyOrder = "orbital_synchronicity_days" // the difference between the orbital and the rotational period
+	BodyOrderRadius                 BodyOrder = "radius_km"
+	BodyOrderReserveLevel           BodyOrder = "reserve_level"
+	BodyOrderRingHotspots           BodyOrder = "ring_hotspots" // of the mineral the order names, in one ring
+	BodyOrderRingInnerRadius        BodyOrder = "ring_inner_radius_km"
+	BodyOrderRingOuterRadius        BodyOrder = "ring_outer_radius_km"
+	BodyOrderRotationalPeriod       BodyOrder = "rotational_period_days"
+	BodyOrderSemiMajorAxis          BodyOrder = "semi_major_axis_au"
+	BodyOrderSignalCount            BodyOrder = "signal_count"    // of every kind, those the domain does not know among them
+	BodyOrderSignalsOfKind          BodyOrder = "signals_of_kind" // of the kind of surface signal the order names
+	BodyOrderSignalsUpdatedAt       BodyOrder = "signals_updated_at"
+	BodyOrderSolarMasses            BodyOrder = "solar_masses"
+	BodyOrderSolarRadius            BodyOrder = "solar_radius"
+	BodyOrderSolidPercent           BodyOrder = "solid_percent" // of the part of the solid body the order names
+	BodyOrderSpectralClass          BodyOrder = "spectral_class"
+	BodyOrderSubtype                BodyOrder = "subtype"
+	BodyOrderSurfacePressure        BodyOrder = "surface_pressure_atm"
+	BodyOrderSurfaceTemperature     BodyOrder = "surface_temperature_k"
+	BodyOrderSystem                 BodyOrder = "system"
+	BodyOrderSystemControllingPower BodyOrder = "system_controlling_power"
+	BodyOrderSystemPowerState       BodyOrder = "system_power_state"
+	BodyOrderSystemRegion           BodyOrder = "system_region"
+	BodyOrderSystemX                BodyOrder = "system_x_ly"
+	BodyOrderSystemY                BodyOrder = "system_y_ly"
+	BodyOrderSystemZ                BodyOrder = "system_z_ly"
+	BodyOrderTerraformingState      BodyOrder = "terraforming_state"
+	BodyOrderType                   BodyOrder = "type"
+	BodyOrderUpdatedAt              BodyOrder = "updated_at"
+	BodyOrderVolcanism              BodyOrder = "volcanism"
+)
+
+// AllBodyOrders returns every BodyOrder in a fixed order: distance, the one a
+// search has when it names none, then the rest by name. Each call returns a new
+// slice.
+func AllBodyOrders() []BodyOrder {
+	return []BodyOrder{
+		BodyOrderDistance,
+		BodyOrderAge,
+		BodyOrderArgOfPeriapsis,
+		BodyOrderArrival,
+		BodyOrderAscendingNode,
+		BodyOrderAtmosphere,
+		BodyOrderAtmospherePercent,
+		BodyOrderAxisTilt,
+		BodyOrderBeltInnerRadius,
+		BodyOrderBeltOuterRadius,
+		BodyOrderEarthMasses,
+		BodyOrderEstimatedMappingValue,
+		BodyOrderEstimatedScanValue,
+		BodyOrderGravity,
+		BodyOrderLandmarkValue,
+		BodyOrderLuminosityClass,
+		BodyOrderMaterialPercent,
+		BodyOrderMeanAnomaly,
+		BodyOrderName,
+		BodyOrderOrbitalEccentricity,
+		BodyOrderOrbitalInclination,
+		BodyOrderOrbitalPeriod,
+		BodyOrderOrbitalSynchronicity,
+		BodyOrderRadius,
+		BodyOrderReserveLevel,
+		BodyOrderRingHotspots,
+		BodyOrderRingInnerRadius,
+		BodyOrderRingOuterRadius,
+		BodyOrderRotationalPeriod,
+		BodyOrderSemiMajorAxis,
+		BodyOrderSignalCount,
+		BodyOrderSignalsOfKind,
+		BodyOrderSignalsUpdatedAt,
+		BodyOrderSolarMasses,
+		BodyOrderSolarRadius,
+		BodyOrderSolidPercent,
+		BodyOrderSpectralClass,
+		BodyOrderSubtype,
+		BodyOrderSurfacePressure,
+		BodyOrderSurfaceTemperature,
+		BodyOrderSystem,
+		BodyOrderSystemControllingPower,
+		BodyOrderSystemPowerState,
+		BodyOrderSystemRegion,
+		BodyOrderSystemX,
+		BodyOrderSystemY,
+		BodyOrderSystemZ,
+		BodyOrderTerraformingState,
+		BodyOrderType,
+		BodyOrderUpdatedAt,
+		BodyOrderVolcanism,
+	}
+}
+
+// NameVocabulary returns the open vocabulary of the names one of which o takes
+// (SortOrder.Name), and "" for an order that takes none. It is the one place
+// that says which orders of a body search take a name.
+func (o BodyOrder) NameVocabulary() OpenVocabulary {
+	switch o {
+	case BodyOrderMaterialPercent:
+		return VocabMaterial
+	case BodyOrderAtmospherePercent:
+		return VocabAtmosphereGas
+	case BodyOrderSolidPercent:
+		return VocabSolidPart
+	case BodyOrderSignalsOfKind:
+		return VocabSurfaceSignal
+	case BodyOrderRingHotspots:
+		return VocabRingHotspot
+	}
+	return ""
+}
+
+// isShare reports whether o is by a share, which a source may order by a
+// rounded value (see shareAllowance).
+func (o BodyOrder) isShare() bool {
+	return o == BodyOrderMaterialPercent || o == BodyOrderAtmospherePercent || o == BodyOrderSolidPercent
+}
+
+// StarOrder is what a star search can be sorted by. A star is a body, and each
+// name here means what it means in BodyOrder, but the list is the star search's
+// own and is written out: an order added for bodies is not offered for stars,
+// which have no gravity, surface, materials or surface signals.
+type StarOrder string
+
+// The orders of a star search: by distance, then the rest by name.
+const (
+	StarOrderDistance               StarOrder = "distance"
+	StarOrderAge                    StarOrder = "age_million_years"
+	StarOrderArgOfPeriapsis         StarOrder = "arg_of_periapsis_deg"
+	StarOrderArrival                StarOrder = "arrival_ls"
+	StarOrderAscendingNode          StarOrder = "ascending_node_deg"
+	StarOrderAxisTilt               StarOrder = "axis_tilt_deg"
+	StarOrderBeltInnerRadius        StarOrder = "belt_inner_radius_km"
+	StarOrderBeltOuterRadius        StarOrder = "belt_outer_radius_km"
+	StarOrderEstimatedMappingValue  StarOrder = "estimated_mapping_value_cr"
+	StarOrderEstimatedScanValue     StarOrder = "estimated_scan_value_cr"
+	StarOrderLuminosityClass        StarOrder = "luminosity_class"
+	StarOrderMeanAnomaly            StarOrder = "mean_anomaly_deg"
+	StarOrderName                   StarOrder = "name"
+	StarOrderOrbitalEccentricity    StarOrder = "orbital_eccentricity"
+	StarOrderOrbitalInclination     StarOrder = "orbital_inclination_deg"
+	StarOrderOrbitalPeriod          StarOrder = "orbital_period_days"
+	StarOrderOrbitalSynchronicity   StarOrder = "orbital_synchronicity_days" // the difference between the orbital and the rotational period
+	StarOrderRingHotspots           StarOrder = "ring_hotspots"              // of the mineral the order names, in one ring
+	StarOrderRingInnerRadius        StarOrder = "ring_inner_radius_km"
+	StarOrderRingOuterRadius        StarOrder = "ring_outer_radius_km"
+	StarOrderRotationalPeriod       StarOrder = "rotational_period_days"
+	StarOrderSemiMajorAxis          StarOrder = "semi_major_axis_au"
+	StarOrderSolarMasses            StarOrder = "solar_masses"
+	StarOrderSolarRadius            StarOrder = "solar_radius"
+	StarOrderSpectralClass          StarOrder = "spectral_class"
+	StarOrderSubtype                StarOrder = "subtype"
+	StarOrderSurfaceTemperature     StarOrder = "surface_temperature_k"
+	StarOrderSystem                 StarOrder = "system"
+	StarOrderSystemControllingPower StarOrder = "system_controlling_power"
+	StarOrderSystemPowerState       StarOrder = "system_power_state"
+	StarOrderSystemRegion           StarOrder = "system_region"
+	StarOrderSystemX                StarOrder = "system_x_ly"
+	StarOrderSystemY                StarOrder = "system_y_ly"
+	StarOrderSystemZ                StarOrder = "system_z_ly"
+	StarOrderUpdatedAt              StarOrder = "updated_at"
+)
+
+// AllStarOrders returns every StarOrder in a fixed order: distance, the one a
+// search has when it names none, then the rest by name. Each call returns a new
+// slice.
+func AllStarOrders() []StarOrder {
+	return []StarOrder{
+		StarOrderDistance,
+		StarOrderAge,
+		StarOrderArgOfPeriapsis,
+		StarOrderArrival,
+		StarOrderAscendingNode,
+		StarOrderAxisTilt,
+		StarOrderBeltInnerRadius,
+		StarOrderBeltOuterRadius,
+		StarOrderEstimatedMappingValue,
+		StarOrderEstimatedScanValue,
+		StarOrderLuminosityClass,
+		StarOrderMeanAnomaly,
+		StarOrderName,
+		StarOrderOrbitalEccentricity,
+		StarOrderOrbitalInclination,
+		StarOrderOrbitalPeriod,
+		StarOrderOrbitalSynchronicity,
+		StarOrderRingHotspots,
+		StarOrderRingInnerRadius,
+		StarOrderRingOuterRadius,
+		StarOrderRotationalPeriod,
+		StarOrderSemiMajorAxis,
+		StarOrderSolarMasses,
+		StarOrderSolarRadius,
+		StarOrderSpectralClass,
+		StarOrderSubtype,
+		StarOrderSurfaceTemperature,
+		StarOrderSystem,
+		StarOrderSystemControllingPower,
+		StarOrderSystemPowerState,
+		StarOrderSystemRegion,
+		StarOrderSystemX,
+		StarOrderSystemY,
+		StarOrderSystemZ,
+		StarOrderUpdatedAt,
+	}
+}
+
+// NameVocabulary returns the open vocabulary of the names one of which o takes
+// (SortOrder.Name), and "" for an order that takes none. It is the one place
+// that says which orders of a star search take a name.
+func (o StarOrder) NameVocabulary() OpenVocabulary {
+	if o == StarOrderRingHotspots {
+		return VocabRingHotspot
+	}
+	return ""
+}
+
 // TradeSide is the side of a trade the player takes.
 type TradeSide string
 
@@ -898,6 +1141,18 @@ const (
 	// the name an order by economy_share takes. It is not the closed set
 	// Economy, which is a system's primary economy.
 	VocabEconomy OpenVocabulary = "economy"
+	// VocabAtmosphereGas is a gas an atmosphere is made of, such as Carbon
+	// dioxide: the name an order by atmosphere_percent takes. It is not
+	// VocabAtmosphere, whose names are of whole atmospheres.
+	VocabAtmosphereGas OpenVocabulary = "gas of an atmosphere"
+	// VocabSolidPart is what a solid body is made of, such as Rock: the name an
+	// order by solid_percent takes.
+	VocabSolidPart OpenVocabulary = "part of a solid body"
+	// VocabSurfaceSignal is a kind of surface signal, such as Planetary Mining
+	// Location: the name an order by signals_of_kind takes. It holds every kind
+	// the source has, those the closed set BodySignal lacks among them, and no
+	// mineral of a ring's hotspots.
+	VocabSurfaceSignal OpenVocabulary = "kind of surface signal"
 
 	// VocabStation is a station's name. It has no whole list behind it: that
 	// list would hold every station, so Source.Names does not answer for it.

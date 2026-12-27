@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -12,7 +13,7 @@ import (
 // This file holds what every sorted search shares: the shape of an order, the
 // rule for its default and its refusals, the value a row was sorted by, and
 // the check that a page is in order. Which orders a search has is a list of
-// that kind of search's own, such as SystemOrder and StationSort in vocab.go.
+// that kind of search's own, such as SystemOrder, StationSort, BodyOrder and StarOrder in vocab.go.
 
 // SortOrder is the order of a search's rows: what they are sorted by, one of
 // the orders O of one kind of search, and which way.
@@ -36,6 +37,10 @@ type orderRules[O ~string] struct {
 	// names is the open vocabulary the name an order of all takes is of, or
 	// empty for one that takes no name.
 	names func(O) OpenVocabulary
+	// allowance is how much better than a row before it a row may be, for an
+	// order the source sorts by a rounded value; 0, or a nil function, for one
+	// it sorts by the value itself (see verifySorted).
+	allowance func(O) float64
 }
 
 // normalize returns o with its defaults filled in: the search's own order when
@@ -100,13 +105,48 @@ func systemOrderRules() orderRules[SystemOrder] {
 	return orderRules[SystemOrder]{
 		all:       AllSystemOrders(),
 		byDefault: SystemOrderDistance,
-		own: func(o SystemOrder) SortDirection {
-			if o == SystemOrderDistance {
-				return SortAscending
+		own:       ascendingFor(SystemOrderDistance),
+		names:     func(SystemOrder) OpenVocabulary { return "" },
+	}
+}
+
+// bodyOrderRules are the orders of a body search: by distance unless the query
+// names another, and by distance alone with a direction of its own, nearest
+// first. The orders by a share have an allowance.
+func bodyOrderRules() orderRules[BodyOrder] {
+	return orderRules[BodyOrder]{
+		all:       AllBodyOrders(),
+		byDefault: BodyOrderDistance,
+		own:       ascendingFor(BodyOrderDistance),
+		names:     BodyOrder.NameVocabulary,
+		allowance: func(o BodyOrder) float64 {
+			if o.isShare() {
+				return shareAllowance
 			}
-			return ""
+			return 0
 		},
-		names: func(SystemOrder) OpenVocabulary { return "" },
+	}
+}
+
+// starOrderRules are the orders of a star search, with the defaults of a body
+// search's. None is by a share, so none has an allowance.
+func starOrderRules() orderRules[StarOrder] {
+	return orderRules[StarOrder]{
+		all:       AllStarOrders(),
+		byDefault: StarOrderDistance,
+		own:       ascendingFor(StarOrderDistance),
+		names:     StarOrder.NameVocabulary,
+	}
+}
+
+// ascendingFor is the rule orderRules.own of a search in which only its order
+// by distance has a direction of its own, nearest first.
+func ascendingFor[O ~string](distance O) func(O) SortDirection {
+	return func(o O) SortDirection {
+		if o == distance {
+			return SortAscending
+		}
+		return ""
 	}
 }
 
@@ -214,6 +254,33 @@ func (v SortValue) compare(w SortValue) int {
 	return strings.Compare(v.word, w.word)
 }
 
+// shareAllowance is the allowance of an order by a share, in percentage points.
+// Spansh orders a share rounded to four decimals, and then by distance, while a
+// row shows up to six, so two shares that round to one can stand either way.
+const shareAllowance = 0.0001
+
+// allowanceSlack keeps the error of subtracting two shares from refusing two
+// that differ by exactly the allowance.
+const allowanceSlack = 1e-9
+
+// verifyOrder reports whether rows are in the order o of a search whose orders
+// are rules and whose own order is by distance: by distance in o's direction,
+// or by what each row was sorted by (see verifySorted). An order outside rules
+// is a bug in the caller, not a breach by the source: Normalize admits none.
+func verifyOrder[T any, O ~string](rows []T, o SortOrder[O], rules orderRules[O], distance func(T) float64, value func(T) SortValue) error {
+	if o.By == rules.byDefault {
+		return verifyDistanceOrder(rows, o.Direction, distance)
+	}
+	if !slices.Contains(rules.all, o.By) {
+		return fmt.Errorf("search: no order check for the order %q; was the query normalised?", o.By)
+	}
+	allowance := 0.0
+	if rules.allowance != nil {
+		allowance = rules.allowance(o.By)
+	}
+	return verifySorted(rows, string(o.By), o.Direction, allowance, distance, value)
+}
+
 // verifySorted reports whether rows are in the order by, an order other than
 // distance, in the direction d. value gives what each row was sorted by, and
 // distance its distance:
@@ -224,34 +291,52 @@ func (v SortValue) compare(w SortValue) int {
 //   - rows of one value stand nearest first, by verifyDistanceOrder's rule;
 //   - values of two kinds on one page are a breach.
 //
-// It needs no more than each row and the next: once a row has no value, any
-// later row with one is a breach.
-func verifySorted[T any](rows []T, by string, d SortDirection, distance func(T) float64, value func(T) SortValue) error {
+// An allowance above 0 is for an order the source sorts by a rounded number: a
+// row may then stand before one whose number is better by up to the allowance,
+// and rows of one value in any order of distance, since what the source rounded
+// them to is not known.
+//
+// Each row is held against the furthest of the rows before it in the direction
+// d, not only the last one, so that rows each within the allowance of the next
+// cannot drift the wrong way down a page. Without an allowance the two are the
+// same row. Once a row has no value, any later row with one is a breach.
+func verifySorted[T any](rows []T, by string, d SortDirection, allowance float64, distance func(T) float64, value func(T) SortValue) error {
+	furthest := 0
 	for i := 1; i < len(rows); i++ {
-		a, b := value(rows[i-1]), value(rows[i])
+		last, b := value(rows[i-1]), value(rows[i])
 		if b.IsNone() {
 			continue
 		}
-		if a.IsNone() {
+		if last.IsNone() {
 			return breach("row %d has no value to sort by %s, and row %d after it has one: %s", i-1, by, i, b)
 		}
+		a := value(rows[furthest])
 		if a.kind != b.kind {
-			return breach("rows %d and %d were sorted by %s, and their values are of two kinds: %s and %s", i-1, i, by, a, b)
+			return breach("rows %d and %d were sorted by %s, and their values are of two kinds: %s and %s", furthest, i, by, a, b)
 		}
 		c := a.compare(b)
 		if d == SortDescending {
 			c = -c
 		}
 		if c > 0 {
-			return breach("rows %d and %d are not in %s order of %s: %s before %s", i-1, i, d, by, a, b)
+			if allowance > 0 && a.near(b, allowance) {
+				continue
+			}
+			return breach("rows %d and %d are not in %s order of %s: %s before %s", furthest, i, d, by, a, b)
 		}
-		if c == 0 {
+		if c == 0 && allowance == 0 {
 			if err := verifyNextDistance(i, distance(rows[i-1]), distance(rows[i]), SortAscending); err != nil {
 				return err
 			}
 		}
+		furthest = i
 	}
 	return nil
+}
+
+// near reports whether v and w are numbers no more than allowance apart.
+func (v SortValue) near(w SortValue, allowance float64) bool {
+	return v.kind == sortValueNumber && w.kind == sortValueNumber && math.Abs(v.number-w.number) <= allowance+allowanceSlack
 }
 
 // noSortValueFound reports whether the source has a value for no row of a whole

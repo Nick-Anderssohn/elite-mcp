@@ -114,6 +114,9 @@ func TestScoopableKinds(t *testing.T) {
 	})
 }
 
+// nearestStars is the order Normalize gives a star query that names none.
+var nearestStars = search.SortOrder[search.StarOrder]{By: search.StarOrderDistance, Direction: search.SortAscending}
+
 func TestNormalizeStarDefaults(t *testing.T) {
 	tests := []struct {
 		name string
@@ -123,12 +126,12 @@ func TestNormalizeStarDefaults(t *testing.T) {
 		{
 			name: "bare query",
 			in:   search.StarQuery{ReferenceSystem: "Sol"},
-			want: search.StarQuery{ReferenceSystem: "Sol", Limit: search.DefaultLimit},
+			want: search.StarQuery{ReferenceSystem: "Sol", Limit: search.DefaultLimit, Sort: nearestStars},
 		},
 		{
 			name: "reference system trimmed",
 			in:   search.StarQuery{ReferenceSystem: " Barnard's Star\t"},
-			want: search.StarQuery{ReferenceSystem: "Barnard's Star", Limit: search.DefaultLimit},
+			want: search.StarQuery{ReferenceSystem: "Barnard's Star", Limit: search.DefaultLimit, Sort: nearestStars},
 		},
 		{
 			name: "given values kept",
@@ -148,6 +151,7 @@ func TestNormalizeStarDefaults(t *testing.T) {
 				MainStarOnly:    true,
 				MaxArrivalLS:    5000,
 				Limit:           search.MaxLimit,
+				Sort:            nearestStars,
 				Page:            3,
 			},
 		},
@@ -161,12 +165,13 @@ func TestNormalizeStarDefaults(t *testing.T) {
 				ReferenceSystem: "Sol",
 				Kinds:           []search.StarKind{search.StarNeutron, search.StarWhiteDwarf},
 				Limit:           search.DefaultLimit,
+				Sort:            nearestStars,
 			},
 		},
 		{
 			name: "every kind",
 			in:   search.StarQuery{ReferenceSystem: "Sol", Kinds: search.AllStarKinds()},
-			want: search.StarQuery{ReferenceSystem: "Sol", Kinds: search.AllStarKinds(), Limit: search.DefaultLimit},
+			want: search.StarQuery{ReferenceSystem: "Sol", Kinds: search.AllStarKinds(), Limit: search.DefaultLimit, Sort: nearestStars},
 		},
 	}
 	for _, tc := range tests {
@@ -399,6 +404,7 @@ func TestServiceStarsSteps(t *testing.T) {
 			MainStarOnly:    true,
 			MaxArrivalLS:    1000,
 			Limit:           3,
+			Sort:            nearestStars,
 			Page:            2,
 		}
 		if len(src.starQueries) != 1 || !reflect.DeepEqual(src.starQueries[0], want) {

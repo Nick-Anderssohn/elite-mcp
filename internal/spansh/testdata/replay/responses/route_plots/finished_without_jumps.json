@@ -1,0 +1,46 @@
+{
+  "created_at": "2026-12-26T21:51:16",
+  "job": "79EF0238-0176-11F2-82EF-F54799A3D316",
+  "parameters": {
+    "algorithm": "beam",
+    "base_mass": 400.63,
+    "cargo": 64,
+    "destination_system": {
+      "id64": "8216113749",
+      "name": "Maia",
+      "x": -81.78125,
+      "y": -149.4375,
+      "z": -343.375
+    },
+    "exclude_secondary": false,
+    "fuel_multiplier": 0.013,
+    "fuel_power": 2.45,
+    "injection_multiplier": 2,
+    "internal_tank_size": 0.63,
+    "is_supercharged": false,
+    "max_fuel_per_jump": 5.2,
+    "optimal_mass": 1821.25,
+    "range_boost": 10.5,
+    "refuel_every_scoopable": 1,
+    "reserve_size": 0,
+    "ship_build": null,
+    "source_system": {
+      "id64": "10477373803",
+      "name": "Sol",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "supercharge_multiplier": 4,
+    "tank_size": 32,
+    "use_injections": false,
+    "use_injections_when_required": false,
+    "use_supercharge": true
+  },
+  "result": {
+    "refuel_every_scoopable": true
+  },
+  "state": "completed",
+  "status": "ok",
+  "updated_at": "2026-12-26T21:51:52"
+}

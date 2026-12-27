@@ -30,7 +30,8 @@ type originArgs struct {
 const referenceSystemOnlySentence = "reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. "
 
 // playerSystemSentSentence says what leaving the starting system out sends
-// to the source. Every one of the nine descriptions holds it.
+// to the source. Every description of a tool that starts from a system holds
+// it.
 const playerSystemSentSentence = "The name of the player's current system is then sent to " + sourceName + ", as a named system's is. "
 
 // referenceSystemSentence is what every search tool's description says about

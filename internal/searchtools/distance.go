@@ -21,7 +21,7 @@ const systemDistanceDescription = "Measures the straight-line distance in light 
 	"the first of which may be left out for the system the player is in, " +
 	"and, when jump_range_ly is given, min_jumps: the least number of jumps that distance takes. " +
 	"min_jumps counts jumps in a straight line, none longer than jump_range_ly. " +
-	"A real route goes from star to star, so it can need more jumps; the game's galaxy map plots the real route. " +
+	"A real route goes from star to star, so it can need more jumps; plan_route plots one, and so does the game's galaxy map. " +
 	"A boost from a neutron star or a white dwarf makes a jump longer than the range, so a boosted route can need fewer. " +
 	"This is not a route planner: it does not choose stars to jump between, and it knows nothing of fuel. " +
 	fromSystemSentence +

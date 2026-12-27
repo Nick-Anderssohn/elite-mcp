@@ -9,7 +9,8 @@
 // Its instructions are an overview, by area, of the kinds of question the
 // server answers: the searches (stations, commodity markets and one named
 // station's market, shipyards and outfitting, bodies, stars, star systems
-// and their minor factions, and the distance), then the player's state (where
+// and their minor factions, the distance, and a real route between two
+// systems), then the player's state (where
 // they are, the ship, the route, what they hold, engineering, missions,
 // ranks with the reputation with the superpowers and with any minor faction
 // met, the game's lifetime career statistics, vouchers and fines, trades,
@@ -61,6 +62,30 @@
 // for it, so that a genus `exobiology_log` names works in `find_bodies`. It
 // gives the search `gamedata.WriteOutAbbreviations` through
 // `search.WithModuleAbbreviations`, because `search` imports no `gamedata`.
+//
+// # The ship and the drives of a route
+//
+// It hands `plan_route` two functions, in `route_ship.go`. `playerShip`, beside
+// the player's system and pledge in the `searchtools.Journal` of `journalOf`,
+// gives a ship of the player's from `Tracker.JumpShip`, the ship flown or the
+// one an id names, as `search.PlayerShip`: figure by figure, each value or its
+// reason, with no rule of its own, and without the ship's name and ident, for
+// which `search` has no place. A `commander.FolderError` is
+// `NoShipJournalFolder`, any other error `ShipCouldNotBeRead`; the view's read
+// counts go to the call's log line, and no journal value does. `driveByName`
+// finds a drive of `gamedata`'s table by a typed name, and offers the closest
+// names, or all of them, for one that fits none.
+// `TestEveryFigureReasonReachesTheTool` walks `commander`'s reasons, and
+// `TestRouteTextsAgreeWithTheTables` holds the figures and the drives' names in
+// the schema texts of `plan_route` to `gamedata`'s tables.
+//
+// A call for a route waits for its plot through `Options.Clock`'s Sleep, by
+// `search.WithWait`, so no in-process test waits. The end-to-end tests in
+// `route_e2e_test.go` ask on the recorded set of the scenario RT1, and none on a
+// plot of its own: they hold that what a route for the player's ship sends
+// names nothing of the ship, that one start is sent however a route is
+// collected or a second one asked for, that no log line holds anything of a
+// call, and what the journals leave unknown of a ship.
 //
 // The HTTP caller sends `buildinfo.UserAgent`, which `TestSearchSendsUserAgent`
 // holds for every request of a search.

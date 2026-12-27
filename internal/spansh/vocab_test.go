@@ -53,6 +53,22 @@ func namesMappedMany[T comparable](t *testing.T, all []T, names map[T][]string, 
 // TestEveryDomainValueIsMapped checks that every value of every closed set
 // has its Spansh mapping, one subtest per set, named after the set's type.
 func TestEveryDomainValueIsMapped(t *testing.T) {
+	t.Run("RouteStyle", func(t *testing.T) {
+		// The plotter keeps no list. These are the six it honoured on
+		// 2026-12-26.
+		namesMapped(t, search.AllRouteStyles(), routeStyleNames,
+			[]string{"beam", "fuel", "fuel_jumps", "guided", "optimistic", "pessimistic"})
+	})
+	t.Run("InjectionGrade", func(t *testing.T) {
+		if len(injectionStrengths) != len(search.AllInjectionGrades()) {
+			t.Errorf("%d strengths, the domain has %d grades", len(injectionStrengths), len(search.AllInjectionGrades()))
+		}
+		for _, grade := range search.AllInjectionGrades() {
+			if injectionStrengths[grade] <= 1 {
+				t.Errorf("%s has the strength %v", grade, injectionStrengths[grade])
+			}
+		}
+	})
 	t.Run("StationService", func(t *testing.T) {
 		namesMapped(t, search.AllStationServices(), serviceNames, recordedList(t, fieldServices))
 		for name, svc := range servicesByName {

@@ -14,6 +14,7 @@ func set(manifest string) fstest.MapFS {
 		"req.json":      {Data: []byte(`{"a":1}`)},
 		"resp.json":     {Data: []byte(`{"ok":true}`)},
 		"not-json.json": {Data: []byte(`{"a":`)},
+		"form.json":     {Data: []byte(`{"b":"x y","a":"1"}`)},
 	}
 }
 
@@ -72,6 +73,9 @@ func TestReadSetRejects(t *testing.T) {
 		{"a bad query", `{` + at + `, "routes": [{"method": "GET", "path": "/a", "query": "q=%zz", "answers": [{}]}]}`, "query"},
 		{"a missing golden", `{` + at + `, "routes": [{"method": "POST", "path": "/a", "body": "nope.json", "answers": [{}]}]}`, "nope.json"},
 		{"a golden that is not JSON", `{` + at + `, "routes": [{"method": "POST", "path": "/a", "body": "not-json.json", "answers": [{}]}]}`, "not valid JSON"},
+		{"a golden form that is missing", `{` + at + `, "routes": [{"method": "POST", "path": "/a", "form": "nope.json", "answers": [{}]}]}`, "nope.json"},
+		{"a golden form whose values are no strings", `{` + at + `, "routes": [{"method": "POST", "path": "/a", "form": "req.json", "answers": [{}]}]}`, "not a JSON object of strings"},
+		{"a golden body and a golden form", `{` + at + `, "routes": [{"method": "POST", "path": "/a", "body": "req.json", "form": "form.json", "answers": [{}]}]}`, "both"},
 		{"no answers", `{` + at + `, "routes": [{"method": "GET", "path": "/a", "answers": []}]}`, "no answers"},
 		{"a status too low", `{` + at + `, "routes": [{"method": "GET", "path": "/a", "answers": [{"status": 101}]}]}`, "status 101"},
 		{"a status too high", `{` + at + `, "routes": [{"method": "GET", "path": "/a", "answers": [{"status": 600}]}]}`, "status 600"},

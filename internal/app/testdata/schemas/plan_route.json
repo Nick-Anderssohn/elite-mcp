@@ -1,0 +1,546 @@
+{
+  "name": "plan_route",
+  "description": "Plots a real route between two Elite Dangerous star systems, jump by jump, through Spansh's exact plotter, with or without boosts from neutron stars. A new route needs use_neutron_stars, and no value is assumed: when the user has not said which they want, ask them. True lets the route fly the ship into the jets of neutron stars: a jet makes the next jump several times longer, and can damage the ship's modules. False plots a route that uses none. The ship is the one the player flies, read from the game's journal files on this PC, or another of theirs with ship_id. Every figure of it can be given in the call instead, and a call without ship_id that gives unladen_mass_t, fuel_capacity_t, drive and either max_jump_range_ly or optimal_mass_t reads no ship, so it can be about any ship. The answer lists every figure the route was plotted with and the jump ranges they give; the call that asked for the route also says where each figure came from. from_system may be left out: the route then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in from_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. Spansh usually takes half a minute to a minute, and can take several minutes, so a call often ends with status still_plotting and a plot_id: call again with plot_id alone to collect the route. The same plot_id with page gives a later page of it. One route is plotted at a time: while Spansh works on one, a call for another is refused with the plot_id of the first. So to compare two routes, or to plan a trip with stops leg by leg, finish one before asking for the next. jumps counts the jumps of the route; min_jumps is the least any route of this ship could take with no boost and no injection, in a straight line of its longest jumps. The route is the one Spansh found, which need not be the shortest there is. It starts with a full fuel tank, since Spansh takes no other starting fuel. For a distance or a least number of jumps without plotting, use system_distance; for the route already plotted in the game, plotted_route. What goes to Spansh is the two systems, the ship's figures and the settings, and nothing that names the player or the ship.\nExample: {\"to_system\": \"Colonia\", \"use_neutron_stars\": true}\nExample: {\"from_system\": \"Sol\", \"to_system\": \"Maia\", \"use_neutron_stars\": false, \"max_jump_range_ly\": 40}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "already_supercharged": {
+        "description": "True when the ship's drive is supercharged already, so that the first jump is a boosted one. Only with use_neutron_stars true.",
+        "type": [
+          "null",
+          "boolean"
+        ]
+      },
+      "cargo_t": {
+        "description": "The cargo aboard, in tonnes. Left out, what the ship the player flies carries now; for any other ship, and when the game has not written the hold yet, an empty hold.",
+        "maximum": 100000,
+        "minimum": 0,
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "drive": {
+        "description": "The frame shift drive by class, rating and model, such as 5A or 5A SCO, to plot with in place of the ship's own. Its fuel figures then come from the server's table; naming the drive the ship already has keeps what is known of the ship's own. A drive the ship does not have, named here or given by its fuel_power and fuel_multiplier, also needs max_jump_range_ly or optimal_mass_t.",
+        "type": "string"
+      },
+      "from_system": {
+        "description": "The system to start from, by its exact name, for example Sol. Left out, the route starts from the system the player is in, where the game's journal last placed them, and that system's name is sent to Spansh.",
+        "type": "string"
+      },
+      "fsd_injection_grade": {
+        "description": "The grade of those injections: basic lengthens a jump by 25 percent, standard by 50, premium by 100. Left out, basic. Only with fsd_injections when_required or always.",
+        "enum": [
+          "basic",
+          "standard",
+          "premium"
+        ],
+        "type": "string"
+      },
+      "fsd_injections": {
+        "description": "none, the default. always: an FSD injection before every jump that no neutron star boosts. when_required asks Spansh to use one only where the route needs it; in both tests made of it, it changed nothing.",
+        "enum": [
+          "none",
+          "when_required",
+          "always"
+        ],
+        "type": "string"
+      },
+      "fuel_capacity_t": {
+        "description": "The capacity of the ship's main fuel tank, in tonnes. The reserve tank does not count.",
+        "maximum": 10000,
+        "minimum": 0.1,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "fuel_multiplier": {
+        "description": "The multiplier in the game's fuel formula, a figure of the drive such as 0.012. Left out, the drive's own.",
+        "maximum": 0.1,
+        "minimum": 0.001,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "fuel_power": {
+        "description": "The power in the game's fuel formula, a figure of the drive such as 2.45. Left out, the drive's own.",
+        "maximum": 5,
+        "minimum": 1,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "guardian_booster_ly": {
+        "description": "The light years a Guardian FSD Booster adds: 4, 6, 7.75, 9.25 or 10.5 for sizes 1 to 5, or 0 for none. Left out, that of the ship's own booster, and 0 when no ship is read.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "ignore_secondary_stars": {
+        "description": "True keeps the route from using neutron stars and scoopable stars that are not the main star of their system.",
+        "type": [
+          "null",
+          "boolean"
+        ]
+      },
+      "limit": {
+        "default": 25,
+        "description": "Most stops on one page.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "max_fuel_per_jump_t": {
+        "description": "The most fuel the drive burns in one jump, in tonnes, with its engineering. Left out, the drive's own.",
+        "maximum": 1000,
+        "minimum": 0.1,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "max_jump_range_ly": {
+        "description": "The ship's MAX jump range as the game shows it, in light years: no cargo, and fuel for one jump, with any Guardian booster counted. It changes only how far the ship jumps, and leaves the rest of the ship as it is. Not together with optimal_mass_t, which sets the same thing.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "min_fuel_left_t": {
+        "description": "Fuel the route may not use for jumps, in whole tonnes, as a safety margin in the main tank. Left out, 0.",
+        "minimum": 0,
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "neutron_boost_factor": {
+        "description": "How many times its range the ship jumps after a boost. Left out, that of the drive named or of the ship's own: 6 for the Mk II drive, 4 for any other the server knows. For a drive given by its figures alone it is 4.",
+        "maximum": 10,
+        "minimum": 1,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "optimal_mass_t": {
+        "description": "The optimal mass of the frame shift drive, in tonnes, with its engineering. Not together with max_jump_range_ly, which sets the same thing.",
+        "maximum": 1000000,
+        "minimum": 1,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of stops, from 0. Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows.",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "plot_id": {
+        "description": "The plot_id of an earlier answer, to collect that route, or another page of it. Give it alone, or with limit and page only.",
+        "type": "string"
+      },
+      "refuel_every_scoopable_star": {
+        "description": "True marks a refuel stop at every star on the way that a ship can scoop fuel from. Left out or false, only the refuel stops the route needs.",
+        "type": [
+          "null",
+          "boolean"
+        ]
+      },
+      "route_style": {
+        "description": "How Spansh looks for the route. beam, the default, gave the fewest jumps in every comparison made. fuel looks for the least fuel, in many short jumps, and fuel_jumps is its variant with fewer jumps; both found no route in time on a trip of about 5,500 ly. guided, optimistic and pessimistic took more jumps than beam.",
+        "enum": [
+          "beam",
+          "fuel",
+          "fuel_jumps",
+          "guided",
+          "optimistic",
+          "pessimistic"
+        ],
+        "type": "string"
+      },
+      "ship_id": {
+        "description": "The id of one of the player's ships, as stored_ships gives it in id and in flying.id, to plot for that ship in place of the one the player flies.",
+        "minimum": 0,
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "to_system": {
+        "description": "The system to go to, by its exact name. Needed for a new route.",
+        "type": "string"
+      },
+      "unladen_mass_t": {
+        "description": "The ship's mass with no cargo and no fuel, in tonnes.",
+        "maximum": 100000,
+        "minimum": 1,
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "use_neutron_stars": {
+        "description": "Whether the route may use neutron stars to boost jumps. Needed for a new route, and never assumed: true lets it fly the ship into the jets of neutron stars, false plots a route that uses none. Ask the user when they have not said.",
+        "type": [
+          "null",
+          "boolean"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "boosted_jumps": {
+        "description": "How many of jumps are boosted: those that leave a system with supercharge_here, and the first one when the ship was already supercharged.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "data_source": {
+        "description": "Where the route comes from.",
+        "type": "string"
+      },
+      "distance_ly": {
+        "description": "The straight-line distance between the two systems, in light years.",
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "drive": {
+        "description": "The name of the frame shift drive whose figures were used. Absent for a drive given by its figures alone, and in an answer to a call with plot_id, since Spansh keeps only the figures.",
+        "type": "string"
+      },
+      "figures": {
+        "description": "Every figure of the ship the route was plotted with.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "figure": {
+              "description": "The figure, by the name of the argument that gives it.",
+              "type": "string"
+            },
+            "from": {
+              "description": "Where it came from: given, in the call; ship, the player's ship as the game's journal files give it; drive_table, the server's table of frame shift drives; worked_out_from_range, from the call's max_jump_range_ly; default, because nothing gave it. Absent in an answer to a call with plot_id, since Spansh keeps only the figures.",
+              "type": "string"
+            },
+            "value": {
+              "description": "Its value, in the unit its name ends in: tonnes for _t, light years for _ly.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "figure",
+            "value"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "from_is_player_location": {
+        "description": "True when the call for the route did not name from_system: it is the system the game's journal last placed the player in. Absent when it was named, and in an answer to a call with plot_id.",
+        "type": "boolean"
+      },
+      "from_system": {
+        "description": "The canonical name of the system the route starts from.",
+        "type": "string"
+      },
+      "fuel_used_t": {
+        "description": "The fuel all jumps of the route burn together, in tonnes.",
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "full_tank_jump_range_ly": {
+        "description": "The ship's jump range with the cargo and a full main tank, with no boost, worked out from the figures, in light years. A ship jumps further as its tank empties, so a jump of the route can be longer.",
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "hint": {
+        "description": "What to do next. Present only with status still_plotting.",
+        "type": "string"
+      },
+      "injected_jumps": {
+        "description": "How many of jumps need an FSD injection.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "jumps": {
+        "description": "How many jumps the route has. Present only with status complete.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "max_jump_range_ly": {
+        "description": "The ship's MAX jump range as the game shows it, worked out from the figures, in light years: no cargo, and fuel for one jump.",
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "min_jumps": {
+        "description": "The least number of jumps any route of this ship could take with no boost and no injection, in a straight line of the longest jumps it can make with the cargo. A route with boosts or injections can take fewer.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "next_page": {
+        "description": "The page to ask for next, with plot_id and the same limit. Absent when there are no more stops.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "page": {
+        "description": "This page of stops, from 0.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "player_location_age_seconds": {
+        "description": "Whole seconds since player_location_seen_at. Present only when the system was not named.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "player_location_seen_at": {
+        "description": "When the game's journal last placed the player in that system, in UTC (RFC 3339). Present only when the system was not named.",
+        "type": "string"
+      },
+      "plot_id": {
+        "description": "The id of this route at Spansh. A call with it alone collects the route, and with page another page of its stops.",
+        "type": "string"
+      },
+      "plotted_at": {
+        "description": "When Spansh finished plotting the route, in UTC (RFC 3339). The same request gives the same plot back, so a route can be older than the call.",
+        "type": "string"
+      },
+      "refuel_stops": {
+        "description": "How many systems of the route have refuel_here.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "settings": {
+        "additionalProperties": false,
+        "description": "The other settings the route was plotted with.",
+        "properties": {
+          "already_supercharged": {
+            "description": "Whether the ship's drive counts as supercharged at the start, so that the first jump is a boosted one.",
+            "type": "boolean"
+          },
+          "fsd_injection_grade": {
+            "description": "The grade of those injections. Absent with fsd_injections none.",
+            "type": "string"
+          },
+          "fsd_injections": {
+            "description": "When the route may use FSD injections: none, when_required or always.",
+            "type": "string"
+          },
+          "ignore_secondary_stars": {
+            "description": "Whether neutron stars and scoopable stars that are not the main star of their system were left out.",
+            "type": "boolean"
+          },
+          "min_fuel_left_t": {
+            "description": "The fuel of the main tank the route may not use for jumps, in tonnes.",
+            "type": "integer"
+          },
+          "refuel_every_scoopable_star": {
+            "description": "Whether every star on the way that a ship can scoop fuel from is a refuel stop.",
+            "type": "boolean"
+          },
+          "route_style": {
+            "description": "How Spansh looked for the route.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refuel_every_scoopable_star",
+          "min_fuel_left_t",
+          "fsd_injections",
+          "already_supercharged",
+          "ignore_secondary_stars",
+          "route_style"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "ship": {
+        "additionalProperties": false,
+        "description": "The player's ship whose figures were read from the game's journal files. Absent when no ship was read, and in an answer to a call with plot_id: Spansh is never told which ship it is, so such an answer cannot say whether the ship has a fuel scoop or how old its loadout and its cargo are.",
+        "properties": {
+          "cargo_as_of": {
+            "description": "When the game wrote what the ship carries, in UTC (RFC 3339). Present only when cargo_t is the ship's own.",
+            "type": "string"
+          },
+          "fuel_scoop_fitted": {
+            "description": "Whether the ship has a fuel scoop. Absent when the server cannot tell.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "id": {
+            "description": "The game's id of the ship among the player's ships. Absent when not known.",
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "loadout_as_of": {
+            "description": "When the game last wrote the ship's loadout, in UTC (RFC 3339), which its masses and its tank are from. Absent when no journal file the server read holds it.",
+            "type": "string"
+          },
+          "modules_changed_at": {
+            "description": "When a module of the ship last changed after loadout_as_of, in UTC (RFC 3339). Absent when none did.",
+            "type": "string"
+          },
+          "type": {
+            "description": "The ship's type. Absent when not known.",
+            "type": "string"
+          }
+        },
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "status": {
+        "description": "complete: the route is found, and is in this answer. still_plotting: Spansh has not finished it, and this answer holds no route; an answer to a call with plot_id then holds only status, plot_id, hint and data_source.",
+        "type": "string"
+      },
+      "stops": {
+        "description": "One page of the systems of the route, in order, the start and the destination included. Present only with status complete; empty for a page past the last one.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fuel_left_t": {
+              "description": "The fuel in the main tank here, in tonnes, after refuelling where refuel_here is true.",
+              "type": "number"
+            },
+            "fuel_used_t": {
+              "description": "The fuel the jump that arrives here burns, in tonnes. Absent for the start.",
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "inject_here": {
+              "description": "True when the player synthesises an FSD injection here, before the next jump. Absent when they do not.",
+              "type": "boolean"
+            },
+            "jump": {
+              "description": "How many jumps lead here: 0 for the start.",
+              "type": "integer"
+            },
+            "jump_ly": {
+              "description": "The length of the jump that arrives here, in light years. Absent for the start.",
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "refuel_here": {
+              "description": "True when the ship refuels here, before the next jump. Absent when it does not.",
+              "type": "boolean"
+            },
+            "scoopable": {
+              "description": "Whether a ship can scoop fuel here. Absent for the start and the destination, for which Spansh's answer is not reliable.",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "supercharge_here": {
+              "description": "True when the ship flies into the jet of a neutron star here, before the next jump, which is then a boosted one. Absent when it does not, also at the start of a ship already supercharged.",
+              "type": "boolean"
+            },
+            "system": {
+              "description": "The star system.",
+              "type": "string"
+            },
+            "to_destination_ly": {
+              "description": "The straight-line distance from here to the destination, in light years.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "jump",
+            "system",
+            "to_destination_ly",
+            "fuel_left_t"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "stops_total": {
+        "description": "How many stops the route has on all pages: one more than jumps, since the start is one.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "to_system": {
+        "description": "The canonical name of the system the route goes to.",
+        "type": "string"
+      },
+      "use_neutron_stars": {
+        "description": "Whether the route was allowed to use neutron stars to boost jumps.",
+        "type": [
+          "null",
+          "boolean"
+        ]
+      },
+      "warnings": {
+        "description": "What the player should know before flying the route. Absent when there is nothing.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "status",
+      "plot_id",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

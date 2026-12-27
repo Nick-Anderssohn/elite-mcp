@@ -54,6 +54,18 @@ type fakeSource struct {
 	vocabs        []search.OpenVocabulary
 }
 
+// StartRoute and RoutePlot are here for the interface alone: the tests of a
+// route have a source of their own, routeSource.
+func (f *fakeSource) StartRoute(context.Context, search.RouteRequest) (string, error) {
+	f.calls = append(f.calls, "StartRoute")
+	return "", &search.RouteStartError{Problem: search.StartNeverLeft}
+}
+
+func (f *fakeSource) RoutePlot(context.Context, string) (search.RoutePlot, error) {
+	f.calls = append(f.calls, "RoutePlot")
+	return search.RoutePlot{State: search.PlotNotKnown}, nil
+}
+
 func (f *fakeSource) Stars(_ context.Context, q search.StarQuery) (search.StarPage, error) {
 	f.calls = append(f.calls, "Stars")
 	f.starQueries = append(f.starQueries, q)

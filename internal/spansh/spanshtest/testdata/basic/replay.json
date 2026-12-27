@@ -24,6 +24,12 @@
       "method": "GET",
       "path": "/api/stations/field_values/type",
       "answers": [{"status": 503}, {"status": 503}, {"file": "responses/types.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/generic/route",
+      "form": "requests/form.json",
+      "answers": [{"status": 202, "file": "responses/queued.json"}]
     }
   ]
 }

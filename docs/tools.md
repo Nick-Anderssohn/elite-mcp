@@ -1,14 +1,18 @@
 # The tools
 
-What each of the server's thirty-two tools does, and what it cannot tell. Nine search Spansh, and twenty-three read your own state from the game's journal files on your PC. You never call a tool yourself: you ask your AI app a question, and it picks the tool. How to install the server is in the [README](../README.md).
+What each of the server's thirty-three tools does, and what it cannot tell. Ten search Spansh, and twenty-three read your own state from the game's journal files on your PC. You never call a tool yourself: you ask your AI app a question, and it picks the tool. How to install the server is in the [README](../README.md).
 
 ## How a search starts, and what is sent to Spansh
 
-Every search but `station_market` can be kept inside its reference system with `reference_system_only`: the stations, bodies or stars of that one system, or, with `find_systems`, the system's own row.
+Every tool whose name starts with `find_` can be kept inside its reference system with `reference_system_only`: the stations, bodies or stars of that one system, or, with `find_systems`, the system's own row.
 
-A search can leave its reference system out, and `system_distance` its first system, `from_system`. It then starts from the system the player is in, read from the game's journal files on this PC (see [the journal folder](../README.md#the-journal-folder)), and the answer says so, with when the journal placed the player there and how old that is. The name of that system is then sent to Spansh, as a named system's is. A `find_systems` search by Powerplay role (`pledge_role`) that names no Power (`role_power`) searches for the Power the player is pledged to, read from the same journal files, and the answer says so; the pledged Power's name is then sent to Spansh too. Apart from the name of that system and that of the pledged Power, nothing else from the journal files is sent to Spansh.
+A search can leave its reference system out, and `system_distance` and `plan_route` their first system, `from_system`. It then starts from the system the player is in, read from the game's journal files on this PC (see [the journal folder](../README.md#the-journal-folder)), and the answer says so, with when the journal placed the player there and how old that is. The name of that system is then sent to Spansh, as a named system's is. A `find_systems` search by Powerplay role (`pledge_role`) that names no Power (`role_power`) searches for the Power the player is pledged to, read from the same journal files, and the answer says so; the pledged Power's name is then sent to Spansh too.
 
-A minor faction's name given to a search is sent to Spansh, to its name lookup and in the search itself, absent factions included; the server never sends a faction it read from the journal files. A name Spansh does not know is refused with the closest names it offers. If the server cannot use a journal folder, or the journal does not say where the player is, the search does not run, and the answer says why and asks for a system. A search that names its system reads no journal file.
+`plan_route` sends Spansh the two systems, the settings of the route and the figures of the ship it is for: its unladen mass, its main fuel tank, the figures of its frame shift drive (optimal mass, most fuel per jump, fuel power and multiplier, and boost factor), the light years its Guardian booster adds, and its tonnes of cargo. What the call does not give of them is read from the journal files, for the ship you fly or another of yours, or comes from the server's own table of drives, or, for a call that needs none of your ships, counts as no cargo and no booster, and the answer to the call that asks for the route says where each figure came from. Which ship it is stays on your PC.
+
+Apart from the name of the system you are in, that of the pledged Power and those figures of a ship, nothing from the journal files is sent to Spansh: never your commander's name, your account id, or the name, ident or id of a ship.
+
+A minor faction's name given to a search is sent to Spansh, to its name lookup and in the search itself, absent factions included; the server never sends a faction it read from the journal files. A name Spansh does not know is refused with the closest names it offers. If the server cannot use a journal folder, or the journal does not say where the player is, the search does not run, and the answer says why and asks for a system. A search that names its system reads no journal file, but for the two things above: the pledged Power of a search by role that names none, and the ship of a route when the call does not give every figure the route needs, or names one of your ships.
 
 ## Who may dock at a fleet carrier
 
@@ -58,7 +62,17 @@ Spansh cannot search for a faction that must be absent, so the server leaves suc
 
 ## `system_distance`
 
-`system_distance` gives the straight-line distance in light years between two systems and, given a ship's jump range, the least number of jumps of that range that covers it. It is not a route plotter: a real route can need more jumps, and a boosted one fewer.
+`system_distance` gives the straight-line distance in light years between two systems and, given a ship's jump range, the least number of jumps of that range that covers it. It is not a route plotter: a real route can need more jumps, and a boosted one fewer. [`plan_route`](#plan_route) plots one.
+
+## `plan_route`
+
+`plan_route` plots a real route between two systems, jump by jump, through Spansh's exact plotter, with or without boosts from neutron stars. A new route must say whether it may use them (`use_neutron_stars`): a neutron star's jet makes the next jump several times longer and can damage the ship's modules, so the tool refuses a route that does not say, and never picks for you. The answer gives the number of jumps, how many are boosted, the refuel stops and the fuel used, and, a page at a time, each system of the route: the length of the jump to it, the distance still to go, the fuel left, and whether to refuel, supercharge or inject there before the next jump. Beside them it gives `min_jumps`, the least number of jumps any route of that ship could take with no boost and no injection.
+
+The ship is the one you fly, or another of yours by its id (`ship_id`), or any ship whose figures the call gives; a figure given wins over the ship's own. The cargo is what the ship you fly carries now, and counts as none for any other ship, or when the game has not written the hold yet. A call that gives the unladen mass, the fuel tank, the drive and either the jump range or the optimal mass, and no `ship_id`, reads none of your ships: cargo and a Guardian booster then count as none unless the call gives them, also when the ship you fly has both. A drive can be named, such as `5A SCO`, and a jump range given (`max_jump_range_ly`) changes only how far the ship jumps. The answer lists every figure the route was plotted with, where each came from, and the jump ranges they give. A figure the server does not know, such as those of a drive bought since the game last wrote the ship's loadout, is asked for and never guessed. The route can also refuel at every star a ship can scoop from, keep some fuel back (`min_fuel_left_t`), use FSD injections, start already supercharged, leave secondary stars out, and be looked for in one of six styles.
+
+Spansh usually takes half a minute to a minute for a route, and can take several, while a call ends within 45 seconds. A call then answers that the route is still being plotted, with a `plot_id`, and a later call with that id alone waits for the route and collects it; the same id with `page` gives a later page. Spansh is a free service, so the server asks it for one route at a time, and refuses another until the first is done. A trip with stops on the way is one route for each leg.
+
+What it cannot tell: whether a shorter route exists, since the route is the one Spansh found; how much a jet damages the ship; and whether a boost needs a fuel scoop, which Frontier's notes leave open, though it warns when the ship it read has none. Every route starts with a full main tank, because Spansh takes no other starting fuel. An answer collected by `plot_id` has the figures but not where they came from, nor the drive's name, the ship, whether it has a fuel scoop, or how old its loadout and cargo are: Spansh is never told those. A plot that finds no route is reported as such, and no part of one is shown.
 
 ## `commander_status`
 
@@ -70,7 +84,7 @@ Spansh cannot search for a faction that must be absent, so the server leaves suc
 
 ## `plotted_route`
 
-`plotted_route` reads the route plotted in the game's galaxy map from `NavRoute.json`: the jumps left from the player's system and their length, and for each stop ahead the class of its arrival star and whether a ship can scoop fuel from it. It is the game's route, not one the server plans.
+`plotted_route` reads the route plotted in the game's galaxy map from `NavRoute.json`: the jumps left from the player's system and their length, and for each stop ahead the class of its arrival star and whether a ship can scoop fuel from it. It is the game's route, not one the server plans: [`plan_route`](#plan_route) plans one.
 
 ## `materials`
 

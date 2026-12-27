@@ -109,6 +109,21 @@ func TestLiveSystemLookup(t *testing.T) {
 	}
 }
 
+// TestLiveUnknownPlot asks after a plot id Spansh never gave, made up in the
+// shape of its own, and wants "no such plot". Asking starts no plot, and no
+// test of this package may start one: a plot keeps Spansh busy for most of a
+// minute.
+func TestLiveUnknownPlot(t *testing.T) {
+	c, _, ctx := liveClient(t)
+	p, err := c.RoutePlot(ctx, "00000000-0000-11F2-82EF-000000000000")
+	if err != nil {
+		t.Fatalf("RoutePlot: %v", err)
+	}
+	if p.State != search.PlotNotKnown {
+		t.Errorf("state %q, want %q", p.State, search.PlotNotKnown)
+	}
+}
+
 // TestLiveValueLists checks that every mapped string, and both excluded type
 // strings, are in Spansh's lists today: among them every government and
 // station type the mappings give, criminal's Anarchy included, and that the

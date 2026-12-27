@@ -25,7 +25,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 210 calls.
+// and lookups it caches are fetched once. The suite makes about 220 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
@@ -1512,6 +1512,39 @@ func TestLiveSortedSystems(t *testing.T) {
 				t.Fatalf("no row has a value for %s", c.query.Sort.By)
 			}
 			t.Logf("%d rows have a value for %s, from %s to %s", len(values), c.query.Sort.By, values[0], values[len(values)-1])
+		})
+	}
+}
+
+// TestLiveSortedStations asks the real Spansh for each recorded search by an
+// order again, on the real clock, through search.Service: each must pass the
+// service's check of its filters, its visit limits and its order, and have a
+// row, the first of them with a value, but for the search by price, which gives
+// none. It logs how many rows have a value, and neither a value nor a name,
+// since a player may have chosen either.
+func TestLiveSortedStations(t *testing.T) {
+	skipUnlessLive(t)
+	for _, c := range sortedStationCases {
+		t.Run(c.golden, func(t *testing.T) {
+			_, svc, ctx := liveClient(t)
+			page, err := svc.Stations(ctx, c.query)
+			if err != nil {
+				t.Fatalf("Stations: %v", err)
+			}
+			if len(page.Stations) == 0 {
+				t.Fatal("no rows")
+			}
+			first := page.Stations[0].SortValue
+			if byPrice := c.query.Sort.By == search.SortPrice; first.IsNone() != byPrice {
+				t.Errorf("the first row has a value to sort by: %t", !first.IsNone())
+			}
+			valued := 0
+			for _, s := range page.Stations {
+				if !s.SortValue.IsNone() {
+					valued++
+				}
+			}
+			t.Logf("%d of %d (capped %t); %d rows have a value for %s", len(page.Stations), page.Total, page.TotalIsCapped, valued, c.query.Sort.By)
 		})
 	}
 }

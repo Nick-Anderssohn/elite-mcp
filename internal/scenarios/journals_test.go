@@ -346,7 +346,7 @@ func buildRouteFolder() storedFolder {
 	address := uint64(journaltest.DefaultSystemAddress)
 	route := []journaltest.RouteStop{
 		{StarSystem: journaltest.DefaultSystem, SystemAddress: address, StarPos: [3]float64{0, 0, 0}, StarClass: "G"},
-		{StarSystem: "Orange Example", SystemAddress: address + 1, StarPos: [3]float64{3, 4, 0}, StarClass: "K"},
+		{StarSystem: routePlayerSystem, SystemAddress: address + 1, StarPos: [3]float64{3, 4, 0}, StarClass: "K"},
 		{StarSystem: routeStopsAhead[0].(string), SystemAddress: address + 2, StarPos: [3]float64{3, 4, 12}, StarClass: "M"},
 		{StarSystem: routeStopsAhead[1].(string), SystemAddress: address + 3, StarPos: [3]float64{9, 12, 12}, StarClass: "N"},
 		{StarSystem: routeStopsAhead[2].(string), SystemAddress: address + 4, StarPos: [3]float64{9, 12, 20}, StarClass: "DA"},
@@ -369,13 +369,14 @@ func buildRouteFolder() storedFolder {
 	}
 }
 
-// buildMaterialsFolder writes the folder of MA1 to MA3. The commander logs
-// in, and the login's list holds, among thirteen others, 100 Arsenic, 299
-// Iron, 7 Adaptive Encryptors Capture and 2 Datamined Wake Exceptions, the
-// list's only grade 5 encoded materials, and 4 Military Grade Alloys, a grade
-// 5 manufactured material. Then the player collects 3 Arsenic and 3 Iron: the
-// game logs the Iron in full, though only 1 more fits under its cap of 300.
-// No other material is at its cap.
+// buildMaterialsFolder writes the folder of MA1 to MA3. The commander logs in,
+// and the login's list holds, among fourteen others, 100 Arsenic, 299 Iron, 7
+// Adaptive Encryptors Capture and 2 Datamined Wake Exceptions, the list's only
+// grade 5 encoded materials, 4 Military Grade Alloys, a grade 5 manufactured
+// material, and 6 Ship Flight Data, an encoded material of grade 3 whose cap
+// the server does not know, its grade being in doubt. Then the player collects
+// 3 Arsenic and 3 Iron: the game logs the Iron in full, though only 1 more
+// fits under its cap of 300. No other material whose cap is known is at it.
 func buildMaterialsFolder() storedFolder {
 	at := time.Date(2026, 12, 5, 18, 0, 0, 0, time.UTC)
 	m := func(name string, count int) journaltest.Material {
@@ -394,6 +395,7 @@ func buildMaterialsFolder() storedFolder {
 		Encoded: []journaltest.Material{
 			m(materialsGrade5Encoded[0].(string), 7), m(materialsGrade5Encoded[1].(string), 2),
 			m("shieldsoakanalysis", 30), m("scrambledemissiondata", 15), m("encryptedfiles", 9), m("securityfirmware", 5),
+			m("tg_shipflightdata", 6),
 		},
 	}
 	file := lines(
@@ -423,7 +425,7 @@ func buildCargoFolder() storedFolder {
 	at := time.Date(2026, 12, 5, 20, 0, 0, 0, time.UTC)
 	loaded := at.Add(10 * time.Minute)
 	const (
-		shipID    = 12
+		shipID    = cargoShipID
 		shipName  = "Example Hauler"
 		shipIdent = "EX-04"
 	)
@@ -432,7 +434,7 @@ func buildCargoFolder() storedFolder {
 		journaltest.Fileheader{At: at}.Line(),
 		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
 		journaltest.LoadGame{
-			At: at.Add(5 * time.Second), Ship: "Type6", ShipLocalised: "Type-6 Transporter",
+			At: at.Add(5 * time.Second), Ship: "Type6", ShipLocalised: cargoShipType,
 			ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
 		}.Line(),
 		journaltest.Location{At: at.Add(10 * time.Second), Docked: true}.Line(),
@@ -469,7 +471,7 @@ func buildPowerplayCargoFolder() storedFolder {
 	at := time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)
 	loaded := at.Add(10 * time.Minute)
 	const (
-		shipID    = 36
+		shipID    = powerplayCargoShipID
 		shipName  = "Example Courier"
 		shipIdent = "EX-36"
 		capacity  = 32
@@ -478,7 +480,7 @@ func buildPowerplayCargoFolder() storedFolder {
 		journaltest.Fileheader{At: at}.Line(),
 		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
 		journaltest.LoadGame{
-			At: at.Add(5 * time.Second), Ship: "Type6", ShipLocalised: "Type-6 Transporter",
+			At: at.Add(5 * time.Second), Ship: "Type6", ShipLocalised: cargoShipType,
 			ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
 		}.Line(),
 		journaltest.Location{At: at.Add(10 * time.Second), Docked: true}.Line(),
@@ -503,7 +505,7 @@ func buildPowerplayCargoFolder() storedFolder {
 	}
 }
 
-// buildEngineersFolder writes the folder of EN1 to EN4, and of EP3 and EP5.
+// buildEngineersFolder writes the folder of EN1 to EN5, and of EP3 and EP5.
 // The commander logs in, and the login's list holds Felicity Farseer,
 // unlocked at rank 3 and 62 percent; Elvira Martuuk, unlocked at rank 5 and 0
 // percent; The Dweller, known; and Marco Qwent, invited. After the login the
@@ -532,20 +534,20 @@ func buildEngineersFolder() storedFolder {
 	}
 }
 
-// buildPlanFolder writes the folder of EP1 and EP2. The commander logs in
+// buildPlanFolder writes the folder of EP1, EP2 and TR2. The commander logs in
 // aboard an Asp Explorer of a made-up name and ident. The login's engineer
-// list holds Felicity Farseer, Professor Palin and Hera Tani, each unlocked
-// at rank 5, and its materials list three kinds only: 2 Arsenic, 30 Chemical
+// list holds Felicity Farseer, Professor Palin and Hera Tani, each unlocked at
+// rank 5, and its materials list three kinds only: 2 Arsenic, 30 Chemical
 // Processors and 3 Atypical Disrupted Wake Echoes. The ship's loadout has a
 // frame shift drive with FSD_LongRange at grade 3, a third done, with no
 // experimental effect; thrusters and a power plant with no engineering; and
 // five other modules. Module codes, the blueprint and its id, and the
-// engineers' names and ids are the game's own; every count, grade and rank
-// is made up.
+// engineers' names and ids are the game's own; every count, grade and rank is
+// made up.
 func buildPlanFolder() storedFolder {
 	at := time.Date(2026, 12, 6, 15, 0, 0, 0, time.UTC)
 	const (
-		shipID    = 13
+		shipID    = planShipID
 		shipName  = "Example Tinkerer"
 		shipIdent = "EX-05"
 		// fsdLongRangeGrade3 is the game's id of FSD_LongRange at grade 3.
@@ -578,7 +580,7 @@ func buildPlanFolder() storedFolder {
 			Encoded:      []journaltest.Material{m("disruptedwakeechoes", 3)},
 		}.Line(),
 		journaltest.LoadGame{
-			At: at.Add(5 * time.Second), Ship: "Asp", ShipLocalised: "Asp Explorer",
+			At: at.Add(5 * time.Second), Ship: "Asp", ShipLocalised: planShipType,
 			ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
 		}.Line(),
 		journaltest.EngineerProgress{At: at.Add(6 * time.Second), Engineers: []journaltest.EngineerEntry{
@@ -812,19 +814,20 @@ func buildVouchersFolder() storedFolder {
 	}
 }
 
-// buildFleetFolder writes the folder of SS1 and SM1. In the older file the
-// commander logs in aboard a Cobra Mk III named Made Up, docks at Hutton
-// Orbital in Alpha Centauri, jumps to Sol and docks at Abraham Lincoln.
-// There the game writes the list of stored ships: an Asp Explorer here,
-// with no name, and a Type-6 Transporter at Hutton Orbital's market, with a
-// transfer price of fleetTransferPrice. It also writes the list of stored
-// modules: a 5A frame shift drive here, engineered with FSD_LongRange at
-// grade 5; another, not engineered, at Hutton Orbital's market; and a fuel
-// scoop in Barnard's Star at a market no line names. The game is closed. In
-// the newest file the commander logs in docked at Abraham Lincoln, buys a
-// power distributor whose line stores the one it replaces, swaps into the
-// Asp Explorer, which stores the Cobra, and the game writes the Asp
-// Explorer's loadout, which names it fleetFlyingName.
+// buildFleetFolder writes the folder of SS1, SM1 and SM2. In the older file
+// the commander logs in aboard a Cobra Mk III named Made Up, docks at Hutton
+// Orbital in Alpha Centauri, jumps to Sol and docks at Abraham Lincoln. There
+// the game writes the list of stored ships: an Asp Explorer here, with no
+// name, and a Type-6 Transporter at Hutton Orbital's market, with a transfer
+// price of fleetTransferPrice. It also writes the list of stored modules: a 5A
+// frame shift drive here, engineered with FSD_LongRange at grade 5; another,
+// not engineered, at Hutton Orbital's market; a 3A fuel scoop in Barnard's
+// Star at a market no line names; and a small fixed beam laser here, whose
+// rating the server does not know. The game is closed. In the newest file the
+// commander logs in docked at Abraham Lincoln, buys a power distributor whose
+// line stores the one it replaces, swaps into the Asp Explorer, which stores
+// the Cobra, and the game writes the Asp Explorer's loadout, which names it
+// fleetFlyingName.
 func buildFleetFolder() storedFolder {
 	older := time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC)
 	closed := older.Add(40 * time.Minute)
@@ -893,6 +896,7 @@ func buildFleetFolder() storedFolder {
 				},
 				{Name: drive, StorageSlot: 2, StarSystem: fleetRemoteSystem, MarketID: huttonMarket, TransferCost: 1500, TransferTime: 600},
 				{Name: "int_fuelscoop_size3_class5", StorageSlot: 3, StarSystem: "Barnard's Star", MarketID: unnamedMarket, TransferCost: 2500, TransferTime: 900},
+				{Name: "hpt_beamlaser_fixed_small", StorageSlot: 4, StarSystem: fleetHomeSystem, MarketID: homeMarket},
 			},
 		}.Line(),
 		journaltest.Shutdown{At: closed}.Line(),

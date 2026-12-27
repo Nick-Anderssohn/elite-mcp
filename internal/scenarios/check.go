@@ -512,6 +512,24 @@ func fieldsAre(want map[string]any) entryTest {
 	}
 }
 
+// fieldsAreExactly is an entryTest that requires the entry to have every field
+// of want, each with the same value, and no other field.
+func fieldsAreExactly(want map[string]any) entryTest {
+	return func(entry map[string]any) error {
+		if !reflect.DeepEqual(entry, want) {
+			return fmt.Errorf("it is %v, want exactly %v", entry, want)
+		}
+		return nil
+	}
+}
+
+// shipIsTypeAndIDAlone returns a Check that requires the result's ship to be
+// exactly a type and an id: neither its name nor its ident, which are personal
+// values, nor anything else.
+func shipIsTypeAndIDAlone(shipType string, id float64) func(map[string]any) error {
+	return resultHas("ship", fieldsAreExactly(map[string]any{"type": shipType, "id": id}))
+}
+
 // either is an entryTest that requires the entry to pass at least one of
 // tests, as a faction is in a state through its main state or through one
 // of its active states.

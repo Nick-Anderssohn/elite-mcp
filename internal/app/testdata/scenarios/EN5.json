@@ -1,0 +1,46 @@
+{
+  "age_seconds": 600,
+  "as_of": "2026-12-06T10:20:00Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "engineers": [
+    {
+      "name": "Didi Vatermann",
+      "offers_max_grade": 3,
+      "on_foot": false,
+      "status": "not_met",
+      "system": "Leesti"
+    },
+    {
+      "name": "Elvira Martuuk",
+      "offers_max_grade": 3,
+      "on_foot": false,
+      "rank": 5,
+      "rank_progress_as_of": "2026-12-06T10:00:06Z",
+      "rank_progress_percent": 0,
+      "status": "unlocked",
+      "status_as_of": "2026-12-06T10:00:06Z",
+      "system": "Khun"
+    },
+    {
+      "name": "Lei Cheung",
+      "offers_max_grade": 5,
+      "on_foot": false,
+      "status": "not_met",
+      "system": "Laksak"
+    },
+    {
+      "name": "Mel Brandon",
+      "offers_max_grade": 5,
+      "on_foot": false,
+      "status": "not_met",
+      "system": "Luchtaine"
+    }
+  ],
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "offers_read_as": "Shield Generator",
+  "progress_as_of": "2026-12-06T10:00:06Z",
+  "total": 4,
+  "warnings": []
+}

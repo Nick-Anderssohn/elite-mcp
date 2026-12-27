@@ -49,9 +49,9 @@ const asIfRecordedEarlier = 365 * 24 * time.Hour
 // protocol paths. With -exe it runs a built program instead of this test
 // binary; mcptest logs which program each subtest started. The subtests that
 // call a search tool put the replay server, serving scenario S1's, S5's,
-// M1's, P2's, B1's, Y3's, T1's or D1's recorded set, behind the program in
-// place of Spansh; S6 and D3, asked from the player's system, are served
-// S1's and D1's.
+// M1's, P2's, B1's, Y3's, T1's, D1's or RT1's recorded set, behind the program
+// in place of Spansh; S6, D3 and RT2, asked from the player's system, are
+// served S1's, D1's and RT1's.
 func TestProcess(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		t.Run("serves_tool_list", func(t *testing.T) {
@@ -648,6 +648,37 @@ func TestProcess(t *testing.T) {
 			}
 			if err := proc.Stop(); err != nil {
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A route takes the two system lookups, one start and the questions
+		// after the plot: RT1's set answers the first that it still runs and
+		// the next with the route. Each is asked for as the live test asks,
+		// which then collects a page of it by its plot_id. RT1 gives every
+		// figure of the ship in its call; RT2 gives none, and the program reads
+		// the start and the ship from the folder route_ship, written moved in
+		// time, and sends RT1's form, or the replay server fails the test.
+		t.Run("plan_route_answers", func(t *testing.T) {
+			for _, id := range []string{"RT1", "RT2"} {
+				t.Run(id, func(t *testing.T) {
+					sc := scenarioByID(t, id)
+					srv := replayScenario(t, sc, asIfRecordedEarlier)
+					args := []string{"--spansh-url=" + srv.URL()}
+					if sc.Journals != "" {
+						args = append(args, journalDirArg(movedJournals(t, sc)))
+					}
+					proc := mcptest.Start(t, serverProgram(t, args...))
+					askRoute(t, proc, proc.Connect(p), sc)
+					if n := srv.RequestsTo("/api/search/systems"); n != 2 {
+						t.Errorf("%d system lookups reached the replay server, want 2", n)
+					}
+					if n := srv.RequestsTo("/api/generic/route"); n != 1 {
+						t.Errorf("%d starts of a plot reached the replay server, want 1", n)
+					}
+					if err := proc.Stop(); err != nil {
+						t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+					}
+				})
 			}
 		})
 

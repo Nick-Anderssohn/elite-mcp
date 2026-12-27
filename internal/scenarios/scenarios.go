@@ -63,6 +63,7 @@ var rowsKeys = map[string]string{
 	"find_stars":              starRows,
 	"system_factions":         factionRows,
 	"ship_loadout":            moduleRows,
+	"plan_route":              stopRows,
 	"plotted_route":           stopRows,
 	"materials":               materialRows,
 	"ship_cargo":              cargoRows,
@@ -111,7 +112,9 @@ type Scenario struct {
 	// daily. A question about one thing, the station a rare good comes from
 	// or a body by its name, has one row. A distance's check
 	// asserts the exact figures, because a system's coordinates, and so the
-	// distance between two systems, do not change. A state scenario's check
+	// distance between two systems, do not change. A route's check asserts its
+	// ends, the figures it was plotted with and what follows from them, and not
+	// the way it takes, which Spansh can find anew. A state scenario's check
 	// asserts exact values, because its journal folder is ours, and nothing
 	// that depends on the clock: its golden output, taken on a fixed clock,
 	// holds those.
@@ -120,7 +123,8 @@ type Scenario struct {
 	// against, when the two send Spansh the same requests; "" for the
 	// scenario's own set, or none. S6 is asked against S1's set: it is S1's
 	// call from the player's system, which is S1's system. No recording is
-	// copied for it.
+	// copied for it. RT2 is asked against RT1's: it is the same route, with
+	// its start and its ship from the journals.
 	SetOf string
 	// Journals names the stored journal folder the question is asked
 	// against, testdata/journals/<name>/, read through Journals; "" for
@@ -1371,6 +1375,59 @@ func All() []Scenario {
 				resultNear("distance_ly", solToColoniaLy, 0.01),
 				resultLacks("min_jumps"),
 				startedFromThePlayersSystem("system_distance"),
+			),
+		},
+		{
+			ID: "RT1",
+			Question: "Plot me a route from Sol to Maia with neutron star boosts, for a ship of 400 t with a 32 t tank, " +
+				"a 5A SCO drive of 1,821.25 t optimal mass, a size 5 Guardian booster and 64 t of cargo, " +
+				"refuelling at every star I can scoop from.",
+			Tool: "plan_route",
+			// Every figure the route needs is in the call, so no ship is read.
+			Args: map[string]any{
+				"from_system":                 "Sol",
+				"to_system":                   "Maia",
+				"use_neutron_stars":           true,
+				"unladen_mass_t":              400,
+				"fuel_capacity_t":             32,
+				"drive":                       "5A SCO",
+				"optimal_mass_t":              1821.25,
+				"guardian_booster_ly":         10.5,
+				"cargo_t":                     64,
+				"refuel_every_scoopable_star": true,
+			},
+			WantRows: true,
+			Check: all(
+				solToMaiaRoute("given"),
+				resultLacks("ship"),
+			),
+		},
+		{
+			ID:       "RT2",
+			Question: "Plot a route to Maia with neutron star boosts for my ship, refuelling at every star I can scoop from.",
+			Tool:     "plan_route",
+			// RT1's route, with its start and every figure from the journals:
+			// the player is in Sol and flies a ship of RT1's figures, so the
+			// server sends RT1's requests, and RT1's set answers them.
+			Args: map[string]any{
+				"to_system":                   "Maia",
+				"use_neutron_stars":           true,
+				"refuel_every_scoopable_star": true,
+			},
+			WantRows: true,
+			SetOf:    "RT1",
+			Journals: routeShipFolder,
+			Check: all(
+				solToMaiaRoute("ship"),
+				startedFromThePlayersSystem("plan_route"),
+				resultHas("ship",
+					fieldsAre(map[string]any{"id": float64(routeShipID), "type": routeShipType, "fuel_scoop_fitted": false}),
+					entryTest(fieldHasText("loadout_as_of")),
+					entryTest(fieldHasText("cargo_as_of")),
+					entryTest(fieldAbsent("modules_changed_at")),
+				),
+				warningNames("no fuel scoop"),
+				noTextHolds(routeShipName, routeShipIdent),
 			),
 		},
 		{
@@ -3366,6 +3423,79 @@ var nearestRawTraderWithLargePad = eachRow(byDistance,
 // 19808.125, which are 22000.474 ly apart.
 const solToColoniaLy = 22000.47
 
+// solToMaiaLy is the distance from Sol to Maia that RT1 and RT2 assert: Spansh
+// gives Sol as 0, 0, 0 and Maia as -81.78125, -149.4375, -343.375, which are
+// 383.309 ly apart.
+const solToMaiaLy = 383.31
+
+// solToMaiaRoute is what any correct answer to RT1 and to RT2 must be: a
+// complete route from Sol to Maia for one made-up ship, whose own figures came
+// from from, given for RT1, whose call types them, and ship for RT2. It asserts
+// the ends, the settings, every figure with its origin and what follows from
+// them, which no other route Spansh may find changes, and of the route itself
+// only that it is whole.
+//
+// The ship is 400 t with a tank of 32 t and 64 t of cargo; its drive burns at
+// most 5.2 t a jump, at a power of 2.45 and a multiplier of 0.013, has an
+// optimal mass of 1,821.25 t, and has a booster of 10.5 ly beside it. So it
+// jumps 62.35 ly with no cargo and fuel for one jump, 52.86 ly with its cargo
+// and a full tank, and 55.28 ly with its cargo and fuel for one jump: the
+// distance is 6.93 of those jumps, so min_jumps is 7.
+func solToMaiaRoute(from string) func(map[string]any) error {
+	figure := func(name string, value float64, from string) map[string]any {
+		return map[string]any{"figure": name, "value": value, "from": from}
+	}
+	return all(
+		resultIs("status", "complete"),
+		resultPasses(fieldHasText("plot_id")),
+		resultLacks("hint"),
+		resultIs("from_system", "Sol"),
+		resultIs("to_system", "Maia"),
+		resultNear("distance_ly", solToMaiaLy, 0.01),
+		resultIs("use_neutron_stars", true),
+		resultHas("settings",
+			fieldsAre(map[string]any{
+				"refuel_every_scoopable_star": true,
+				"min_fuel_left_t":             0.0,
+				"fsd_injections":              "none",
+				"already_supercharged":        false,
+				"ignore_secondary_stars":      false,
+				"route_style":                 "beam",
+			}),
+			entryTest(fieldAbsent("fsd_injection_grade")),
+		),
+		rowsExactly("figures", []string{"figure", "value", "from"},
+			figure("unladen_mass_t", 400, from),
+			figure("fuel_capacity_t", 32, from),
+			figure("optimal_mass_t", 1821.25, from),
+			figure("max_fuel_per_jump_t", 5.2, "drive_table"),
+			figure("fuel_power", 2.45, "drive_table"),
+			figure("fuel_multiplier", 0.013, "drive_table"),
+			figure("guardian_booster_ly", 10.5, from),
+			figure("neutron_boost_factor", 4, "drive_table"),
+			figure("cargo_t", 64, from),
+		),
+		resultIs("drive", "5A SCO"),
+		resultNear("max_jump_range_ly", 62.35, 0.01),
+		resultNear("full_tank_jump_range_ly", 52.86, 0.01),
+		resultIs("min_jumps", 7.0),
+		routeIsWhole,
+		resultPasses(fieldHasText("plotted_at")),
+		warningNames("full main tank"),
+	)
+}
+
+// The stored journal folder of RT2, and its ship: a made-up name, ident and id,
+// and the figures of RT1's call. The player is in Sol, as in currentSystemFolder.
+// Its builder, in this package's tests, writes the same values.
+const (
+	routeShipFolder = "route_ship"
+	routeShipType   = "Asp Explorer"
+	routeShipID     = 7305
+	routeShipName   = "Example Pathfinder"
+	routeShipIdent  = "EX-73"
+)
+
 // The stored journal folder of S6 and D3, and where its player is: the
 // commander logs in docked at a well-known public station in Sol, and the
 // login has finished. Its builder, in this package's tests, writes the same
@@ -3384,8 +3514,8 @@ type startingSystem struct {
 }
 
 // startingSystems holds the starting system of each tool whose call starts
-// from one: the seven searches, the distance between two systems and the
-// factions of one system.
+// from one: the seven searches, the distance between two systems, a route
+// between two systems and the factions of one system.
 var startingSystems = map[string]startingSystem{
 	"find_stations":          {"reference_system", "reference_is_player_location"},
 	"find_commodity_markets": {"reference_system", "reference_is_player_location"},
@@ -3395,12 +3525,13 @@ var startingSystems = map[string]startingSystem{
 	"find_systems":           {"reference_system", "reference_is_player_location"},
 	"find_stars":             {"reference_system", "reference_is_player_location"},
 	"system_distance":        {"from_system", "from_is_player_location"},
+	"plan_route":             {"from_system", "from_is_player_location"},
 	"system_factions":        {"system", "system_is_player_location"},
 }
 
 // startedFromThePlayersSystem returns a Check that requires an answer of
-// tool to have started from the player's system in the folder
-// current_system: the answer names Sol as its starting system, says that
+// tool to have started from the player's system, which is Sol in every folder
+// a search is asked against: the answer names Sol as its starting system, says that
 // it was the player's, and says when the journal placed the player there
 // and how long ago, an age never below zero.
 func startedFromThePlayersSystem(tool string) func(map[string]any) error {
@@ -3459,8 +3590,8 @@ func (s Scenario) AskedFromThePlayersSystem() (Scenario, error) {
 // system, in the order of All, the first scenario of All with that tool
 // whose call starts from Sol, asked from the player's system as
 // AskedFromThePlayersSystem gives it: one for each of the seven searches, one
-// for the distance between two systems and one for the factions of one
-// system.
+// for the distance between two systems, one for a route between two systems
+// and one for the factions of one system.
 func FromThePlayersSystem() []Scenario {
 	var out []Scenario
 	done := map[string]bool{}

@@ -354,7 +354,7 @@ func TestNamedSearchReadsNoJournalFile(t *testing.T) {
 	}
 }
 
-// TestEverySearchToolStartsFromThePlayersSystem asks each of the eight
+// TestEverySearchToolStartsFromThePlayersSystem asks each of the ten
 // tools that start from a system its scenario that starts from Sol, with
 // that system left out, on the stored folder current_system, whose player
 // is in Sol, moved to the time the scenario's set was recorded. The server
@@ -370,7 +370,7 @@ func TestEverySearchToolStartsFromThePlayersSystem(t *testing.T) {
 	slices.Sort(tools)
 	want := []string{
 		"find_bodies", "find_commodity_markets", "find_ships_and_modules", "find_stars",
-		"find_stations", "find_systems", "station_market", "system_distance", "system_factions",
+		"find_stations", "find_systems", "plan_route", "station_market", "system_distance", "system_factions",
 	}
 	if !slices.Equal(tools, want) {
 		t.Errorf("scenarios are asked from the player's system for %v, want %v", tools, want)
@@ -401,7 +401,7 @@ func checkPlayersLocation(t *testing.T, tool string, got map[string]any, now tim
 	t.Helper()
 	flag := "reference_is_player_location"
 	switch tool {
-	case "system_distance":
+	case "system_distance", "plan_route":
 		flag = "from_is_player_location"
 	case "system_factions":
 		flag = "system_is_player_location"

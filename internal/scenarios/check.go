@@ -1485,3 +1485,46 @@ func isBeforeAsOf(result map[string]any, v any, d time.Duration) error {
 	}
 	return nil
 }
+
+// routeIsWhole is a Check that requires an answer of plan_route to show one
+// whole route, whatever the way it takes: a row of stops for the start, from
+// from_system, and one for each of jumps, numbered from 0 to the last, which is
+// to_system with nothing left to go; stops_total and the counts of the stops to
+// boost and to refuel at agreeing with the rows; and no further page.
+func routeIsWhole(result map[string]any) error {
+	stops, err := rowsUnder(result, stopRows)
+	if err != nil {
+		return err
+	}
+	jumps, err := number(result, "jumps")
+	if err != nil {
+		return fmt.Errorf("the result %w", err)
+	}
+	if jumps < 1 || float64(len(stops)) != jumps+1 {
+		return fmt.Errorf("the result has %v jumps and %d stops, want one jump or more and one stop more than jumps", jumps, len(stops))
+	}
+	marked := map[string]float64{}
+	for i, stop := range stops {
+		if stop["jump"] != float64(i) {
+			return fmt.Errorf("stop %d of the route is numbered %v", i, stop["jump"])
+		}
+		for _, mark := range []string{"supercharge_here", "refuel_here"} {
+			if stop[mark] == true {
+				marked[mark]++
+			}
+		}
+	}
+	first, last := stops[0], stops[len(stops)-1]
+	if first["system"] != result["from_system"] || last["system"] != result["to_system"] {
+		return fmt.Errorf("the route goes from %v to %v, want from %v to %v", first["system"], last["system"], result["from_system"], result["to_system"])
+	}
+	return all(
+		resultIs("stops_total", jumps+1),
+		resultIs("boosted_jumps", marked["supercharge_here"]),
+		resultIs("refuel_stops", marked["refuel_here"]),
+		resultIs("injected_jumps", 0.0),
+		resultIs("page", 0.0),
+		resultLacks("next_page"),
+		rowOf(stopRows, len(stops)-1, near("to_destination_ly", 0, 0.01)),
+	)(result)
+}

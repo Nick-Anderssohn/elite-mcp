@@ -1,0 +1,32 @@
+{
+  "recorded_at": "2026-12-27T02:03:33Z",
+  "note": "What the program sends for scenario RT1: the two system lookups, the start of the plot, and the questions after it. responses/maia_lookup.json was recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 02:03 UTC on 2026-12-27, by sending the lookup the program sends for Maia, GET /api/search/systems?q=Maia, and is kept whole: all ten of its results, with every field Spansh sent; only its layout was changed, from one line to indented JSON. responses/sol_lookup.json is a copy of the lookup of Sol in D1's set. The plot is one of 2026-12-26, of public systems and a made-up ship, and its files are copies of those in internal/spansh/testdata/replay: requests/route.json, written by hand from the form that was sent; responses/start.json and responses/finished.json, Spansh's answers, set out in lines; and responses/running.json, edited by hand from the finished plot into the answer of one that has not ended, with its state and no result. recorded_at is when the lookup of Maia was answered; the times of the plot have no zone, so no test moves them.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/sol_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Maia",
+      "answers": [{"file": "responses/maia_lookup.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/generic/route",
+      "form": "requests/route.json",
+      "answers": [{"status": 202, "file": "responses/start.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/results/79EF0238-0176-11F2-82EF-F54799A3D316",
+      "answers": [
+        {"status": 202, "file": "responses/running.json"},
+        {"file": "responses/finished.json"}
+      ]
+    }
+  ]
+}

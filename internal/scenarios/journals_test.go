@@ -50,6 +50,7 @@ var journalBuilders = map[string]func() storedFolder{
 	hangarFolder:    buildHangarFolder,
 
 	currentSystemFolder: buildCurrentSystemFolder,
+	routeShipFolder:     buildRouteShipFolder,
 	powerplayFolder:     buildPowerplayFolder,
 	unoccupiedFolder:    buildUnoccupiedFolder,
 	signalsFolder:       buildSignalsFolder,
@@ -93,6 +94,56 @@ func buildCurrentSystemFolder() storedFolder {
 			),
 		},
 		askedAt: placed.Add(50 * time.Second),
+	}
+}
+
+// buildRouteShipFolder writes the folder of RT2: the commander logs in in
+// currentSystem aboard a ship of a made-up name, ident and id, docked, with 64
+// t of gold in the hold, and the game writes the ship's loadout, with the
+// figures of RT1's call: 400 t unladen, a main tank of 32 t, a 5A SCO drive
+// with FSD_LongRange at grade 5 and an optimal mass of 1,821.25 t, and a size 5
+// Guardian booster. Its jump range is the one those figures give. No module is
+// a fuel scoop, and the server's table holds every one, so it is known that the
+// ship has none.
+func buildRouteShipFolder() storedFolder {
+	at := time.Date(2026, 12, 26, 19, 0, 0, 0, time.UTC)
+	drive := journaltest.Engineering{
+		BlueprintID: journaltest.FSDLongRangeGrade5, BlueprintName: "FSD_LongRange", Level: 5, Quality: 1,
+		Modifiers: []journaltest.Modifier{{Label: "FSDOptimalMass", Value: 1821.25, OriginalValue: 1175}},
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{
+			At: at.Add(5 * time.Second), Ship: "Asp", ShipLocalised: routeShipType,
+			ShipID: routeShipID, ShipName: routeShipName, ShipIdent: routeShipIdent,
+		}.Line(),
+		journaltest.Location{
+			At: at.Add(10 * time.Second), StarSystem: currentSystem, Docked: true,
+			StationName: currentSystemStation, Body: currentSystemStation, BodyType: "Station",
+		}.Line(),
+		journaltest.Cargo{At: at.Add(12 * time.Second), Inventory: []journaltest.CargoItem{{Name: "gold", Count: 64}}}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At: at.Add(16 * time.Second), Ship: "asp", ShipID: routeShipID, ShipName: routeShipName, ShipIdent: routeShipIdent,
+			MaxJumpRange: 62.35199, UnladenMass: 400, CargoCapacity: 64, FuelMain: 32, FuelReserve: 0.63,
+			Modules: []journaltest.Module{
+				{Slot: "Armour", Item: "asp_armour_grade1"},
+				{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", Priority: 1},
+				{Slot: "MainEngines", Item: "int_engine_size5_class5"},
+				{Slot: "FrameShiftDrive", Item: "int_hyperdrive_overcharge_size5_class5", Engineering: &drive},
+				{Slot: "LifeSupport", Item: "int_lifesupport_size4_class1"},
+				{Slot: "PowerDistributor", Item: "int_powerdistributor_size4_class5"},
+				{Slot: "Radar", Item: "int_sensors_size4_class5", Priority: 2},
+				{Slot: "FuelTank", Item: "int_fueltank_size5_class3", Priority: 1},
+				{Slot: "Slot01_Size6", Item: "int_cargorack_size6_class1"},
+				{Slot: "Slot02_Size5", Item: "int_guardianfsdbooster_size5"},
+			},
+		}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(time.Minute),
 	}
 }
 

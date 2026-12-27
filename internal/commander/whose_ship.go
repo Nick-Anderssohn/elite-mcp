@@ -19,7 +19,8 @@ import "time"
 //     held, not known for the reason the walk ended, never "not written
 //     yet"; its capacity is that of its loadout; and its draw is
 //     NotTheShipFlown, because the game keeps one ModulesInfo.json, written
-//     for the ship the player is aboard.
+//     for the ship the player is aboard. Its hold is not known either
+//     (JumpShipNotFlown).
 
 // WhoseShip says whose ship a question that names a ship by its id is of. It
 // is a closed set of four values; the zero value is none of them.

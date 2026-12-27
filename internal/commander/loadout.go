@@ -39,7 +39,8 @@ import (
 //   - Jump range, masses, capacities and the rebuy cost are the figures of
 //     the last loadout line, never recomputed. After any patch the loadout
 //     says when its modules changed, so that its figures are known to be
-//     older.
+//     older. The one figure worked out of them is the optimal mass the line's
+//     jump range contains, when the line is applied (jump_ship.go).
 //   - A module's ammunition is the last loadout line's figure, never
 //     recomputed: the game writes no loadout line when ammunition is used or
 //     bought. It is held for no passenger cabin, whose AmmoInClip the
@@ -119,6 +120,11 @@ type Fitted struct {
 	// of the Tracker sets it.
 	PowerMW     Opt[float64]
 	Engineering FittedEngineering
+
+	// offOnLine says that the loadout line gave this module as switched off.
+	// It goes with the module through a swap, which leaves On not known. Only
+	// the loadout held has it: a view's is always false.
+	offOnLine bool
 }
 
 // FittedEngineering is the engineering of a module held. Each of its three
@@ -165,6 +171,13 @@ type heldLoadout struct {
 	changedAt time.Time // the latest patch after it; zero when none
 	figures   ShipFigures
 	slots     []Fitted
+	// lineOptimalMass is the optimal mass the line's jump range contains,
+	// worked out from the line as it was applied. It is of the drive the line
+	// gave, so it holds while driveChanged is false.
+	lineOptimalMass JumpFigure
+	// driveChanged says that a module line has touched the drive's slot since
+	// the loadout line.
+	driveChanged bool
 }
 
 // loadoutOf returns the loadout a Loadout line gives. A line that lists no
@@ -186,12 +199,14 @@ func loadoutOf(e ShipSeen) *heldLoadout {
 			On:          m.On,
 			Priority:    m.Priority,
 			Engineering: engineeringOf(m.Engineering),
+			offOnLine:   m.On.Given && !m.On.Value,
 		}
 		if !TakesNoAmmunition(f.Code) {
 			f.AmmoInClip, f.AmmoInHopper = m.AmmoInClip, m.AmmoInHopper
 		}
 		l.slots = append(l.slots, f)
 	}
+	l.lineOptimalMass = l.optimalMassOfLine()
 	return l
 }
 
@@ -230,9 +245,18 @@ func (l *heldLoadout) find(slot string) int {
 	return slices.IndexFunc(l.slots, func(f Fitted) bool { return gamedata.Normalize(f.Slot) == key })
 }
 
+// touched records that a module line changes what is in a slot. Every change
+// of a slot goes through it.
+func (l *heldLoadout) touched(slot string) {
+	if gamedata.Normalize(slot) == driveSlot {
+		l.driveChanged = true
+	}
+}
+
 // put puts a module into its slot: in the slot's place when the slot is
 // held, at the end otherwise.
 func (l *heldLoadout) put(f Fitted) {
+	l.touched(f.Slot)
 	if i := l.find(f.Slot); i >= 0 {
 		l.slots[i] = f
 		return
@@ -242,6 +266,7 @@ func (l *heldLoadout) put(f Fitted) {
 
 // remove empties a slot.
 func (l *heldLoadout) remove(slot string) {
+	l.touched(slot)
 	if i := l.find(slot); i >= 0 {
 		l.slots = slices.Delete(l.slots, i, i+1)
 	}
@@ -339,6 +364,8 @@ func (l *heldLoadout) bought(e ModuleBought) {
 // came in is empty. The modules are those held; the line's codes are not
 // used.
 func (l *heldLoadout) swapped(e ModulesSwapped) {
+	l.touched(e.FromSlot)
+	l.touched(e.ToSlot)
 	i, j := l.find(e.FromSlot), l.find(e.ToSlot)
 	switch {
 	case i >= 0 && j >= 0:
@@ -393,6 +420,7 @@ func (l *heldLoadout) view(id ShipID) Loadout {
 		f.SlotKind = gamedata.SlotKindOf(f.Slot)
 		f.Module, f.InTable = gamedata.ModuleByCode(f.Code)
 		f.Engineering.Values = slices.Clone(f.Engineering.Values)
+		f.offOnLine = false
 		out.Modules[i] = f
 	}
 	return out
@@ -445,14 +473,20 @@ func (c *commanderState) patch(ship Opt[ShipID], at time.Time, apply func(*heldL
 // ship, flown or not; ok is false when none is held. A replay reads it just
 // before the game's next loadout line for that ship, and compares the two.
 func (s *State) LoadoutOf(id ShipID) (l Loadout, ok bool) {
-	if s.current == nil {
-		return Loadout{}, false
-	}
-	h := s.current.loadouts[id]
+	h := s.heldFor(id)
 	if h == nil {
 		return Loadout{}, false
 	}
 	return h.view(id), true
+}
+
+// heldFor returns the loadout held for a ship of the current commander, or
+// nil.
+func (s *State) heldFor(id ShipID) *heldLoadout {
+	if s.current == nil {
+		return nil
+	}
+	return s.current.loadouts[id]
 }
 
 // currentHeld returns the loadout held for the ship the current commander

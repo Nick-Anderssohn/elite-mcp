@@ -15,8 +15,12 @@ import (
 const (
 	madeUpModule     = "int_madeupmodule_size1_class1"
 	madeUpPowerPlant = "int_powerplant_size9_class1"
-	madeUpStarClass  = "Q_MadeUp"
-	madeUpMaterial   = "madeupmaterial"
+	// madeUpDrive and madeUpBooster are of a kind the module table knows, in
+	// a size no table of figures holds.
+	madeUpDrive     = "int_hyperdrive_overcharge_size9_class5"
+	madeUpBooster   = "int_guardianfsdbooster_size6"
+	madeUpStarClass = "Q_MadeUp"
+	madeUpMaterial  = "madeupmaterial"
 	// madeUpEngineer is an engineer id no table holds; the check names an
 	// id in base 10.
 	madeUpEngineer = 900001
@@ -105,7 +109,7 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			// combat 1; the percentage is no rank.
 			// The display names of the list's two materials that carry
 			// one; the raw list carries none.
-			seen: map[string]int{tableMaterials: 4, tableModules: 5, tablePowerPlants: 1, tableStarClasses: 3, tableEngineers: 3,
+			seen: map[string]int{tableMaterials: 4, tableModules: 5, tablePowerPlants: 1, tableDrives: 1, tableBoosters: 0, tableStarClasses: 3, tableEngineers: 3,
 				tableBlueprints: 1, tableEffects: 0, tableRanks: 9, tableMaterialNames: 2},
 		},
 		{
@@ -251,6 +255,34 @@ func TestLiveSymbolsLogic(t *testing.T) {
 				{Slot: "PowerPlant", Item: madeUpPowerPlant},
 			}}.Line()},
 			unknown: map[string][]string{tablePowerPlants: {madeUpPowerPlant}},
+		},
+		{
+			// A drive and a booster the tables of figures lack are each
+			// named, engineered or not, once whatever the form of the code;
+			// the module table knows their kind, so the modules list passes.
+			name: "drive_and_booster_the_tables_lack",
+			lines: []string{header,
+				journaltest.Loadout{At: at, Modules: []journaltest.Module{
+					{Slot: "FrameShiftDrive", Item: "Int_Hyperdrive_Overcharge_Size9_Class5", Engineering: &journaltest.Engineering{}},
+					{Slot: "Slot01_Size6", Item: madeUpBooster},
+				}}.Line(),
+				journaltest.Loadout{At: at.Add(time.Second), Modules: []journaltest.Module{{Slot: "FrameShiftDrive", Item: madeUpDrive}}}.Line(),
+			},
+			unknown: map[string][]string{tableDrives: {madeUpDrive}, tableBoosters: {madeUpBooster}},
+			seen:    map[string]int{tableDrives: 1, tableBoosters: 1, tableModules: 2},
+		},
+		{
+			// The same kinds in a size the tables hold, and the one drive with
+			// a second code.
+			name: "drives_and_booster_the_tables_hold",
+			lines: []string{header,
+				journaltest.Loadout{At: at, Modules: []journaltest.Module{
+					{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size2_class1_free"},
+					{Slot: "Slot01_Size5", Item: "int_guardianfsdbooster_size5"},
+				}}.Line(),
+				known,
+			},
+			seen: map[string]int{tableDrives: 2, tableBoosters: 1},
 		},
 		{
 			name:    "legal_state_not_listed",
@@ -433,7 +465,7 @@ func TestLiveSymbolsLogic(t *testing.T) {
 	})
 
 	t.Run("every_table_is_checked", func(t *testing.T) {
-		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames, tableSignalTypes}
+		want := []string{tableMaterials, tableModules, tablePowerPlants, tableDrives, tableBoosters, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames, tableSignalTypes}
 		if !slices.Equal(symbolTables, want) {
 			t.Errorf("symbolTables = %q, want %q", symbolTables, want)
 		}

@@ -38,6 +38,8 @@ const (
 	fdevidsOutfittingURL = "https://raw.githubusercontent.com/EDCD/FDevIDs/master/outfitting.csv"
 	fdevidsMaterialURL   = "https://raw.githubusercontent.com/EDCD/FDevIDs/master/material.csv"
 	coriolisPowerURL     = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modules/standard/power_plant.json"
+	coriolisDrivesURL    = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modules/standard/frame_shift_drive.json"
+	coriolisBoostersURL  = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modules/internal/guardian_fsd_booster.json"
 	edsyURL              = "https://raw.githubusercontent.com/taleden/EDSY/master/eddb.js"
 	fdevidsEngineersURL  = "https://raw.githubusercontent.com/EDCD/FDevIDs/master/engineers.csv"
 	coriolisOffersURL    = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modifications/modules.json"
@@ -64,10 +66,12 @@ var fdevidsRankFiles = []struct{ ladder, file string }{
 	{"empire", "EmpireRank.csv"},
 }
 
-// The sources the manifest names for the blueprints' differences.
+// The sources the manifest names for the differences of the blueprints, the
+// frame shift drives and the Guardian FSD boosters.
 const (
 	sourceCoriolis        = "coriolis-data"
 	sourceCoriolisDevelop = "coriolis-data-develop"
+	sourceEDSY            = "edsy"
 )
 
 // fdevidsNoGroup is what FDevIDs' material.csv writes in its category column
@@ -77,23 +81,29 @@ const fdevidsNoGroup = "None"
 // maxSourceBytes is the most a fetched source may hold.
 const maxSourceBytes = 32 << 20
 
-// coriolisNotAModule is the entry of coriolis-data's power plant list that
-// stands for a plant Coriolis does not know. It is not a module, and is
-// passed over.
-const coriolisNotAModule = "int_missing_powerplant"
+// coriolisNotAModule and coriolisNotADrive are the entries of coriolis-data's
+// power plant and frame shift drive lists that stand for a module Coriolis
+// does not know. Each is not a module, and is passed over.
+const (
+	coriolisNotAModule = "int_missing_powerplant"
+	coriolisNotADrive  = "int_missing_hyperdrive"
+)
 
 // crossCount is what one cross-check found.
 type crossCount struct {
 	Table       string
 	Source      string
-	Rows        int // rows compared from: the source's for modules, materials and engineers, the table's for power plants, the source's pairs for engineer offers, the source's blueprints for blueprints, the source's effects for experimental effects
+	Rows        int // rows compared from: the source's for modules, materials and engineers, the table's for power plants, frame shift drives and Guardian FSD boosters, the source's pairs for engineer offers, the source's blueprints for blueprints, the source's effects for experimental effects
 	Compared    int // rows compared; for blueprints, grades compared
 	Unknown     int // rows of the source the table does not know
 	Differences int // values that differ
 	Accepted    int // of those, the ones the manifest accepts
 	// EDSYCompared is how many rows were compared with EDSY, for the power
-	// plants.
+	// plants, the frame shift drives and the Guardian FSD boosters.
 	EDSYCompared int
+	// FDevIDsCodes is how many codes of FDevIDs were looked up, for the frame
+	// shift drives.
+	FDevIDsCodes int
 	// Ladders is how many ladders were compared, for the ranks.
 	Ladders int
 	// Problems are what fails the check, one on a line: a game code and
@@ -102,6 +112,10 @@ type crossCount struct {
 	// Stale are differences the manifest accepts that the source no longer
 	// shows.
 	Stale []string
+	// Gained are the rows marked as resting on one source for which another
+	// now has figures: they were compared like any other, and a person can
+	// look at the mark again.
+	Gained []string
 }
 
 // String is the line the cross-check logs. It holds counts only.
@@ -109,8 +123,10 @@ func (c crossCount) String() string {
 	s := fmt.Sprintf("cross-check %s: source=%s rows=%d compared=%d unknown=%d differences=%d accepted=%d",
 		c.Table, c.Source, c.Rows, c.Compared, c.Unknown, c.Differences, c.Accepted)
 	switch c.Table {
-	case "power_plants":
+	case "power_plants", "guardian_fsd_boosters":
 		s += fmt.Sprintf(" edsy_compared=%d", c.EDSYCompared)
+	case "frame_shift_drives":
+		s += fmt.Sprintf(" edsy_compared=%d fdevids_codes=%d", c.EDSYCompared, c.FDevIDsCodes)
 	case "ranks":
 		s += fmt.Sprintf(" ladders=%d", c.Ladders)
 	}
@@ -259,12 +275,9 @@ func crossCheckMaterials(material []byte, accepted []gamedata.AcceptedDifference
 	return c, nil
 }
 
-// edsyEntry finds a power capacity and a code in one line of eddb.js: an
-// entry with fdname:'…' and pwrcap: in it.
-var (
-	edsyFDName = regexp.MustCompile(`fdname:\s*'([^']+)'`)
-	edsyPwrCap = regexp.MustCompile(`pwrcap:\s*([0-9]+(?:\.[0-9]+)?)`)
-)
+// edsyFDName finds the code in one line of eddb.js, an entry with fdname:'…'
+// in it.
+var edsyFDName = regexp.MustCompile(`fdname:\s*'([^']+)'`)
 
 // crossCheckPowerPlants compares the stock power plant table with
 // coriolis-data's power_plant.json and with EDSY's eddb.js. Every row of the
@@ -297,22 +310,9 @@ func crossCheckPowerPlants(coriolis, edsy []byte, accepted []gamedata.AcceptedDi
 			c.Problems = append(c.Problems, code+": in coriolis-data, not in the table")
 		}
 	}
-	edsyCap := map[string]float64{}
-	sc := bufio.NewScanner(bytes.NewReader(edsy))
-	sc.Buffer(make([]byte, 0, 1<<16), 1<<22)
-	for sc.Scan() {
-		f, p := edsyFDName.FindSubmatch(sc.Bytes()), edsyPwrCap.FindSubmatch(sc.Bytes())
-		if f == nil || p == nil {
-			continue
-		}
-		mw, err := strconv.ParseFloat(string(p[1]), 64)
-		if err != nil {
-			continue
-		}
-		edsyCap[gamedata.Normalize(string(f[1]))] = mw
-	}
-	if err := sc.Err(); err != nil {
-		return c, fmt.Errorf("eddb.js: %w", err)
+	edsyCap, err := edsyFiguresOf(edsy, edsyPlantFigures)
+	if err != nil {
+		return c, err
 	}
 
 	used := map[int]bool{}
@@ -331,12 +331,238 @@ func crossCheckPowerPlants(coriolis, edsy []byte, accepted []gamedata.AcceptedDi
 		}
 		if e, ok := edsyCap[code]; ok {
 			c.EDSYCompared++
-			if math.Abs(ours-e) > 1e-9 {
-				c.differ(accepted, used, "edsy", code, "capacity_mw", format(ours), format(e))
+			if math.Abs(ours-e[0]) > 1e-9 {
+				c.differ(accepted, used, "edsy", code, "capacity_mw", format(ours), format(e[0]))
 			}
 		}
 	}
 	c.stale(accepted, used, "coriolis-data", "edsy")
+	return c, nil
+}
+
+// figureRow is one row of a table of figures, as compareFigures takes it.
+type figureRow struct {
+	code    string
+	figures []float64 // in the order of the fields compared
+	// oneSource says that the table marks the row as having a figure that no
+	// source but its own gives.
+	oneSource bool
+}
+
+// figureSource is what one source gives of a table of figures: by code, the
+// figures in the order of the fields compared.
+type figureSource struct {
+	name     string // as the manifest names it
+	compared *int   // the count of the rows compared with it
+	figures  map[string][]float64
+}
+
+// compareFigures compares every row of a table of figures with each source,
+// field by field. A row a source has no figures for is a problem, unless the
+// table marks it as resting on one source; a marked row that a source has
+// figures for is compared like any other, and noted. A code a source has
+// figures for and the table lacks is unknown.
+func (c *crossCount) compareFigures(rows []figureRow, fields []string, accepted []gamedata.AcceptedDifference, sources ...figureSource) {
+	c.Rows = len(rows)
+	used := map[int]bool{}
+	format := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+	for _, src := range sources {
+		ours := map[string]bool{}
+		for _, r := range rows {
+			ours[r.code] = true
+			theirs, ok := src.figures[r.code]
+			switch {
+			case !ok && r.oneSource:
+				continue
+			case !ok:
+				c.Problems = append(c.Problems, fmt.Sprintf("%s: not in %s, so not compared", r.code, src.name))
+				continue
+			case r.oneSource:
+				c.Gained = append(c.Gained, fmt.Sprintf("%s: in %s", r.code, src.name))
+			}
+			*src.compared++
+			for i, field := range fields {
+				if math.Abs(r.figures[i]-theirs[i]) > 1e-9 {
+					c.differ(accepted, used, src.name, r.code, field, format(r.figures[i]), format(theirs[i]))
+				}
+			}
+		}
+		for _, code := range slices.Sorted(maps.Keys(src.figures)) {
+			if !ours[code] {
+				c.Unknown++
+				c.Problems = append(c.Problems, fmt.Sprintf("%s: in %s, not in the table", code, src.name))
+			}
+		}
+		c.stale(accepted, used, src.name)
+	}
+}
+
+// edsyFigure returns the pattern of a figure in a line of eddb.js, by its
+// attribute. A blank figure does not match it, and so is never read as 0.
+func edsyFigure(attribute string) *regexp.Regexp {
+	return regexp.MustCompile(`\b` + attribute + `:\s*([0-9]+(?:\.[0-9]+)?)`)
+}
+
+// The figures of a power plant, a drive and a Guardian FSD booster in eddb.js,
+// the last two in the order of driveFields and boosterFields.
+var (
+	edsyPlantFigures   = []*regexp.Regexp{edsyFigure("pwrcap")}
+	edsyDriveFigures   = []*regexp.Regexp{edsyFigure("fuelpower"), edsyFigure("fuelmul"), edsyFigure("maxfuel")}
+	edsyBoosterFigures = []*regexp.Regexp{edsyFigure("jumpbst")}
+)
+
+// The fields compared, as the tables name their columns.
+var (
+	driveFields   = []string{"fuel_power", "fuel_multiplier", "max_fuel_t"}
+	boosterFields = []string{"bonus_ly"}
+)
+
+// edsyFiguresOf reads, by code, the figures of every entry of eddb.js that
+// gives each of those wanted. A line that is commented out is no entry.
+func edsyFiguresOf(edsy []byte, want []*regexp.Regexp) (map[string][]float64, error) {
+	out := map[string][]float64{}
+	sc := bufio.NewScanner(bytes.NewReader(edsy))
+	sc.Buffer(make([]byte, 0, 1<<16), 1<<22)
+	for sc.Scan() {
+		line := bytes.TrimSpace(sc.Bytes())
+		name := edsyFDName.FindSubmatch(line)
+		if name == nil || bytes.HasPrefix(line, []byte("//")) {
+			continue
+		}
+		var figures []float64
+		for _, re := range want {
+			m := re.FindSubmatch(line)
+			if m == nil {
+				break
+			}
+			v, err := strconv.ParseFloat(string(m[1]), 64)
+			if err != nil {
+				break
+			}
+			figures = append(figures, v)
+		}
+		if len(figures) == len(want) {
+			out[gamedata.Normalize(string(name[1]))] = figures
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("eddb.js: %w", err)
+	}
+	return out, nil
+}
+
+// hyperdriveCode is how the code of every frame shift drive starts.
+const hyperdriveCode = "int_hyperdrive"
+
+// crossCheckFrameShiftDrives compares the frame shift drive table's fuel
+// power, fuel multiplier and maximum fuel per jump with coriolis-data's
+// frame_shift_drive.json and with EDSY's eddb.js, by compareFigures' rules:
+// the rows a source has no figures for may only be those the table marks.
+// Every drive code of FDevIDs' outfitting.csv must be in the table, the alias
+// of a row included. Two sorts of coriolis-data's entries are passed over: the
+// one that is not a module, and the pre-engineered drives, which it lists
+// under the ordinary drive's code. The neutron star's factor is in neither
+// source and is not compared.
+func crossCheckFrameShiftDrives(coriolis, edsy, outfitting []byte, accepted []gamedata.AcceptedDifference) (crossCount, error) {
+	c := crossCount{Table: "frame_shift_drives", Source: "coriolis-data,edsy,fdevids"}
+	var cor struct {
+		FSD []struct {
+			Symbol        string          `json:"symbol"`
+			FuelPower     *float64        `json:"fuelpower"`
+			FuelMul       *float64        `json:"fuelmul"`
+			MaxFuel       *float64        `json:"maxfuel"`
+			PreEngineered json.RawMessage `json:"preEngineered"`
+		} `json:"fsd"`
+	}
+	if err := json.Unmarshal(coriolis, &cor); err != nil {
+		return c, fmt.Errorf("frame_shift_drive.json: %w", err)
+	}
+	corFigures := map[string][]float64{}
+	for _, d := range cor.FSD {
+		code := gamedata.Normalize(d.Symbol)
+		if code == coriolisNotADrive || d.PreEngineered != nil {
+			continue
+		}
+		if d.FuelPower == nil || d.FuelMul == nil || d.MaxFuel == nil {
+			return c, fmt.Errorf("frame_shift_drive.json: %s lacks one of its three figures", code)
+		}
+		if _, dup := corFigures[code]; dup {
+			return c, fmt.Errorf("frame_shift_drive.json: %s is given twice", code)
+		}
+		corFigures[code] = []float64{*d.FuelPower, *d.FuelMul, *d.MaxFuel}
+	}
+	edsyFigures, err := edsyFiguresOf(edsy, edsyDriveFigures)
+	if err != nil {
+		return c, err
+	}
+	var rows []figureRow
+	for _, d := range gamedata.FrameShiftDrives() {
+		rows = append(rows, figureRow{d.Code, []float64{d.FuelPower, d.FuelMultiplier, d.MaxFuelPerJump}, d.MaxFuelOneSource != ""})
+	}
+	c.compareFigures(rows, driveFields, accepted,
+		figureSource{sourceCoriolis, &c.Compared, corFigures}, figureSource{sourceEDSY, &c.EDSYCompared, edsyFigures})
+
+	r, col, err := readCSV("outfitting.csv", outfitting, "symbol")
+	if err != nil {
+		return c, err
+	}
+	for {
+		rec, err := r.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return c, fmt.Errorf("outfitting.csv: %w", err)
+		}
+		code := gamedata.Normalize(rec[col["symbol"]])
+		if m, ok := gamedata.ModuleByCode(code); !strings.HasPrefix(code, hyperdriveCode) && (!ok || m.Group != driveGroup) {
+			continue
+		}
+		c.FDevIDsCodes++
+		if _, ok := gamedata.FrameShiftDriveByCode(code); !ok {
+			c.Unknown++
+			c.Problems = append(c.Problems, code+": in fdevids, not in the table")
+		}
+	}
+	if c.FDevIDsCodes == 0 {
+		return c, errors.New("outfitting.csv: no frame shift drive")
+	}
+	return c, nil
+}
+
+// crossCheckGuardianFSDBoosters compares the bonus of every row of the
+// Guardian FSD booster table with coriolis-data's guardian_fsd_booster.json
+// and with EDSY's eddb.js, by compareFigures' rules. No row is marked as
+// resting on one source, so each source must have them all.
+func crossCheckGuardianFSDBoosters(coriolis, edsy []byte, accepted []gamedata.AcceptedDifference) (crossCount, error) {
+	c := crossCount{Table: "guardian_fsd_boosters", Source: "coriolis-data,edsy"}
+	var cor struct {
+		GFSB []struct {
+			Symbol    string   `json:"symbol"`
+			JumpBoost *float64 `json:"jumpboost"`
+		} `json:"gfsb"`
+	}
+	if err := json.Unmarshal(coriolis, &cor); err != nil {
+		return c, fmt.Errorf("guardian_fsd_booster.json: %w", err)
+	}
+	corFigures := map[string][]float64{}
+	for _, b := range cor.GFSB {
+		code := gamedata.Normalize(b.Symbol)
+		if b.JumpBoost == nil {
+			return c, fmt.Errorf("guardian_fsd_booster.json: %s has no jumpboost", code)
+		}
+		corFigures[code] = []float64{*b.JumpBoost}
+	}
+	edsyFigures, err := edsyFiguresOf(edsy, edsyBoosterFigures)
+	if err != nil {
+		return c, err
+	}
+	var rows []figureRow
+	for _, b := range gamedata.GuardianFSDBoosters() {
+		rows = append(rows, figureRow{code: b.Code, figures: []float64{b.BonusLY}})
+	}
+	c.compareFigures(rows, boosterFields, accepted,
+		figureSource{sourceCoriolis, &c.Compared, corFigures}, figureSource{sourceEDSY, &c.EDSYCompared, edsyFigures})
 	return c, nil
 }
 
@@ -903,13 +1129,17 @@ func fetch(t *testing.T, url string) []byte {
 	return body
 }
 
-// report logs the count line, notes stale accepted differences, and fails
+// report logs the count line, notes stale accepted differences and marked
+// rows another source now has figures for, and fails
 // the test on each problem, by game code.
 func report(t *testing.T, c crossCount) {
 	t.Helper()
 	t.Log(c)
 	for _, s := range c.Stale {
 		t.Logf("accepted difference no longer seen: %s", s)
+	}
+	for _, g := range c.Gained {
+		t.Logf("marked as resting on one source, and now given by another: %s", g)
 	}
 	for _, p := range c.Problems {
 		t.Error(p)
@@ -939,6 +1169,20 @@ func TestCrossCheck(t *testing.T) {
 		if c.Compared != c.Rows || c.Rows == 0 {
 			t.Errorf("compared %d of %d rows with coriolis-data, want every row", c.Compared, c.Rows)
 		}
+	})
+	t.Run("frame_shift_drives", func(t *testing.T) {
+		c, err := crossCheckFrameShiftDrives(fetch(t, coriolisDrivesURL), fetch(t, edsyURL), fetch(t, fdevidsOutfittingURL), gamedata.AcceptedDifferences("frame_shift_drives"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		report(t, c)
+	})
+	t.Run("guardian_fsd_boosters", func(t *testing.T) {
+		c, err := crossCheckGuardianFSDBoosters(fetch(t, coriolisBoostersURL), fetch(t, edsyURL), gamedata.AcceptedDifferences("guardian_fsd_boosters"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		report(t, c)
 	})
 	t.Run("materials", func(t *testing.T) {
 		c, err := crossCheckMaterials(fetch(t, fdevidsMaterialURL), gamedata.AcceptedDifferences("materials"))

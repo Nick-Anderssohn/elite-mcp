@@ -32,7 +32,16 @@ read from EDDI's DataDefinitions/OrganicSpecies.cs at the same commit, and
 are held in internal/gamedata/data/organic_species.tsv. The English names of
 the genera were read from EDDI's DataDefinitions/OrganicGenus.cs and
 DataDefinitions/Properties/OrganicGenus.resx at the same commit, and are held
-in internal/gamedata/data/organic_genera.tsv.
+in internal/gamedata/data/organic_genera.tsv. The codes of the frame shift
+drives, the fuel power, fuel multiplier and maximum fuel per jump of each, but
+one maximum written by hand, and the factor by which a neutron star multiplies
+its range were read from EDDI's DataDefinitions/ModuleDefinitions.cs,
+DataDefinitions/Module.cs and EddiSpanshService/GalaxyPlotter.cs at the same
+commit, and are held in internal/gamedata/data/frame_shift_drives.tsv. The
+codes of the Guardian FSD boosters and the light years each adds to a jump
+were read from EDDI's DataDefinitions/ModuleDefinitions.cs and
+DataDefinitions/Module.cs at the same commit, and are held in
+internal/gamedata/data/guardian_fsd_boosters.tsv.
 internal/gamedata/data/manifest.json records where every column of every
 table came from.
 

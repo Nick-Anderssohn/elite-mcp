@@ -463,6 +463,31 @@ func (t *Tracker) Cargo(ctx context.Context) (CargoView, error) {
 	})
 }
 
+// JumpShip answers what a jump of one of the player's ships depends on: of the
+// ship flown with no id, or of the ship an id names. Which of the four cases of
+// whoseShip the id is of is decided after the walk. For the ship flown the view
+// is the same with its id and with none; for a ship in storage it is the stored
+// ship and the figures of the loadout held under its id, with a hold of
+// JumpShipNotFlown and no warning of Cargo.json; for the other two it holds no
+// ship and no figure.
+//
+// With no id it needs what Loadout needs, but for the ship at the power file's
+// time, and the hold of the ship flown; with one it needs what LoadoutOfShip
+// needs, but for the same, so the walk reads every journal file inside the
+// look-back. The answer does not depend on what was asked before. It reads
+// Cargo.json and no other side file.
+func (t *Tracker) JumpShip(ctx context.Context, id Opt[ShipID]) (JumpShipView, error) {
+	needs := jumpShipNeeds
+	if id.Given {
+		needs = loadoutOfShipNeeds
+	}
+	return ask(ctx, t, question[JumpShipView]{
+		needs: needs,
+		cargo: true,
+		take:  func(r reading) JumpShipView { return jumpShipOf(r, id) },
+	})
+}
+
 // Market answers the commodity market the player last opened, from
 // Market.json, of whatever station it is, and whether the player is at that
 // station now, judged by market id alone. It needs a login and a place, the

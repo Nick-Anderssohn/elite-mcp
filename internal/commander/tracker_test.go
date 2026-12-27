@@ -661,6 +661,12 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 	} else {
 		t.Fatalf("Missions: %+v, %v; want two missions", m.Missions, err)
 	}
+	// JumpShip takes an id, so the reflection over the questions passes it by.
+	if j := jumpShip(t, tr); j.Hold.Tonnes == Some(1) {
+		views = append(views, j, jumpShip(t, tr, 1), jumpShip(t, tr, 3), jumpShip(t, tr, 99))
+	} else {
+		t.Fatalf("JumpShip: %+v; want the tonne of Cargo.json", j)
+	}
 	// A view of each case of a ship named by its id.
 	for _, id := range []ShipID{1, 3, 99} {
 		l := loadoutOfShip(t, tr, id)

@@ -660,6 +660,11 @@
 //     such line of the same drive, whatever the ship; `stock_agreeing` counts
 //     those within the same, and `stock_drives` the kinds of drive.
 //
+// An engineered line tests the rows of its drive and booster. A stock line does
+// not by itself: its drive's optimal mass is worked out from the line's own
+// range with those rows, so the first such line of a drive always agrees, and a
+// wrong fuel power or multiplier moves the mass of every later one alike.
+//
 // `held` counts the engineered and stock lines whose ship already had a loadout
 // held. The optimal mass and the maximum fuel held just before such a line are
 // compared with those just after it: `held_not_known` counts the lines before

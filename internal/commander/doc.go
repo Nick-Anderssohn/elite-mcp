@@ -534,15 +534,23 @@
 // `Log` line recording the first and each `Sample` line one more, so it is the
 // run's second `Sample` line, progress `sampled_twice`; a dropped run keeps
 // how many samples it had. A run cleared leaves the ledger, shown nowhere and
-// counted in no total; a sold run stays, and a dropped run is cleared too, so
-// no `Analyse` after the death can finish it; a `Resurrect` clears nothing
-// whether or not a `Died` came before it. The oldest analysis is the one whose
-// `Analyse` line was applied first; a sale line's items are matched in the
-// line's order, each to an analysis no earlier item took, by the species'
-// symbol in normal form, the variant playing no part. A body with a
-// `ScanOrganic` line stays in the list after a death has cleared every run it
-// had; a line that changes nothing of the ledger, such as an `Analyse` with no
-// run to finish, does not put a body in it.
+// counted in none of the totals of what is not sold; a sold run stays, and a
+// dropped run is cleared too, so no `Analyse` after the death can finish it; a
+// `Resurrect` clears nothing whether or not a `Died` came before it. The
+// oldest analysis is the one whose `Analyse` line was applied first; a sale
+// line's items are matched in the line's order, each to an analysis no earlier
+// item took, by the species' symbol in normal form, the variant playing no
+// part. A body with a `ScanOrganic` line stays in the list after a death has
+// cleared every run it had; a line that changes nothing of the ledger, such as
+// an `Analyse` with no run to finish, does not put a body in it.
+//
+// What a death took out is kept apart, for `removed_by_deaths` of
+// `exobiology_log`: each analysed species not sold that a death cleared, with
+// the time of that death. An unfinished run and a dropped one, a dropped one
+// with three samples too, are cleared and not kept. That a death loses such
+// data is this project's assumption, not a thing the journal says, so the
+// ledger says what it took out. A sale after the death changes nothing of it:
+// its item is matched to no analysis and counted as such.
 //
 // A run is one species on one body from its first line: its species, its
 // genus and variant as the latest line of it gave them, with their display
@@ -608,16 +616,20 @@
 // one the sale's `Value`, `Bonus` and time. The totals are those of the runs
 // kept, counted before any is left out of a page: the analysed runs not sold,
 // the sum of their base values, how many have no value known and how many of
-// the values summed are in doubt. The sale items matched to no analysis are
-// those of the whole ledger, whatever the query: how many, and their `Value`
-// and `Bonus` summed. It counts from the start of the oldest journal file
-// applied, and says why, by the words of the fines and bounties. Every sum is
-// held within 64 bits and never wraps. `AllExobiologyProgress` is the closed
-// list of the five words of progress, in order: `logged`, `sampled_once`,
-// `sampled_twice`, `analysed`, `dropped`. The list of bodies has no bound;
-// `DefaultExobiologyRows` and `MaxExobiologyRows`, 8, are the page of the
-// tool, and `MaxNamedBodies`, 25, the most names a query is meant to hold,
-// for the tool's schema, though the question takes any number.
+// the values summed are in doubt. `RemovedByDeaths` are the same figures of
+// what deaths took out on the bodies that `System` and `Bodies` keep, with the
+// time of the last death that took one of them out; `UnsoldOnly` changes
+// nothing of them, since it leaves out the very body whose only analysis a
+// death took, and they are zero when no death took one. The sale items matched
+// to no analysis are those of the whole ledger, whatever the query: how many,
+// and their `Value` and `Bonus` summed. It counts from the start of the oldest
+// journal file applied, and says why, by the words of the fines and bounties.
+// Every sum is held within 64 bits and never wraps. `AllExobiologyProgress` is
+// the closed list of the five words of progress, in order: `logged`,
+// `sampled_once`, `sampled_twice`, `analysed`, `dropped`. The list of bodies
+// has no bound; `DefaultExobiologyRows` and `MaxExobiologyRows`, 8, are the
+// page of the tool, and `MaxNamedBodies`, 25, the most names a query is meant
+// to hold, for the tool's schema, though the question takes any number.
 //
 // # The current market
 //

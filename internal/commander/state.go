@@ -572,7 +572,7 @@ func (s *State) Apply(e Event) {
 		c.clearStation()
 		c.vouchers.die(e.At)
 		c.crimes.die()
-		c.exobiology.die()
+		c.exobiology.die(e.At)
 	case ShipSeen:
 		c.fly(e.At, gamedata.Normalize(e.TypeCode), e.TypeCode, Some(e.ShipID), e.ShipName, e.ShipIdent)
 		c.firstLoadout(e)

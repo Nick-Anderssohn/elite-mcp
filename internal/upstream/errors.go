@@ -18,6 +18,10 @@ import (
 type NetworkError struct {
 	URL string // the request URL
 	Err error  // the cause
+	// NeverLeft says that nothing of the attempt that failed was sent: no
+	// connection was made, or the context ended while the call waited its
+	// turn. False says only that something may have been.
+	NeverLeft bool
 }
 
 func (e *NetworkError) Error() string {
@@ -69,3 +73,22 @@ func (e *DecodeError) Error() string {
 }
 
 func (e *DecodeError) Unwrap() error { return e.Err }
+
+// MayHaveTaken reports whether the server may have acted on a request that
+// failed with err. It may not have when the request never left, and when the
+// server refused it with a 4xx. After any other failure, a 5xx, a lost answer
+// and an answer that cannot be read among them, it may have.
+func MayHaveTaken(err error) bool {
+	var (
+		network *NetworkError
+		status  *StatusError
+	)
+	switch {
+	case errors.As(err, &network):
+		return !network.NeverLeft
+	case errors.As(err, &status):
+		return status.Code < 400 || status.Code > 499
+	default:
+		return true
+	}
+}

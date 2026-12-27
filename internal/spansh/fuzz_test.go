@@ -574,6 +574,55 @@ func FuzzDecodeBodyNames(f *testing.F) {
 	})
 }
 
+// FuzzDecodeRoutePlot checks that no input makes the decoder of a plot's
+// answer panic, that a failure is always a contract error with nothing beside
+// it, and that a plot is in a state of the domain's: a found one with stops,
+// each of a named system, the settings of its echo of the domain's sets, and
+// one without a route, or still running, with no stop and no time it ended.
+// Its seeds are the recorded answers, which have a folder of their own.
+func FuzzDecodeRoutePlot(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindRoutePlots) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		p, err := decodeRoutePlot(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			if !reflect.DeepEqual(p, search.RoutePlot{}) {
+				t.Errorf("%+v returned with the error", p)
+			}
+			return
+		}
+		switch p.State {
+		case search.PlotRunning, search.PlotNoRoute:
+			if p.Stops != nil || !p.EndedAt.IsZero() {
+				t.Errorf("a plot that is %s has %d stops and ended at %v", p.State, len(p.Stops), p.EndedAt)
+			}
+			return
+		case search.PlotFound:
+		default:
+			t.Fatalf("state %q", p.State)
+		}
+		if len(p.Stops) == 0 {
+			t.Error("a found route has no stops")
+		}
+		for i, s := range p.Stops {
+			if s.System.ID == 0 || s.System.Name == "" || s.Scoopable == nil {
+				t.Errorf("stop %d is not whole: %+v", i, s)
+			}
+		}
+		set := p.Request.Settings
+		if p.Request.From.ID == 0 || p.Request.To.ID == 0 ||
+			!slices.Contains(search.AllRouteStyles(), set.Style) || !slices.Contains(search.AllFSDInjections(), set.Injections) ||
+			(set.Injections == search.InjectionsNone) != (set.InjectionGrade == "") {
+			t.Errorf("the echo is not whole: %+v", p.Request)
+		}
+	})
+}
+
 // TestFuzzSeedsComeFromFixtures checks that the fuzz targets' seeds are the
 // recorded answers: every answer the manifest serves is in the folder of its
 // kind, so it is a seed, and a file added to a folder becomes a seed with no
@@ -588,13 +637,14 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		}
 		byKind := map[string][]string{}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
-			kindBodyNames, kindSystemLookup, kindSystemSearch, kindSystemFieldValues, kindFactionNames, kindErrors} {
+			kindBodyNames, kindSystemLookup, kindSystemSearch, kindSystemFieldValues, kindFactionNames,
+			kindRouteStarts, kindRoutePlots, kindErrors} {
 			for _, s := range seeds(t, replayDir, kind) {
 				byKind[kind] = append(byKind[kind], s.name)
 			}
 		}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
-			kindBodyNames, kindSystemSearch, kindSystemFieldValues, kindFactionNames} {
+			kindBodyNames, kindSystemSearch, kindSystemFieldValues, kindFactionNames, kindRoutePlots} {
 			if len(byKind[kind]) == 0 {
 				t.Errorf("no %s seeds", kind)
 			}
@@ -701,6 +751,10 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindFactionNames
 	case strings.HasPrefix(r.Path, systemFieldValuesPath):
 		return kindSystemFieldValues
+	case r.Path == routeStartPath:
+		return kindRouteStarts
+	case strings.HasPrefix(r.Path, plotResultsPath):
+		return kindRoutePlots
 	default:
 		return "unknown"
 	}

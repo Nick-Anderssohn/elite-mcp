@@ -452,6 +452,8 @@ func TestCrossCheckLogic(t *testing.T) {
 			t.Errorf("stale %q, want the unused accepted difference of this source", c.Stale)
 		}
 	})
+	t.Run("frame_shift_drives", crossCheckFrameShiftDrivesLogic)
+	t.Run("guardian_fsd_boosters", crossCheckGuardianFSDBoostersLogic)
 	t.Run("ranks", crossCheckRanksLogic)
 	t.Run("blueprints", crossCheckBlueprintsLogic)
 	t.Run("experimental_effects", crossCheckEffectsLogic)

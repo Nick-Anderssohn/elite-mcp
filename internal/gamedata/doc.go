@@ -18,8 +18,9 @@
 // recipes by grade, the experimental effects with theirs, the names of the
 // pilot ranks, the codes of the commodities of the Powerplay category, the
 // synthesis recipes by kind and grade, the organic species with their base
-// value and genus, and the genera of organic species with their English
-// names. Each table is a file under data/,
+// value and genus, the genera of organic species with their English names,
+// the frame shift drives with the figures a jump depends on, and the Guardian
+// FSD boosters with their bonus. Each table is a file under data/,
 // embedded in the binary and read once at its first use, with an entry in
 // data/manifest.json that says where its values came from. table.go describes
 // the pattern; a new table follows it: a data file, a tableDef added to
@@ -71,7 +72,7 @@
 // from 35 and allied from 90, none below -100, above 100 or for a value that
 // is not a number, and `ReputationBands`, the six words lowest first, from
 // Frontier's journal manual, which gives each threshold to two bands, the rule
-// giving it to the higher); and thirteen tables: module names with their groups
+// giving it to the higher); and fifteen tables: module names with their groups
 // (`ModuleByCode`, and `FindModule` and `FindModuleGroup` for a typed name,
 // matched loosely through `match`; `ModuleGroupNamed` for the one kind whose
 // own name a word is, matched loosely or with a final `s` dropped from each
@@ -188,6 +189,42 @@
 // whose list of genera was read; each reads `tube` as the tubers' genus. No
 // outside source the cross-check reads holds either table, so `TestCrossCheck`
 // has no subtest for them.
+//
+// # The drive and booster tables
+//
+// The last two of the fifteen tables hold what a jump depends on and the
+// journal does not say. No other figure of a module is bundled but stock power
+// plant capacity.
+//
+// `frame_shift_drives.tsv` has one row for each of 71 drives, keyed by its
+// code: classes 2 to 8, rated E to A, of the ordinary drives and of those with
+// supercruise overcharge, and the Mk II drive. A row (`FrameShiftDrive`) gives
+// the fuel power, the fuel multiplier, written as 0.013 and not 13, the stock
+// drive's maximum fuel per jump in tonnes and the factor by which a neutron
+// star multiplies the range, 6 for the Mk II drive and 4 for every other.
+// `int_hyperdrive_size2_class1_free` is an alias of the 2E row. The figures
+// are EDDI's but for the maximum fuel of the 8E drive with supercruise
+// overcharge, 13.6, written by hand from coriolis-data and EDSY. For the five
+// ordinary drives of class 8 no source but EDDI gives a maximum fuel, so the
+// row says why it rests on one source (`FrameShiftDrive.MaxFuelOneSource`,
+// empty for every other). No stock optimal mass is held: it is worked out from
+// the game's own range, and EDDI's are wrong for the drives of class 8 with
+// supercruise overcharge.
+//
+// `FrameShiftDriveByCode` finds a row by the drive's code in any form the
+// journal writes it. `FindFrameShiftDrive` finds one by a typed name: a code,
+// or the class and rating as one word with the words of the family, whatever
+// their case, order and punctuation. The table's own names are `6A`, `6A SCO`
+// and `8A Mk II` in form, built from the code; without a word of a family a
+// name is the ordinary drive's; and a word that is none of a drive's, such as
+// `V1`, makes it no drive's name, so a pre-engineered drive is never taken for
+// the ordinary one. A name that fits none gets the closest names of the table.
+// `FrameShiftDrives` gives every row and `FrameShiftDriveNames` every name, in
+// the table's order.
+//
+// `guardian_fsd_boosters.tsv` has one row for each of the five Guardian FSD
+// boosters, with the light years it adds to every jump, EDDI's
+// (`GuardianFSDBoosterByCode`, `GuardianFSDBoosters`).
 //
 // # Typed names with a final s
 //

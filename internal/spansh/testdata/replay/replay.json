@@ -689,6 +689,23 @@
       "path": "/api/systems/search",
       "body": "requests/systems/named_station.json",
       "answers": [{"file": "responses/system_search/named_station.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/generic/route",
+      "form": "requests/routes/sol_to_maia.json",
+      "note": "A plot of 2026-12-26 of public systems and a made-up ship. The form was written by hand from what was sent, and the answer is Spansh's. responses/route_starts/without_job.json and job_with_slash.json were edited from it by hand and answer no route.",
+      "answers": [{"status": 202, "file": "responses/route_starts/queued.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/results/79EF0238-0176-11F2-82EF-F54799A3D316",
+      "note": "The plot started above. finished.json is Spansh's answer, only set out in lines. Every other file of responses/route_plots was edited from it by hand, and those that are not named here answer no route: unstarted and started are the two answers of a plot that has not ended, without a result; finished_ends_as_ids echoes each end as its id alone; finished_supercharged echoes is_supercharged as true; no_route has incomplete, max_time and the reason Spansh gives for a plot without a route, beside the jumps of the route; finished_without_jumps and finished_jump_without_name each lack what their name says; and unknown_state has a state that was never seen.",
+      "answers": [
+        {"status": 202, "file": "responses/route_plots/unstarted.json"},
+        {"status": 202, "file": "responses/route_plots/started.json"},
+        {"file": "responses/route_plots/finished.json"}
+      ]
     }
   ]
 }

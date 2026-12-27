@@ -156,6 +156,31 @@
 // calls, judges a failed first call as a failed call, and prints nothing of
 // the first answer or of the id it passes on.
 //
+// # The route
+//
+// RT1 and RT2 are the scenarios of `plan_route`, and one route: from Sol to
+// Maia for one made-up ship. RT1 types every figure in its call. RT2 types
+// none, and is asked against RT1's set and the folder `route_ship`, whose
+// player is in Sol aboard a ship of the same figures, with 64 t in the hold and
+// no fuel scoop. So the server must send RT1's requests, now from the journals:
+// the replay server accepts no form but RT1's golden one, which holds nothing
+// of the ship but its figures. The set holds the two system lookups, the start,
+// one answer that the plot runs and the finished plot; its plot, and the copy
+// in `spansh`'s replay set, are one real plot of public systems.
+//
+// Their checks assert what no other route Spansh may find changes: the ends,
+// the settings, each figure with its origin and the ranges and `min_jumps` they
+// give, and of the way itself only that it is whole (`routeIsWhole`). An answer
+// collected by `plot_id` has no origins, so the live test of `cmd/elite-mcp`
+// puts it together with the answer to the call that asked, and checks both as
+// one.
+//
+// RT1 has no journal folder and so is asked live, twice: by itself, and from
+// the player's system. Both send one request, which gives one plot, or two when
+// Spansh plots it again. RT2 has a recorded set, and is never asked live. No
+// other scenario may ask Spansh for a plot without the owner's word: each keeps
+// a free service busy for most of a minute.
+//
 // # The search by the pledged Power
 //
 // `Y12` is a search asked against a Powerplay folder and an edited set: it

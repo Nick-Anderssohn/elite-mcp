@@ -42,6 +42,11 @@ const livePause = time.Second
 // the scenario wants rows. It logs how long each call took, and mcptest logs
 // how long each process took to answer its first request.
 //
+// RT1 makes Spansh plot a route, which keeps it busy for most of a minute.
+// TestLiveFromCurrentSystem asks for the same route, so the two start at most
+// two plots, and one when Spansh gives the same plot back. Neither starts one a
+// second time: askRoute follows the plot it has.
+//
 // If Spansh answers differently from the verified research, this test fails.
 // Do not change a scenario's Check, a verification rule or a golden file to
 // make it pass: report what was asked and what came back.
@@ -128,7 +133,7 @@ func TestSearchLiveTestLeavesStateScenariosOut(t *testing.T) {
 // currentSystemLiveTools are the tools TestLiveFromCurrentSystem asks, beside
 // S6 and D3, which cover find_stations and system_distance: each by the Sol
 // scenario of the tool with its starting system left out.
-var currentSystemLiveTools = []string{"find_commodity_markets", "station_market", "find_ships_and_modules", "find_bodies", "find_systems", "find_stars", "system_factions"}
+var currentSystemLiveTools = []string{"find_commodity_markets", "station_market", "find_ships_and_modules", "find_bodies", "find_systems", "find_stars", "system_factions", "plan_route"}
 
 // liveAsk is one call TestLiveFromCurrentSystem makes: the scenario, and the
 // name of its subtest.
@@ -159,9 +164,10 @@ func liveFromCurrentSystem(t *testing.T) []liveAsk {
 
 // TestLiveFromCurrentSystem asks the built program, against the real Spansh,
 // the searches that name no system: S6, D3, and the Sol scenario of each of
-// the six other search tools and of system_factions with its starting
-// system left out, on the
-// newest protocol path, from one process. The program is given a journal
+// the six other search tools, of system_factions and of plan_route with its
+// starting system left out, on the newest protocol path, from one process.
+// The route is RT1's, for a ship whose every figure is in the call. The
+// program is given a journal
 // folder of our own, never the real one: current_system, whose player is in
 // Sol, written moved in time so that its questions are asked now. So the
 // player's system sent to Spansh is Sol, from our own folder. Each answer
@@ -190,7 +196,7 @@ func TestLiveFromCurrentSystem(t *testing.T) {
 }
 
 // TestLiveFromCurrentSystemAsksEveryTool checks, without a flag, what
-// TestLiveFromCurrentSystem asks: one call for each of the nine tools that
+// TestLiveFromCurrentSystem asks: one call for each of the ten tools that
 // start from a system, each a search with a recorded set and no LiveCheck,
 // asked against one folder of our own, so that one program answers them all
 // and no call needs the real journal folder.
@@ -217,15 +223,20 @@ func TestLiveFromCurrentSystemAsksEveryTool(t *testing.T) {
 	}
 	slices.Sort(tools)
 	slices.Sort(wantTools)
-	if len(wantTools) != 9 || !slices.Equal(tools, wantTools) {
-		t.Errorf("the calls are of %v, want one of each of the nine tools that start from a system, %v", tools, wantTools)
+	if len(wantTools) != 10 || !slices.Equal(tools, wantTools) {
+		t.Errorf("the calls are of %v, want one of each of the ten tools that start from a system, %v", tools, wantTools)
 	}
 }
 
 // askLive makes sc's call, logs how long it took, and checks the answer. An
 // answer without rows, such as a distance, is logged whole: it is one figure.
+// A route takes more than one call, so askRoute asks for it.
 func askLive(t *testing.T, proc *mcptest.Process, cs *mcp.ClientSession, sc scenarios.Scenario) {
 	t.Helper()
+	if sc.Tool == routeTool {
+		askRoute(t, proc, cs, sc)
+		return
+	}
 	got, took := callScenario(t, proc, cs, sc)
 	if sc.HasRows() {
 		t.Logf("%s for %s answered in %v with %d rows of %v", sc.Tool, sc.ID, took, len(sc.Rows(got)), got["total"])

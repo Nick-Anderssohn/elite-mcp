@@ -183,10 +183,51 @@ const (
 	// source's order. No count is kept of the states left out.
 	MaxActiveStates = 2
 
-	// MinJumpRangeLY is the least jump range a distance query may give, in
-	// light years. Without a floor, a range close to 0 would give a jump
-	// count too large to hold.
+	// MinJumpRangeLY is the least jump range a distance query or the ship of a
+	// route may give, in light years. Without a floor, a range close to 0
+	// would give a jump count too large to hold. MaxJumpRangeLY is the most
+	// for the ship of a route; a distance query has none.
 	MinJumpRangeLY = 1
+	MaxJumpRangeLY = 1000
+
+	// The limits of the other typed figures of a route's ship (TypedFigures).
+	// Masses and fuel are in tonnes, the booster's bonus in light years. They
+	// are far wider than any ship of the game, and only keep out a figure
+	// that is no figure of a ship, such as a fuel multiplier of 13 for 0.013.
+	MinUnladenMassT   = 1
+	MaxUnladenMassT   = 100000
+	MinMainTankT      = 0.1
+	MaxMainTankT      = 10000
+	MinOptimalMassT   = 1
+	MaxOptimalMassT   = 1000000
+	MinFuelPerJumpT   = 0.1 // of the maximum fuel per jump
+	MaxFuelPerJumpT   = 1000
+	MinFuelPower      = 1
+	MaxFuelPower      = 5
+	MinFuelMultiplier = 0.001
+	MaxFuelMultiplier = 0.1
+	MinBoosterBonusLY = 0
+	MaxBoosterBonusLY = 100
+	MinNeutronFactor  = 1
+	MaxNeutronFactor  = 10
+	MinCargoT         = 0
+	MaxCargoT         = 100000
+	// DefaultNeutronFactor is what a neutron star multiplies the range by for
+	// a drive that is neither named nor the ship's own: that of every drive
+	// of the game but the Mk II one.
+	DefaultNeutronFactor = 4
+
+	// DefaultRouteStops is how many stops of a route a page holds when a query
+	// gives no limit, and MaxRouteStops the most it may ask for.
+	DefaultRouteStops = 25
+	MaxRouteStops     = 100
+	// DefaultRouteStyle is the style of a route when a query gives none.
+	DefaultRouteStyle = StyleBeam
+	// MaxPlotIDChars is the most characters of a plot's id (ValidPlotID).
+	MaxPlotIDChars = 100
+	// MaxRouteReasonChars is the most characters kept of a source's word for
+	// why it found no route (NoRouteError).
+	MaxRouteReasonChars = 200
 
 	// MaxUnmappedValues and MaxUnmappedValueChars bound a page's notes of the
 	// values a source's list holds that its mapping lacks (UnmappedNote), so

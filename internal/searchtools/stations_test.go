@@ -684,6 +684,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 	t.Run("find_stars", testStarsSchemaComesFromDomain)
 	t.Run("system_distance", testDistanceSchemaComesFromDomain)
 	t.Run("system_factions", testSystemFactionsSchemaComesFromDomain)
+	t.Run("plan_route", testRouteSchemaComesFromDomain)
 }
 
 func TestDescriptionRules(t *testing.T) {
@@ -743,6 +744,7 @@ func TestDescriptionRules(t *testing.T) {
 	t.Run("find_stars", testStarsDescriptionRules)
 	t.Run("system_distance", testDistanceDescriptionRules)
 	t.Run("system_factions", testSystemFactionsDescriptionRules)
+	t.Run("plan_route", testRouteDescriptionRules)
 }
 
 func TestLargestAnswerFitsBudget(t *testing.T) {
@@ -762,6 +764,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("find_stars", testStarsLargestAnswerFitsBudget)
 	t.Run("system_distance", testDistanceLargestAnswerFitsBudget)
 	t.Run("system_factions", testSystemFactionsLargestAnswerFitsBudget)
+	t.Run("plan_route", testRouteLargestAnswerFitsBudget)
 }
 
 // largestStationsAnswer returns the text and the decoded answer of the
@@ -1038,10 +1041,10 @@ func TestFindStationsDescriptionNamesAStation(t *testing.T) {
 
 func TestRegisterChecksItsArguments(t *testing.T) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
-	if err := searchtools.Register(nil, &fakeSearcher{}, nil, nil, nil, journalDirFlag); err == nil {
+	if err := searchtools.Register(nil, &fakeSearcher{}, nil, searchtools.Journal{DirFlag: journalDirFlag}, nil); err == nil {
 		t.Error("Register accepted a nil server")
 	}
-	if err := searchtools.Register(s, nil, nil, nil, nil, journalDirFlag); err == nil {
+	if err := searchtools.Register(s, nil, nil, searchtools.Journal{DirFlag: journalDirFlag}, nil); err == nil {
 		t.Error("Register accepted a nil searcher")
 	}
 }
@@ -1050,7 +1053,7 @@ func TestNilClockIsTimeNow(t *testing.T) {
 	p := solPage()
 	p.Stations[0].UpdatedAt = time.Now().Add(-5*time.Hour - 30*time.Minute)
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
-	if err := searchtools.Register(s, &fakeSearcher{page: p}, nil, nil, nil, journalDirFlag); err != nil {
+	if err := searchtools.Register(s, &fakeSearcher{page: p}, nil, searchtools.Journal{DirFlag: journalDirFlag}, nil); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 	cs := mcptest.Connect(t, s, mcptest.Newest)

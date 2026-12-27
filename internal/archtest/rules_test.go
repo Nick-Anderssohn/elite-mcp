@@ -49,8 +49,13 @@ var projectRules = rules{
 		},
 		"internal/archtest": {},
 		"internal/match":    {},
+		// The formula of the jump range, both ways: pure functions over
+		// plain numbers. It knows no drive, no table and no journal.
+		"internal/jumprange": {},
+		// The search domain. The rules for a route's ship ask jumprange for
+		// each range and each optimal mass.
 		"internal/search": {
-			Project: []string{"internal/match"},
+			Project: []string{"internal/match", "internal/jumprange"},
 		},
 		"internal/upstream": {NetHTTP: true},
 		"internal/spansh": {
@@ -67,9 +72,10 @@ var projectRules = rules{
 		},
 		"internal/scenarios": {},
 		// The player's state. It asks gamedata for the normal form of a
-		// symbol and for which vessel codes are not a ship.
+		// symbol and for which vessel codes are not a ship, and jumprange
+		// for the optimal mass a loadout line's range contains.
 		"internal/commander": {
-			Project: []string{"internal/gamedata"},
+			Project: []string{"internal/gamedata", "internal/jumprange"},
 		},
 		"internal/journal/journaltest": {},
 		// The edge between the player's state and the model: the state
@@ -94,10 +100,10 @@ var projectRules = rules{
 		// Test files only, and nothing imports it. Its tests read the real
 		// journal folder through journal, replay it through commander, check
 		// gamedata's vessel rule against it, check every past roll against
-		// engineering's roll rule, and from later cycles download public
-		// reference tables.
+		// engineering's roll rule, hold jumprange's formula to the game's own
+		// ranges, and download public reference tables.
 		"internal/livecheck": {
-			Project: []string{"internal/journal", "internal/commander", "internal/gamedata", "internal/engineering"},
+			Project: []string{"internal/journal", "internal/commander", "internal/gamedata", "internal/engineering", "internal/jumprange"},
 			NetHTTP: true,
 		},
 	},

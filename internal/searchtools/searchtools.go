@@ -19,6 +19,8 @@ type Searcher interface {
 	Distance(ctx context.Context, q search.DistanceQuery) (search.SystemDistance, error)
 	SystemFactions(ctx context.Context, system string) (search.SystemFactions, error)
 	StationMarket(ctx context.Context, q search.StationMarketQuery) (search.StationMarket, error)
+	PlanRoute(ctx context.Context, q search.RouteQuery) (search.Route, error)
+	CollectRoute(ctx context.Context, q search.RoutePlotQuery) (search.Route, error)
 }
 
 // sourceName is the name of the data source, as the model reads it in the
@@ -46,21 +48,32 @@ const nameRefused = "a name its list lacks is refused, and the refusal gives the
 // dataSource is the data_source property of every search result.
 const dataSource = sourceName + " (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old."
 
-// Register adds the search tools, station_market among them, system_factions
-// and system_distance to s. now is the clock that row ages, market ages and
-// the age of the player's position are measured from; nil means time.Now.
-//
-// player gives the system the player is in, for a search that names no
-// system; it is called for no other search. A nil player means the server
-// cannot give it, and such a search gets the error that asks for a system.
-// pledge gives the Power the player is pledged to, for a find_systems call
-// that asks for a pledge_role and names no role_power; it is called for no
-// other call. A nil pledge means the server cannot give it, and such a call
-// gets the error that asks for a Power.
-// journalDirFlag is the name of the flag that sets the journal folder, as
-// config exports it, without its dashes; the text of a folder problem names
+// Journal is what the game's journal files give the search tools, each through
+// a plain function the server hands over. A nil function means the server
+// cannot give that thing, and a call that needs it gets a text that asks for
 // it.
-func Register(s *mcp.Server, svc Searcher, now func() time.Time, player PlayerSystem, pledge PlayerPledge, journalDirFlag string) error {
+type Journal struct {
+	// System gives the system the player is in. It is called for a call that
+	// names no system to start from, and for no other.
+	System PlayerSystem
+	// Pledge gives the Power the player is pledged to. It is called for a
+	// find_systems call that asks for a pledge_role and names no role_power,
+	// and for no other.
+	Pledge PlayerPledge
+	// Ship gives a ship of the player's. It is called for a new route whose
+	// ship the call does not give whole, or names by its id, and for no other.
+	Ship PlayerShip
+	// DirFlag is the name of the flag that sets the journal folder, as config
+	// exports it, without its dashes; the text of a folder problem names it.
+	DirFlag string
+}
+
+// Register adds the search tools, station_market among them, system_factions,
+// system_distance and plan_route to s. now is the clock that row ages, market
+// ages and the age of the player's position are measured from; nil means
+// time.Now. drive finds a frame shift drive by its name, for a route; a nil
+// drive finds none.
+func Register(s *mcp.Server, svc Searcher, now func() time.Time, journal Journal, drive DriveByName) error {
 	if s == nil {
 		return errors.New("searchtools: no server")
 	}
@@ -70,7 +83,8 @@ func Register(s *mcp.Server, svc Searcher, now func() time.Time, player PlayerSy
 	if now == nil {
 		now = time.Now
 	}
-	st := starts{player: player, pledge: pledge, flag: "--" + journalDirFlag}
+	flag := "--" + journal.DirFlag
+	st := starts{player: journal.System, pledge: journal.Pledge, flag: flag}
 	if err := addFindStations(s, svc, now, st); err != nil {
 		return err
 	}
@@ -95,5 +109,8 @@ func Register(s *mcp.Server, svc Searcher, now func() time.Time, player PlayerSy
 	if err := addSystemFactions(s, svc, now, st); err != nil {
 		return err
 	}
-	return addSystemDistance(s, svc, now, st)
+	if err := addSystemDistance(s, svc, now, st); err != nil {
+		return err
+	}
+	return addPlanRoute(s, svc, now, st, routeShips{player: journal.Ship, drive: drive, flag: flag})
 }

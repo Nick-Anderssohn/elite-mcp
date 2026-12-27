@@ -1,0 +1,10 @@
+# The Guardian FSD booster table: how many light years each size of booster
+# adds to every jump. Copied from EDDI at the commit data/manifest.json pins
+# for it: the codes from DataDefinitions/ModuleDefinitions.cs, the bonuses
+# from DataDefinitions/Module.cs. See data/manifest.json.
+code	bonus_ly
+int_guardianfsdbooster_size1	4
+int_guardianfsdbooster_size2	6
+int_guardianfsdbooster_size3	7.75
+int_guardianfsdbooster_size4	9.25
+int_guardianfsdbooster_size5	10.5

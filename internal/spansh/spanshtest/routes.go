@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"mime"
 	"net/http"
 	"net/url"
 	"strings"
@@ -24,11 +25,17 @@ const ManifestName = "replay.json"
 // compared as JSON values: whitespace and key order do not count, and
 // numbers are compared as written. A route without a golden file matches
 // only a request with an empty body.
+//
+// A request sent as a form, by its Content-Type, matches only a route whose
+// golden file is a Form, and such a route no other request. The two hold the
+// same fields with the same text, none more and none less; their order does
+// not count, and no timestamp is replaced.
 type Route struct {
 	Method string `json:"method"`          // GET or POST
 	Path   string `json:"path"`            // starts with a slash; no query
 	Query  string `json:"query,omitempty"` // as in a URL, without "?"; order does not count
 	Body   string `json:"body,omitempty"`  // the golden request body, a file in the set
+	Form   string `json:"form,omitempty"`  // in place of Body, the golden form: a file with one JSON object, a string for each field
 	Note   string `json:"note,omitempty"`  // for the reader, such as how a file was edited
 
 	// Answers are served one per matching request, in order. Once the last
@@ -122,7 +129,19 @@ func compileRoute(fsys fs.FS, r Route) (*route, error) {
 		return nil, fmt.Errorf("query %q: %w", r.Query, err)
 	}
 	rt.query = q
-	if r.Body != "" {
+	switch {
+	case r.Body != "" && r.Form != "":
+		return nil, errors.New("both a golden body and a golden form")
+	case r.Form != "":
+		rt.file = r.Form
+		data, err := fs.ReadFile(fsys, r.Form)
+		if err != nil {
+			return nil, err
+		}
+		if rt.golden, err = goldenForm(data); err != nil {
+			return nil, fmt.Errorf("golden form %s: %w", r.Form, err)
+		}
+	case r.Body != "":
 		data, err := fs.ReadFile(fsys, r.Body)
 		if err != nil {
 			return nil, err
@@ -162,6 +181,41 @@ func canonicalQuery(q string) (string, error) {
 	}
 	return v.Encode(), nil
 }
+
+// formType is the media type of a form body.
+const formType = "application/x-www-form-urlencoded"
+
+// canonicalRequest returns the body of a request in the form it is compared
+// in: as a form when the request says it is one, and as canonicalBody does
+// otherwise.
+func canonicalRequest(contentType string, body []byte) (string, error) {
+	if media, _, err := mime.ParseMediaType(contentType); err != nil || media != formType {
+		return canonicalBody(body)
+	}
+	fields, err := url.ParseQuery(string(body))
+	if err != nil {
+		return "", fmt.Errorf("not a form: %w", err)
+	}
+	return canonicalForm(fields), nil
+}
+
+// goldenForm reads a golden form file and returns it in the form it is
+// compared in.
+func goldenForm(data []byte) (string, error) {
+	var file map[string]string
+	if err := json.Unmarshal(data, &file); err != nil {
+		return "", fmt.Errorf("not a JSON object of strings: %w", err)
+	}
+	fields := make(url.Values, len(file))
+	for name, value := range file {
+		fields.Set(name, value)
+	}
+	return canonicalForm(fields), nil
+}
+
+// canonicalForm writes a form's fields sorted by name, after a word that no
+// JSON body starts with.
+func canonicalForm(fields url.Values) string { return "form " + fields.Encode() }
 
 // canonicalBody returns a request body in the form it is compared in: every
 // timestamp value replaced by TimestampPlaceholder, then written as compact

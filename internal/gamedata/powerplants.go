@@ -3,14 +3,12 @@ package gamedata
 import (
 	"fmt"
 	"io/fs"
-	"strconv"
 )
 
 // The stock power plant table: the capacity of each power plant as it comes
 // from the shipyard, in megawatts, keyed by its code. Written by hand, from
-// the values coriolis-data and EDSY agree on. It is the one figure of a
-// module the project bundles: an engineered plant states its own capacity in
-// the journal, and this table serves the rest.
+// the values coriolis-data and EDSY agree on. An engineered plant states its
+// own capacity in the journal, and this table serves the rest.
 var powerPlantsDef = tableDef{
 	name: "power_plants",
 	file: "power_plants.tsv",
@@ -38,8 +36,8 @@ func loadPowerPlants(fsys fs.FS) (*powerPlantIndex, error) {
 	}
 	idx := &powerPlantIndex{capacity: map[string]float64{}}
 	for _, r := range rows {
-		mw, err := strconv.ParseFloat(r.fields["capacity_mw"], 64)
-		if err != nil || mw <= 0 {
+		mw, ok := positiveNumber(r.fields["capacity_mw"])
+		if !ok {
 			return nil, fmt.Errorf("table power_plants, line %d: capacity %q is not a positive number", r.line, r.fields["capacity_mw"])
 		}
 		code := r.fields["code"]

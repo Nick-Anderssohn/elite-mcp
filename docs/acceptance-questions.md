@@ -2,13 +2,13 @@
 
 **Status:** drafted by Claude and approved by the owner as drafted, 2026-12-04. Changing a question means changing its scenario in `internal/scenarios`.
 
-These are the questions the tools must answer: the searches, the minor factions of one system, the distance between two systems, and the player's own state. Each one is used three ways:
+These are the questions the tools must answer: the searches, the minor factions of one system, the distance between two systems, a route between two systems, and the player's own state. Each one is used three ways:
 
-- as a scripted scenario in its tool's tests: a search or a distance against recorded data, or data made by hand where a recording would hold players' fleet carriers, and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
+- as a scripted scenario in its tool's tests: a search, a distance or a route against recorded data, or data made by hand where a recording would hold players' fleet carriers, and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
-System names are well-known public systems, used as examples, and the minor faction a question names, Mother Gaia, is one of the game's own story, which controls Sol; the other two that FR3 names are made up. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. Y12 names neither its system nor its Power: it also searches by the Power the player is pledged to, read from the same files, and is asked against a hand-built journal folder whose player is in Sol and pledged to a Power that does not exist in the game. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
+System names are well-known public systems, used as examples, and the minor faction a question names, Mother Gaia, is one of the game's own story, which controls Sol; the other two that FR3 names are made up. Most search and distance questions name their systems, a search its reference system and a distance both of its ends, as RT1 names both ends of its route. A question that names none, such as S6 and D3, or only the end of a route, as RT2, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. Y12 names neither its system nor its Power: it also searches by the Power the player is pledged to, read from the same files, and is asked against a hand-built journal folder whose player is in Sol and pledged to a Power that does not exist in the game. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
 
 ## `find_stations`
 
@@ -112,6 +112,13 @@ System names are well-known public systems, used as examples, and the minor fact
 | D1 | How far is Colonia from Sol, and how many jumps is that at 60 ly a jump? | Distance and the least number of jumps |
 | D2 | How far is Achenar from Sol? | Distance alone |
 | D3 | How far is Colonia from where I am? | No first system: the distance is measured from the player's system |
+
+## `plan_route`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| RT1 | Plot me a route from Sol to Maia with neutron star boosts, for a ship of 400 t with a 32 t tank, a 5A SCO drive of 1,821.25 t optimal mass, a size 5 Guardian booster and 64 t of cargo, refuelling at every star I can scoop from. | A real route for a ship given by its figures alone, each figure with where it came from; the jump ranges and the least number of jumps that follow from them. Against the real Spansh it starts a plot, so only two live tests ask it |
+| RT2 | Plot a route to Maia with neutron star boosts for my ship, refuelling at every star I can scoop from. | The same route with its start, the ship's figures and its cargo read from the game's journal files, and nothing that names the ship sent; the warning of a ship with no fuel scoop |
 
 ## `commander_status`
 

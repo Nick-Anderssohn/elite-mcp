@@ -940,6 +940,67 @@
       ],
       "unsure_rows": [],
       "accepted_differences": []
+    },
+    "frame_shift_drives": {
+      "file": "frame_shift_drives.tsv",
+      "columns": {
+        "code": {
+          "source": "eddi",
+          "path": "DataDefinitions/ModuleDefinitions.cs",
+          "note": "The code of each frame shift drive there, in lower case: 71 rows, which are class 2 to 8 rated E to A of the ordinary drives and of those with supercruise overcharge, and the Mk II drive. EDDI's one other drive code is the alias of a row. FDevIDs lists the same 72 codes."
+        },
+        "fuel_power": {
+          "source": "eddi",
+          "path": "DataDefinitions/Module.cs",
+          "note": "The number its dictionaries give for the drive's class, or for the Mk II drive."
+        },
+        "fuel_multiplier": {
+          "source": "eddi",
+          "path": "DataDefinitions/Module.cs",
+          "note": "The number its dictionaries give for the drive's family and rating, divided by 1,000. The dictionary of the drive's own family is read, not what EDDI's code picks for a class 8 drive with supercruise overcharge, which is the ordinary drives'."
+        },
+        "max_fuel_t": {
+          "source": "eddi",
+          "path": "DataDefinitions/Module.cs",
+          "note": "The most fuel the stock drive burns in one jump, in tonnes: the number its dictionaries give for the drive's family, class and rating, read as fuel_multiplier is. One value is written by hand, and its row is in hand_written_rows: int_hyperdrive_overcharge_size8_class1 has 13.6, which coriolis-data and EDSY both give, where EDDI has 13.8; two public Loadout lines of that drive give 13.6. The five ordinary drives of class 8 rest on EDDI alone, as max_fuel_one_source says."
+        },
+        "neutron_factor": {
+          "source": "eddi",
+          "path": "EddiSpanshService/GalaxyPlotter.cs",
+          "note": "What a neutron star's supercharge multiplies the range by: 6 for the Mk II drive and 4 for every other. Spansh's own table gives the same."
+        },
+        "alias": {
+          "written_by_hand": true,
+          "agreeing_sources": ["fdevids", "eddi"],
+          "note": "int_hyperdrive_size2_class1_free is the starter ship's 2E drive."
+        },
+        "max_fuel_one_source": {
+          "written_by_hand": true,
+          "agreeing_sources": ["coriolis-data", "edsy"],
+          "note": "Why the row's max_fuel_t rests on one source, or empty. The five ordinary drives of class 8, for which the two sources agree in giving no figure: coriolis-data does not list them, and EDSY has them commented out with the maximum fuel left blank. The reason is held in this column alone, so unsure_rows is empty."
+        }
+      },
+      "hand_written_rows": ["int_hyperdrive_overcharge_size8_class1"],
+      "unsure_rows": [],
+      "accepted_differences": []
+    },
+    "guardian_fsd_boosters": {
+      "file": "guardian_fsd_boosters.tsv",
+      "columns": {
+        "code": {
+          "source": "eddi",
+          "path": "DataDefinitions/ModuleDefinitions.cs",
+          "note": "The code of each Guardian FSD booster there, in lower case: size 1 to 5."
+        },
+        "bonus_ly": {
+          "source": "eddi",
+          "path": "DataDefinitions/Module.cs",
+          "note": "What the booster adds to every jump, in light years, by its size. On 2026-12-26 coriolis-data and EDSY gave the same five values."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
     }
   }
 }

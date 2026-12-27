@@ -44,9 +44,9 @@ func TestAllIsComplete(t *testing.T) {
 		if s.HasSet() && !namesItsSystems(s.Args) && s.Journals == "" {
 			t.Errorf("%s: the call names neither a reference_system, nor a system, nor both a from_system and a to_system, and the scenario has no journal folder to give the player's system", s.ID)
 		}
-		// The far end of a distance is never the player's system.
-		if s.Tool == "system_distance" && !named(s.Args, "to_system") {
-			t.Errorf("%s: the distance names no to_system", s.ID)
+		// The far end of a distance or a route is never the player's system.
+		if (s.Tool == "system_distance" || s.Tool == "plan_route") && !named(s.Args, "to_system") {
+			t.Errorf("%s: the call names no to_system", s.ID)
 		}
 		if s.Args == nil {
 			t.Errorf("%s: the call has no arguments object; a call with none sends {}", s.ID)
@@ -60,7 +60,7 @@ func TestAllIsComplete(t *testing.T) {
 
 // namesItsSystems reports whether a call names the systems it needs: a
 // search its reference system, the factions of one system its system, a
-// distance both of its ends. Each is a non-empty string.
+// distance and a route both of their ends. Each is a non-empty string.
 func namesItsSystems(args map[string]any) bool {
 	return named(args, "reference_system") || named(args, "system") || (named(args, "from_system") && named(args, "to_system"))
 }
@@ -124,12 +124,12 @@ func TestSetOfAnUnknownID(t *testing.T) {
 }
 
 // TestAScenarioCanNameAnothersSet checks that a scenario can be asked
-// against another scenario's recorded set: S6 against S1's and D3 against
-// D1's. A set is named only of a scenario that keeps its own, and no
+// against another scenario's recorded set: S6 against S1's, D3 against D1's
+// and RT2 against RT1's. A set is named only of a scenario that keeps its own, and no
 // recording is copied for the scenario that names it: it keeps none of its
 // own.
 func TestAScenarioCanNameAnothersSet(t *testing.T) {
-	for id, setOf := range map[string]string{"S6": "S1", "D3": "D1"} {
+	for id, setOf := range map[string]string{"S6": "S1", "D3": "D1", "RT2": "RT1"} {
 		t.Run(id, func(t *testing.T) {
 			s := byID(t, id)
 			if s.SetOf != setOf || s.SetID() != setOf {
@@ -196,7 +196,7 @@ func TestOnlyStateScenariosHaveALiveCheck(t *testing.T) {
 }
 
 // TestFromThePlayersSystem checks the scenarios a test asks from the
-// player's system: one for each of the nine tools that start from a
+// player's system: one for each of the ten tools that start from a
 // system, each the first of its tool that starts from Sol, with its starting
 // system left out and every other argument kept, asked against the folder
 // current_system and its own scenario's recorded set.
@@ -210,9 +210,10 @@ func TestFromThePlayersSystem(t *testing.T) {
 		"find_systems":           "Y1",
 		"find_stars":             "T1",
 		"system_distance":        "D1",
+		"plan_route":             "RT1",
 		"system_factions":        "SF1",
 	}
-	starts := map[string]string{"system_distance": "from_system", "system_factions": "system"}
+	starts := map[string]string{"system_distance": "from_system", "plan_route": "from_system", "system_factions": "system"}
 	asked := scenarios.FromThePlayersSystem()
 	if len(asked) != len(want) {
 		t.Errorf("%d scenarios, want one for each of the %d tools", len(asked), len(want))
@@ -263,7 +264,7 @@ func TestFromThePlayersSystem(t *testing.T) {
 	// A scenario that starts from another system than Sol, one that starts
 	// from the player's system already, and a question of the player's
 	// state cannot be asked from the folder's player's system.
-	for _, id := range []string{"S2", "S6", "D3", "CS1"} {
+	for _, id := range []string{"S2", "S6", "D3", "RT2", "CS1"} {
 		if _, err := byID(t, id).AskedFromThePlayersSystem(); err == nil {
 			t.Errorf("%s: AskedFromThePlayersSystem gave no error", id)
 		}
@@ -287,6 +288,9 @@ func TestFromThePlayersSystemChecks(t *testing.T) {
 		"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "min_jumps": 367.0,
 		"from_is_player_location": true, "player_location_seen_at": "2026-12-05T12:16:12Z", "player_location_age_seconds": 50.0,
 	}
+	route := row(solToMaia("given"), map[string]any{
+		"from_is_player_location": true, "player_location_seen_at": "2026-12-27T02:02:43Z", "player_location_age_seconds": 50.0,
+	})
 	cases := []struct {
 		tool, name string
 		result     map[string]any
@@ -302,6 +306,9 @@ func TestFromThePlayersSystemChecks(t *testing.T) {
 		{"system_distance", "right", distance, true},
 		{"system_distance", "flag_of_a_search", row(distance, map[string]any{"from_is_player_location": nil, "reference_is_player_location": true}), false},
 		{"system_distance", "breaks_d1", row(distance, map[string]any{"min_jumps": 368.0}), false},
+		{"plan_route", "right", route, true},
+		{"plan_route", "named", solToMaia("given"), false},
+		{"plan_route", "breaks_rt1", row(route, map[string]any{"min_jumps": 8.0}), false},
 	}
 	for _, c := range cases {
 		t.Run(c.tool+"/"+c.name, func(t *testing.T) {
@@ -314,6 +321,48 @@ func TestFromThePlayersSystemChecks(t *testing.T) {
 			}
 		})
 	}
+}
+
+// solToMaia returns a right answer to RT1, with the ship's own figures from
+// from. Its route, of two jumps, is not the recorded one: a check must take any
+// whole route.
+func solToMaia(from string) map[string]any {
+	figure := func(name string, value float64, from string) any {
+		return map[string]any{"figure": name, "value": value, "from": from}
+	}
+	return map[string]any{
+		"status": "complete", "plot_id": "EXAMPLE-1", "data_source": "Spansh",
+		"from_system": "Sol", "to_system": "Maia", "distance_ly": 383.31, "use_neutron_stars": true,
+		"settings": map[string]any{
+			"refuel_every_scoopable_star": true, "min_fuel_left_t": 0.0, "fsd_injections": "none",
+			"already_supercharged": false, "ignore_secondary_stars": false, "route_style": "beam",
+		},
+		"figures": []any{
+			figure("unladen_mass_t", 400, from), figure("fuel_capacity_t", 32, from), figure("optimal_mass_t", 1821.25, from),
+			figure("max_fuel_per_jump_t", 5.2, "drive_table"), figure("fuel_power", 2.45, "drive_table"),
+			figure("fuel_multiplier", 0.013, "drive_table"), figure("guardian_booster_ly", 10.5, from),
+			figure("neutron_boost_factor", 4, "drive_table"), figure("cargo_t", 64, from),
+		},
+		"drive": "5A SCO", "max_jump_range_ly": 62.35, "full_tank_jump_range_ly": 52.86, "min_jumps": 7.0,
+		"jumps": 2.0, "boosted_jumps": 1.0, "injected_jumps": 0.0, "refuel_stops": 1.0, "fuel_used_t": 7.5,
+		"plotted_at": "2026-12-26T21:51:52Z",
+		"stops": []any{
+			map[string]any{"jump": 0.0, "system": "Sol", "to_destination_ly": 383.31, "fuel_left_t": 32.0},
+			map[string]any{"jump": 1.0, "system": "Neutron Example", "jump_ly": 50.0, "to_destination_ly": 340.0, "fuel_used_t": 4.5,
+				"fuel_left_t": 32.0, "scoopable": true, "refuel_here": true, "supercharge_here": true},
+			map[string]any{"jump": 2.0, "system": "Maia", "jump_ly": 340.0, "to_destination_ly": 0.0, "fuel_used_t": 3.0, "fuel_left_t": 29.0},
+		},
+		"stops_total": 3.0, "page": 0.0,
+		"warnings": []any{"The route starts with a full main tank: fill it before leaving."},
+	}
+}
+
+// withEntry returns a copy of base whose list under key has the changes
+// applied to its entry i.
+func withEntry(base map[string]any, key string, i int, changes map[string]any) map[string]any {
+	list := slices.Clone(base[key].([]any))
+	list[i] = row(list[i].(map[string]any), changes)
+	return row(base, map[string]any{key: list})
 }
 
 // row returns a copy of base with the changes applied; a nil value removes
@@ -578,6 +627,17 @@ func TestChecks(t *testing.T) {
 		"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "data_source": "Spansh",
 		"from_is_player_location": true,
 	})
+
+	// The answers of RT1, whose call types every figure, and of RT2, whose
+	// start and figures are the player's, in the folder route_ship.
+	rt1 := solToMaia("given")
+	rt1Settings := rt1["settings"].(map[string]any)
+	rt2Ship := map[string]any{"id": 7305.0, "type": "Asp Explorer", "loadout_as_of": "2026-12-26T19:00:16Z",
+		"cargo_as_of": "2026-12-26T19:00:12Z", "fuel_scoop_fitted": false}
+	rt2 := row(solToMaia("ship"), row(fromThePlayer, map[string]any{
+		"from_is_player_location": true, "ship": rt2Ship,
+		"warnings": []any{"The route starts with a full main tank: fill it before leaving.", "The ship has no fuel scoop."},
+	}))
 
 	// The answer from the stored journal folder commander, as CS1 to CS3
 	// share it.
@@ -2719,6 +2779,46 @@ func TestChecks(t *testing.T) {
 		{"D3", "flag_of_a_search", row(d3, map[string]any{"from_is_player_location": nil, "reference_is_player_location": true}), false},
 		{"D3", "no_age", row(d3, map[string]any{"player_location_age_seconds": nil}), false},
 		{"D3", "age_below_zero", row(d3, map[string]any{"player_location_age_seconds": -0.5}), false},
+
+		{"RT1", "right", rt1, true},
+		{"RT1", "still_plotting", row(rt1, map[string]any{"status": "still_plotting", "hint": "Call again.", "stops": nil, "jumps": nil, "stops_total": nil}), false},
+		{"RT1", "no_plot_id", row(rt1, map[string]any{"plot_id": nil}), false},
+		{"RT1", "another_destination", row(rt1, map[string]any{"to_system": "Matia"}), false},
+		{"RT1", "another_distance", row(rt1, map[string]any{"distance_ly": 383.4}), false},
+		{"RT1", "no_neutron_stars", row(rt1, map[string]any{"use_neutron_stars": false}), false},
+		{"RT1", "not_refuelling_at_every_star", row(rt1, map[string]any{"settings": row(rt1Settings, map[string]any{"refuel_every_scoopable_star": false})}), false},
+		{"RT1", "a_grade_without_injections", row(rt1, map[string]any{"settings": row(rt1Settings, map[string]any{"fsd_injection_grade": "basic"})}), false},
+		{"RT1", "min_jumps_of_the_full_tank_range", row(rt1, map[string]any{"min_jumps": 8.0}), false},
+		{"RT1", "another_max_range", row(rt1, map[string]any{"max_jump_range_ly": 52.86}), false},
+		{"RT1", "no_full_tank_range", row(rt1, map[string]any{"full_tank_jump_range_ly": nil}), false},
+		{"RT1", "a_figure_of_another_value", withEntry(rt1, "figures", 0, map[string]any{"value": 400.63}), false},
+		{"RT1", "a_figure_of_another_origin", withEntry(rt1, "figures", 3, map[string]any{"from": "given"}), false},
+		{"RT1", "a_figure_without_its_origin", withEntry(rt1, "figures", 0, map[string]any{"from": nil}), false},
+		{"RT1", "a_figure_left_out", row(rt1, map[string]any{"figures": rt1["figures"].([]any)[1:]}), false},
+		{"RT1", "a_ship_read", row(rt1, map[string]any{"ship": rt2Ship}), false},
+		{"RT1", "no_stops", row(rt1, map[string]any{"stops": nil}), false},
+		{"RT1", "a_stop_left_out", row(rt1, map[string]any{"stops": rt1["stops"].([]any)[:2]}), false},
+		{"RT1", "another_first_stop", withEntry(rt1, "stops", 0, map[string]any{"system": "Neutron Example"}), false},
+		{"RT1", "another_last_stop", withEntry(rt1, "stops", 2, map[string]any{"system": "Neutron Example"}), false},
+		{"RT1", "a_stop_numbered_wrong", withEntry(rt1, "stops", 1, map[string]any{"jump": 2.0}), false},
+		{"RT1", "a_stop_short_of_the_end", withEntry(rt1, "stops", 2, map[string]any{"to_destination_ly": 12.0}), false},
+		{"RT1", "total_of_the_jumps", row(rt1, map[string]any{"stops_total": 2.0}), false},
+		{"RT1", "a_boost_not_counted", row(rt1, map[string]any{"boosted_jumps": 0.0}), false},
+		{"RT1", "a_refuel_stop_too_many", row(rt1, map[string]any{"refuel_stops": 2.0}), false},
+		{"RT1", "no_warning_of_the_tank", row(rt1, map[string]any{"warnings": nil}), false},
+
+		{"RT2", "right", rt2, true},
+		{"RT2", "figures_given", row(rt2, map[string]any{"figures": rt1["figures"]}), false},
+		{"RT2", "an_empty_hold", withEntry(rt2, "figures", 8, map[string]any{"value": 0.0, "from": "default"}), false},
+		{"RT2", "not_said_to_be_the_players", row(rt2, map[string]any{"from_is_player_location": nil}), false},
+		{"RT2", "no_ship", row(rt2, map[string]any{"ship": nil}), false},
+		{"RT2", "another_ship", row(rt2, map[string]any{"ship": row(rt2Ship, map[string]any{"id": 1.0})}), false},
+		{"RT2", "scoop_not_known", row(rt2, map[string]any{"ship": row(rt2Ship, map[string]any{"fuel_scoop_fitted": nil})}), false},
+		{"RT2", "no_time_of_the_cargo", row(rt2, map[string]any{"ship": row(rt2Ship, map[string]any{"cargo_as_of": nil})}), false},
+		{"RT2", "a_module_changed", row(rt2, map[string]any{"ship": row(rt2Ship, map[string]any{"modules_changed_at": "2026-12-26T19:10:00Z"})}), false},
+		{"RT2", "no_warning_of_the_scoop", row(rt2, map[string]any{"warnings": rt1["warnings"]}), false},
+		{"RT2", "the_ships_name", row(rt2, map[string]any{"ship": row(rt2Ship, map[string]any{"name": "Example Pathfinder"})}), false},
+		{"RT2", "breaks_rt1", row(rt2, map[string]any{"min_jumps": 8.0}), false},
 
 		// A state answer is one object, checked for the exact values of its
 		// stored journal folder.

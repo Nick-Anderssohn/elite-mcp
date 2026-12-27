@@ -120,6 +120,19 @@ var (
 	}}
 )
 
+// needHold is met when no older file can change what the state says of the
+// hold of the ship flown: a cargo line listed it since the ship was first
+// shown, or a switch to the ship is held, which dropped the hold of the ship
+// left. The game lists the hold at every load in a ship, so the walk goes on
+// for it only when the newest login has not written its list. With no such line
+// in reach it is never met, and the walk goes on to the look-back cap or the
+// oldest file, so the answer is the same whatever was asked before.
+var needHold = Need{Name: "the hold of the ship flown", Found: func(s *State, _ []Batch) bool {
+	c := s.current
+	return c != nil && c.ship.known &&
+		(len(c.flown) > 1 || c.cargo.listed && !c.cargo.listAt.Before(c.shipSince()))
+}}
+
 // needStationMarket is met when the current commander is at no station, or
 // is at one whose market id a line gave. A line of the same station that
 // gives no market id, as an on-foot login in a station does, keeps the one
@@ -248,6 +261,10 @@ var (
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}
+	// jumpShipNeeds are those of the loadout, without the power file's, and
+	// the hold: a cargo line of an older file, which another question may have
+	// read, can say what it holds when no line of the newest does.
+	jumpShipNeeds = joinNeeds(loadoutNeeds, []Need{needHold})
 	// storedModulesNeeds are a login, the last list of stored modules, which
 	// the walk back looks for in older files, and every journal file inside
 	// the look-back, for what older lines give the list.
@@ -274,12 +291,13 @@ var (
 	// each once, and no other.
 	engineeringInputsNeeds = joinNeeds(loadoutNeeds, materialsNeeds, engineersNeeds)
 	// loadoutOfShipNeeds and engineeringInputsOfShipNeeds, the needs of the
-	// two questions that name a ship by its id, are those of the question each
+	// questions that name a ship by its id, are those of the question each
 	// extends joined with those of the stored ships, which hold the whole
 	// look-back: whether an id is the player's is decided by the stored ships
 	// held, and a stored ship's loadout line, its name and its ident can lie
 	// anywhere inside the look-back, so the answer is of every journal file
 	// inside it, whatever was asked before.
+	// JumpShip given an id has the first.
 	loadoutOfShipNeeds           = joinNeeds(loadoutNeeds, storedShipsNeeds)
 	engineeringInputsOfShipNeeds = joinNeeds(engineeringInputsNeeds, storedShipsNeeds)
 )

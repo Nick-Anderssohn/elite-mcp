@@ -35,6 +35,8 @@ const (
 	kindSystemSearch      = "system_search"
 	kindSystemFieldValues = "system_field_values"
 	kindFactionNames      = "faction_names" // the minor faction name lookups
+	kindRouteStarts       = "route_starts"
+	kindRoutePlots        = "route_plots" // the answers to a question after a plot
 	kindErrors            = "errors"
 )
 
@@ -337,6 +339,16 @@ func (s *querySource) Systems(_ context.Context, q search.SystemQuery) (search.S
 func (s *querySource) Stars(_ context.Context, q search.StarQuery) (search.StarPage, error) {
 	s.gotStar = &q
 	return search.StarPage{}, nil
+}
+
+// StartRoute takes no route: no test plots one through a querySource.
+func (s *querySource) StartRoute(context.Context, search.RouteRequest) (string, error) {
+	return "", &search.RouteStartError{Problem: search.StartNeverLeft}
+}
+
+// RoutePlot knows no plot.
+func (s *querySource) RoutePlot(context.Context, string) (search.RoutePlot, error) {
+	return search.RoutePlot{State: search.PlotNotKnown}, nil
 }
 
 // recordedSource is a querySource whose names are the recorded lists.

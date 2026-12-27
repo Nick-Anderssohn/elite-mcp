@@ -188,7 +188,7 @@ func compareNames(a, b string) int {
 // pageOf returns page page of entries, of at most limit entries each, in a
 // new slice; nil when the page is past the end. limit is above 0 and page not
 // below it.
-func pageOf(entries []MarketEntry, page, limit int) []MarketEntry {
+func pageOf[T any](entries []T, page, limit int) []T {
 	// page is compared before it is multiplied, so a page far past the end
 	// cannot overflow.
 	if page > len(entries)/limit {

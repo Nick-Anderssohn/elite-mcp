@@ -39,7 +39,7 @@ const (
 // player's, for the named tool.
 func isPlayerLocation(tool string) string {
 	switch tool {
-	case systemDistance:
+	case systemDistance, planRoute:
 		return "from_is_player_location"
 	case systemFactions:
 		return "system_is_player_location"
@@ -51,7 +51,7 @@ func isPlayerLocation(tool string) string {
 // tool started from.
 func startOut(tool string) string {
 	switch tool {
-	case systemDistance:
+	case systemDistance, planRoute:
 		return "from_system"
 	case systemFactions:
 		return "system"
@@ -98,6 +98,7 @@ func answering(ref string) *fakeSearcher {
 		distance:   search.SystemDistance{From: sys, To: search.System{Name: "Colonia", X: 3}, LY: 3},
 		factions:   search.SystemFactions{System: sys},
 		market:     search.StationMarket{Reference: sys},
+		route:      stillPlotting(sys, maiaSystem),
 	}
 }
 
@@ -126,10 +127,13 @@ func (f *fakeSearcher) startsOf() []string {
 	for _, q := range f.marketQueries {
 		out = append(out, q.ReferenceSystem)
 	}
+	for _, q := range f.routeQueries {
+		out = append(out, q.From)
+	}
 	return out
 }
 
-// noSystemArgs are, for each of the nine tools, a call that names no
+// noSystemArgs are, for each of the ten tools, a call that names no
 // starting system and that the tool otherwise accepts.
 var noSystemArgs = map[string]map[string]any{
 	findStations:         {},
@@ -141,6 +145,7 @@ var noSystemArgs = map[string]map[string]any{
 	findStars:            {},
 	systemDistance:       {"to_system": "Colonia"},
 	systemFactions:       {},
+	planRoute:            typedRouteArgs(nil),
 }
 
 // argsFor returns the arguments of a call to tool that names no starting
@@ -679,7 +684,7 @@ func TestPlayerSystemNeverReachesTheLog(t *testing.T) {
 // the text that asks for one.
 func TestRegisterWithNoPlayerSystem(t *testing.T) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
-	if err := searchtools.Register(s, answering("Sol"), nil, nil, nil, journalDirFlag); err != nil {
+	if err := searchtools.Register(s, answering("Sol"), nil, searchtools.Journal{DirFlag: journalDirFlag}, nil); err != nil {
 		t.Fatalf("Register with no player's system: %v", err)
 	}
 	cs := mcptest.Connect(t, s, mcptest.Newest)

@@ -10,7 +10,7 @@ You can ask:
 - "How much Arsenic do I have, and how much more can I hold?"
 - "Which engineers have I unlocked, and at what rank?"
 
-A search that names no system starts from the system you are in. [`docs/tools.md`](docs/tools.md) says what each of the thirty-two tools does.
+A search that names no system starts from the system you are in. [`docs/tools.md`](docs/tools.md) says what each of the thirty-three tools does.
 
 ## Install
 
@@ -97,7 +97,7 @@ If your journals are somewhere else, name the folder that holds the `Journal.*.l
 
 ## What leaves your PC
 
-- **To Spansh:** each search, with what you asked for and the name of the system it starts from, which can be the one you are in. A search by Powerplay role that names no Power also sends the name of the Power you are pledged to. Nothing else from your journals is sent there. Each request also says that it comes from elite-mcp, and which version.
+- **To Spansh:** each search, with what you asked for and the name of the system it starts from, which can be the one you are in. A search by Powerplay role that names no Power also sends the name of the Power you are pledged to. A route also sends the figures of the ship it is for: its masses, fuel tank, drive and booster figures, and tonnes of cargo. Nothing else from your journals is sent there. Your commander's name, your account and your ships' names are never sent there. Each request also says that it comes from elite-mcp, and which version.
 - **To your AI app:** every answer, and so to the company behind its model. An answer can hold your commander's name and your ships' names and idents.
 - **To this project:** nothing.
 

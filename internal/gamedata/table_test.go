@@ -16,20 +16,22 @@ var buildsAtStart map[string]int
 
 func TestMain(m *testing.M) {
 	buildsAtStart = map[string]int{
-		"modules":              modules.builds,
-		"power_plants":         powerPlants.builds,
-		"star_classes":         starClasses.builds,
-		"materials":            materials.builds,
-		"engineers":            engineers.builds,
-		"engineer_offers":      engineerOffers.builds,
-		"blueprints":           blueprints.builds,
-		"experimental_effects": experimentalEffects.builds,
-		"ranks":                ranks.builds,
-		"powerplay_goods":      powerplayGoods.builds,
-		"synthesis":            synthesis.builds,
-		"organic_species":      organicSpecies.builds,
-		"organic_genera":       organicGenera.builds,
-		"manifest":             theManifest.builds,
+		"modules":               modules.builds,
+		"power_plants":          powerPlants.builds,
+		"star_classes":          starClasses.builds,
+		"materials":             materials.builds,
+		"engineers":             engineers.builds,
+		"engineer_offers":       engineerOffers.builds,
+		"blueprints":            blueprints.builds,
+		"experimental_effects":  experimentalEffects.builds,
+		"ranks":                 ranks.builds,
+		"powerplay_goods":       powerplayGoods.builds,
+		"synthesis":             synthesis.builds,
+		"organic_species":       organicSpecies.builds,
+		"organic_genera":        organicGenera.builds,
+		"frame_shift_drives":    frameShiftDrives.builds,
+		"guardian_fsd_boosters": guardianFSDBoosters.builds,
+		"manifest":              theManifest.builds,
 	}
 	os.Exit(m.Run())
 }
@@ -90,23 +92,31 @@ func TestTablesLoadOnce(t *testing.T) {
 		SpeciesBySymbol("$Codex_Ent_Tubus_01_Name;")
 		GenusBySymbol("$Codex_Ent_Tubus_Genus_Name;")
 		Genera()
+		FrameShiftDriveByCode("int_hyperdrive_size5_class5")
+		FindFrameShiftDrive("6A SCO")
+		FrameShiftDrives()
+		FrameShiftDriveNames()
+		GuardianFSDBoosterByCode("int_guardianfsdbooster_size1")
+		GuardianFSDBoosters()
 		AcceptedDifferences("modules")
 	}
 	for name, builds := range map[string]int{
-		"modules":              modules.builds,
-		"power_plants":         powerPlants.builds,
-		"star_classes":         starClasses.builds,
-		"materials":            materials.builds,
-		"engineers":            engineers.builds,
-		"engineer_offers":      engineerOffers.builds,
-		"blueprints":           blueprints.builds,
-		"experimental_effects": experimentalEffects.builds,
-		"ranks":                ranks.builds,
-		"powerplay_goods":      powerplayGoods.builds,
-		"synthesis":            synthesis.builds,
-		"organic_species":      organicSpecies.builds,
-		"organic_genera":       organicGenera.builds,
-		"manifest":             theManifest.builds,
+		"modules":               modules.builds,
+		"power_plants":          powerPlants.builds,
+		"star_classes":          starClasses.builds,
+		"materials":             materials.builds,
+		"engineers":             engineers.builds,
+		"engineer_offers":       engineerOffers.builds,
+		"blueprints":            blueprints.builds,
+		"experimental_effects":  experimentalEffects.builds,
+		"ranks":                 ranks.builds,
+		"powerplay_goods":       powerplayGoods.builds,
+		"synthesis":             synthesis.builds,
+		"organic_species":       organicSpecies.builds,
+		"organic_genera":        organicGenera.builds,
+		"frame_shift_drives":    frameShiftDrives.builds,
+		"guardian_fsd_boosters": guardianFSDBoosters.builds,
+		"manifest":              theManifest.builds,
 	} {
 		if builds != 1 {
 			t.Errorf("table %s was built %d times, want 1", name, builds)
@@ -150,19 +160,21 @@ func TestTableIntegrity(t *testing.T) {
 		t.Fatal(err)
 	}
 	checks := map[string]func(t *testing.T, rows []row){
-		"modules":              checkModuleRows,
-		"power_plants":         checkPowerPlantRows,
-		"star_classes":         checkStarClassRows,
-		"materials":            checkMaterialRows,
-		"engineers":            checkEngineerRows,
-		"engineer_offers":      checkEngineerOfferRows,
-		"blueprints":           checkBlueprintRows,
-		"experimental_effects": checkEffectRows,
-		"ranks":                checkRankRows,
-		"powerplay_goods":      checkPowerplayGoodRows,
-		"synthesis":            checkSynthesisRows,
-		"organic_species":      checkOrganicSpeciesRows,
-		"organic_genera":       checkOrganicGenusRows,
+		"modules":               checkModuleRows,
+		"power_plants":          checkPowerPlantRows,
+		"star_classes":          checkStarClassRows,
+		"materials":             checkMaterialRows,
+		"engineers":             checkEngineerRows,
+		"engineer_offers":       checkEngineerOfferRows,
+		"blueprints":            checkBlueprintRows,
+		"experimental_effects":  checkEffectRows,
+		"ranks":                 checkRankRows,
+		"powerplay_goods":       checkPowerplayGoodRows,
+		"synthesis":             checkSynthesisRows,
+		"organic_species":       checkOrganicSpeciesRows,
+		"organic_genera":        checkOrganicGenusRows,
+		"frame_shift_drives":    checkFrameShiftDriveRows,
+		"guardian_fsd_boosters": checkGuardianFSDBoosterRows,
 	}
 	if len(checks) != len(tableDefs) {
 		t.Fatalf("%d tables have checks, but there are %d tables", len(checks), len(tableDefs))
@@ -416,21 +428,25 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 	synHead := "kind\tgrade\tname\teffect\tingredients\tunsure\n"
 	speciesHead := "species\tvalue\tgenus\tunsure\n"
 	generaHead := "genus\tother_keys\tname\tunsure\n"
+	driveHead := "code\tfuel_power\tfuel_multiplier\tmax_fuel_t\tneutron_factor\talias\tmax_fuel_one_source\n"
+	boosterHead := "code\tbonus_ly\n"
 	load := map[string]func(fstest.MapFS) error{
-		"modules":              func(f fstest.MapFS) error { _, err := loadModules(f); return err },
-		"power_plants":         func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
-		"star_classes":         func(f fstest.MapFS) error { _, err := loadStarClasses(f); return err },
-		"materials":            func(f fstest.MapFS) error { _, err := loadMaterials(f); return err },
-		"engineers":            func(f fstest.MapFS) error { _, err := loadEngineers(f); return err },
-		"engineer_offers":      func(f fstest.MapFS) error { _, err := loadEngineerOffers(f); return err },
-		"blueprints":           func(f fstest.MapFS) error { _, err := loadBlueprints(f); return err },
-		"experimental_effects": func(f fstest.MapFS) error { _, err := loadEffects(f); return err },
-		"ranks":                func(f fstest.MapFS) error { _, err := loadRanks(f); return err },
-		"powerplay_goods":      func(f fstest.MapFS) error { _, err := loadPowerplayGoods(f); return err },
-		"synthesis":            func(f fstest.MapFS) error { _, err := loadSynthesis(f); return err },
-		"organic_species":      func(f fstest.MapFS) error { _, err := loadOrganicSpecies(f); return err },
-		"organic_genera":       func(f fstest.MapFS) error { _, err := loadOrganicGenera(f); return err },
-		"manifest":             func(f fstest.MapFS) error { _, err := readManifest(f); return err },
+		"modules":               func(f fstest.MapFS) error { _, err := loadModules(f); return err },
+		"power_plants":          func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
+		"star_classes":          func(f fstest.MapFS) error { _, err := loadStarClasses(f); return err },
+		"materials":             func(f fstest.MapFS) error { _, err := loadMaterials(f); return err },
+		"engineers":             func(f fstest.MapFS) error { _, err := loadEngineers(f); return err },
+		"engineer_offers":       func(f fstest.MapFS) error { _, err := loadEngineerOffers(f); return err },
+		"blueprints":            func(f fstest.MapFS) error { _, err := loadBlueprints(f); return err },
+		"experimental_effects":  func(f fstest.MapFS) error { _, err := loadEffects(f); return err },
+		"ranks":                 func(f fstest.MapFS) error { _, err := loadRanks(f); return err },
+		"powerplay_goods":       func(f fstest.MapFS) error { _, err := loadPowerplayGoods(f); return err },
+		"synthesis":             func(f fstest.MapFS) error { _, err := loadSynthesis(f); return err },
+		"organic_species":       func(f fstest.MapFS) error { _, err := loadOrganicSpecies(f); return err },
+		"organic_genera":        func(f fstest.MapFS) error { _, err := loadOrganicGenera(f); return err },
+		"frame_shift_drives":    func(f fstest.MapFS) error { _, err := loadFrameShiftDrives(f); return err },
+		"guardian_fsd_boosters": func(f fstest.MapFS) error { _, err := loadGuardianFSDBoosters(f); return err },
+		"manifest":              func(f fstest.MapFS) error { _, err := readManifest(f); return err },
 	}
 	for _, tc := range []struct {
 		name, table string
@@ -533,6 +549,26 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		{"organic_genus_other_key_twice", "organic_genera", file("organic_genera.tsv", generaHead+"tubers\ttube\tTuber\t\ntubus\ttube\tTubus\t\n"), "twice"},
 		{"organic_genus_other_key_is_a_key", "organic_genera", file("organic_genera.tsv", generaHead+"tubus\t\tTubus\t\ntubers\ttubus\tTuber\t\n"), "twice"},
 		{"missing_organic_genera_file", "organic_genera", fstest.MapFS{}, "organic_genera"},
+		{"drive_not_a_drive", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_powerplant_size5_class5\t2\t0.01\t5\t4\t\t\n"), "not the code of a frame shift drive"},
+		{"drive_without_a_class", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_class5\t2\t0.01\t5\t4\t\t\n"), "not the code of a frame shift drive"},
+		{"drive_without_a_rating", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_size5\t2\t0.01\t5\t4\t\t\n"), "not the code of a frame shift drive"},
+		{"drive_of_no_known_rating", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_size5_class6\t2\t0.01\t5\t4\t\t\n"), "not the code of a frame shift drive"},
+		{"drive_not_normal", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"Int_Hyperdrive_Size5_Class5\t2\t0.01\t5\t4\t\t\n"), "normal form"},
+		{"drive_power_not_a_number", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_size5_class5\tmany\t0.01\t5\t4\t\t\n"), "fuel_power"},
+		{"drive_power_nan", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_size5_class5\tNaN\t0.01\t5\t4\t\t\n"), "fuel_power"},
+		{"drive_multiplier_zero", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_size5_class5\t2\t0\t5\t4\t\t\n"), "fuel_multiplier"},
+		{"drive_max_fuel_below_zero", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_size5_class5\t2\t0.01\t-5\t4\t\t\n"), "max_fuel_t"},
+		{"drive_max_fuel_empty", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_size5_class5\t2\t0.01\t\t4\t\t\n"), "max_fuel_t is empty"},
+		{"drive_neutron_factor_infinite", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_size5_class5\t2\t0.01\t5\tInf\t\t\n"), "neutron_factor"},
+		{"drive_twice", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_size5_class5\t2\t0.01\t5\t4\t\t\nint_hyperdrive_size5_class5\t2\t0.01\t5\t4\t\t\n"), "code \"int_hyperdrive_size5_class5\" is given twice"},
+		{"drive_alias_is_a_code", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_size5_class5\t2\t0.01\t5\t4\t\t\nint_hyperdrive_size4_class5\t2\t0.01\t5\t4\tint_hyperdrive_size5_class5\t\n"), "is given twice"},
+		{"drive_name_twice", "frame_shift_drives", file("frame_shift_drives.tsv", driveHead+"int_hyperdrive_size5_class5\t2\t0.01\t5\t4\t\t\nint_hyperdrive_size5_class5_free\t2\t0.01\t5\t4\t\t\n"), "name \"5A\" is given twice"},
+		{"missing_drive_file", "frame_shift_drives", fstest.MapFS{}, "frame_shift_drives"},
+		{"booster_not_normal", "guardian_fsd_boosters", file("guardian_fsd_boosters.tsv", boosterHead+"Int_GuardianFSDBooster_Size1\t4\n"), "normal form"},
+		{"booster_twice", "guardian_fsd_boosters", file("guardian_fsd_boosters.tsv", boosterHead+"int_guardianfsdbooster_size1\t4\nint_guardianfsdbooster_size1\t4\n"), "twice"},
+		{"booster_bonus_not_a_number", "guardian_fsd_boosters", file("guardian_fsd_boosters.tsv", boosterHead+"int_guardianfsdbooster_size1\tfour\n"), "positive"},
+		{"booster_bonus_zero", "guardian_fsd_boosters", file("guardian_fsd_boosters.tsv", boosterHead+"int_guardianfsdbooster_size1\t0\n"), "positive"},
+		{"missing_booster_file", "guardian_fsd_boosters", fstest.MapFS{}, "guardian_fsd_boosters"},
 		{"missing_manifest", "manifest", fstest.MapFS{}, "manifest"},
 		{"unknown_manifest_field", "manifest", file("manifest.json", `{"extra": 1}`), "unknown field"},
 	} {

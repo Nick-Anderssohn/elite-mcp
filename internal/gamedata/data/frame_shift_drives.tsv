@@ -1,0 +1,85 @@
+# The frame shift drive table: what the journal does not say of a drive and a
+# jump depends on. One row for each drive, by class and then from E to A: the
+# ordinary ones, those with supercruise overcharge, and the Mk II one. Copied
+# from EDDI at the commit data/manifest.json pins for it: the codes from
+# DataDefinitions/ModuleDefinitions.cs, the figures from
+# DataDefinitions/Module.cs and the neutron star's factor from
+# EddiSpanshService/GalaxyPlotter.cs. fuel_multiplier is EDDI's constant
+# divided by 1,000. max_fuel_t is the most fuel a stock drive burns in one
+# jump, in tonnes. The one of int_hyperdrive_overcharge_size8_class1 is
+# written by hand, where EDDI has 13.8. No optimal mass is held: EDDI's are
+# wrong for the drives of class 8 with supercruise overcharge. The column
+# max_fuel_one_source, written by hand, says why a row's max_fuel_t rests on
+# one source. See data/manifest.json.
+code	fuel_power	fuel_multiplier	max_fuel_t	neutron_factor	alias	max_fuel_one_source
+int_hyperdrive_size2_class1	2	0.011	0.6	4	int_hyperdrive_size2_class1_free	
+int_hyperdrive_size2_class2	2	0.01	0.6	4		
+int_hyperdrive_size2_class3	2	0.008	0.6	4		
+int_hyperdrive_size2_class4	2	0.01	0.8	4		
+int_hyperdrive_size2_class5	2	0.012	0.9	4		
+int_hyperdrive_size3_class1	2.15	0.011	1.2	4		
+int_hyperdrive_size3_class2	2.15	0.01	1.2	4		
+int_hyperdrive_size3_class3	2.15	0.008	1.2	4		
+int_hyperdrive_size3_class4	2.15	0.01	1.5	4		
+int_hyperdrive_size3_class5	2.15	0.012	1.8	4		
+int_hyperdrive_size4_class1	2.3	0.011	2	4		
+int_hyperdrive_size4_class2	2.3	0.01	2	4		
+int_hyperdrive_size4_class3	2.3	0.008	2	4		
+int_hyperdrive_size4_class4	2.3	0.01	2.5	4		
+int_hyperdrive_size4_class5	2.3	0.012	3	4		
+int_hyperdrive_size5_class1	2.45	0.011	3.3	4		
+int_hyperdrive_size5_class2	2.45	0.01	3.3	4		
+int_hyperdrive_size5_class3	2.45	0.008	3.3	4		
+int_hyperdrive_size5_class4	2.45	0.01	4.1	4		
+int_hyperdrive_size5_class5	2.45	0.012	5	4		
+int_hyperdrive_size6_class1	2.6	0.011	5.3	4		
+int_hyperdrive_size6_class2	2.6	0.01	5.3	4		
+int_hyperdrive_size6_class3	2.6	0.008	5.3	4		
+int_hyperdrive_size6_class4	2.6	0.01	6.6	4		
+int_hyperdrive_size6_class5	2.6	0.012	8	4		
+int_hyperdrive_size7_class1	2.75	0.011	8.5	4		
+int_hyperdrive_size7_class2	2.75	0.01	8.5	4		
+int_hyperdrive_size7_class3	2.75	0.008	8.5	4		
+int_hyperdrive_size7_class4	2.75	0.01	10.6	4		
+int_hyperdrive_size7_class5	2.75	0.012	12.8	4		
+int_hyperdrive_size8_class1	2.9	0.011	13.6	4		Only EDDI gives this drive's maximum fuel per jump. coriolis-data and EDSY have no figure for it.
+int_hyperdrive_size8_class2	2.9	0.01	13.6	4		Only EDDI gives this drive's maximum fuel per jump. coriolis-data and EDSY have no figure for it.
+int_hyperdrive_size8_class3	2.9	0.008	13.6	4		Only EDDI gives this drive's maximum fuel per jump. coriolis-data and EDSY have no figure for it.
+int_hyperdrive_size8_class4	2.9	0.01	17	4		Only EDDI gives this drive's maximum fuel per jump. coriolis-data and EDSY have no figure for it.
+int_hyperdrive_size8_class5	2.9	0.012	20.4	4		Only EDDI gives this drive's maximum fuel per jump. coriolis-data and EDSY have no figure for it.
+int_hyperdrive_overcharge_size2_class1	2	0.008	0.6	4		
+int_hyperdrive_overcharge_size2_class2	2	0.012	0.9	4		
+int_hyperdrive_overcharge_size2_class3	2	0.012	0.9	4		
+int_hyperdrive_overcharge_size2_class4	2	0.012	0.9	4		
+int_hyperdrive_overcharge_size2_class5	2	0.013	1	4		
+int_hyperdrive_overcharge_size3_class1	2.15	0.008	1.2	4		
+int_hyperdrive_overcharge_size3_class2	2.15	0.012	1.8	4		
+int_hyperdrive_overcharge_size3_class3	2.15	0.012	1.8	4		
+int_hyperdrive_overcharge_size3_class4	2.15	0.012	1.8	4		
+int_hyperdrive_overcharge_size3_class5	2.15	0.013	1.9	4		
+int_hyperdrive_overcharge_size4_class1	2.3	0.008	2	4		
+int_hyperdrive_overcharge_size4_class2	2.3	0.012	3	4		
+int_hyperdrive_overcharge_size4_class3	2.3	0.012	3	4		
+int_hyperdrive_overcharge_size4_class4	2.3	0.012	3	4		
+int_hyperdrive_overcharge_size4_class5	2.3	0.013	3.2	4		
+int_hyperdrive_overcharge_size5_class1	2.45	0.008	3.3	4		
+int_hyperdrive_overcharge_size5_class2	2.45	0.012	5	4		
+int_hyperdrive_overcharge_size5_class3	2.45	0.012	5	4		
+int_hyperdrive_overcharge_size5_class4	2.45	0.012	5	4		
+int_hyperdrive_overcharge_size5_class5	2.45	0.013	5.2	4		
+int_hyperdrive_overcharge_size6_class1	2.6	0.008	5.3	4		
+int_hyperdrive_overcharge_size6_class2	2.6	0.012	8	4		
+int_hyperdrive_overcharge_size6_class3	2.6	0.012	8	4		
+int_hyperdrive_overcharge_size6_class4	2.6	0.012	8	4		
+int_hyperdrive_overcharge_size6_class5	2.6	0.013	8.3	4		
+int_hyperdrive_overcharge_size7_class1	2.75	0.008	8.5	4		
+int_hyperdrive_overcharge_size7_class2	2.75	0.012	12.8	4		
+int_hyperdrive_overcharge_size7_class3	2.75	0.012	12.8	4		
+int_hyperdrive_overcharge_size7_class4	2.75	0.012	12.8	4		
+int_hyperdrive_overcharge_size7_class5	2.75	0.013	13.1	4		
+int_hyperdrive_overcharge_size8_class1	2.9	0.008	13.6	4		
+int_hyperdrive_overcharge_size8_class2	2.9	0.012	20.4	4		
+int_hyperdrive_overcharge_size8_class3	2.9	0.012	20.4	4		
+int_hyperdrive_overcharge_size8_class4	2.9	0.012	20.4	4		
+int_hyperdrive_overcharge_size8_class5	2.9	0.013	20.7	4		
+int_hyperdrive_overcharge_size8_class5_overchargebooster_mkii	2.5025	0.011	6.8	6		

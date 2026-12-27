@@ -1,0 +1,164 @@
+{
+  "boosted_jumps": 1,
+  "data_source": "Spansh (spansh.co.uk), whose exact plotter plots the route.",
+  "distance_ly": 383.31,
+  "drive": "5A SCO",
+  "figures": [
+    {
+      "figure": "unladen_mass_t",
+      "from": "ship",
+      "value": 400
+    },
+    {
+      "figure": "fuel_capacity_t",
+      "from": "ship",
+      "value": 32
+    },
+    {
+      "figure": "optimal_mass_t",
+      "from": "ship",
+      "value": 1821.25
+    },
+    {
+      "figure": "max_fuel_per_jump_t",
+      "from": "drive_table",
+      "value": 5.2
+    },
+    {
+      "figure": "fuel_power",
+      "from": "drive_table",
+      "value": 2.45
+    },
+    {
+      "figure": "fuel_multiplier",
+      "from": "drive_table",
+      "value": 0.013
+    },
+    {
+      "figure": "guardian_booster_ly",
+      "from": "ship",
+      "value": 10.5
+    },
+    {
+      "figure": "neutron_boost_factor",
+      "from": "drive_table",
+      "value": 4
+    },
+    {
+      "figure": "cargo_t",
+      "from": "ship",
+      "value": 64
+    }
+  ],
+  "from_is_player_location": true,
+  "from_system": "Sol",
+  "fuel_used_t": 25.85,
+  "full_tank_jump_range_ly": 52.86,
+  "injected_jumps": 0,
+  "jumps": 7,
+  "max_jump_range_ly": 62.35,
+  "min_jumps": 7,
+  "page": 0,
+  "player_location_age_seconds": 50,
+  "player_location_seen_at": "2026-12-27T02:02:43Z",
+  "plot_id": "79EF0238-0176-11F2-82EF-F54799A3D316",
+  "plotted_at": "2026-12-26T21:51:52Z",
+  "refuel_stops": 3,
+  "settings": {
+    "already_supercharged": false,
+    "fsd_injections": "none",
+    "ignore_secondary_stars": false,
+    "min_fuel_left_t": 0,
+    "refuel_every_scoopable_star": true,
+    "route_style": "beam"
+  },
+  "ship": {
+    "cargo_as_of": "2026-12-27T02:02:45Z",
+    "fuel_scoop_fitted": false,
+    "id": 7305,
+    "loadout_as_of": "2026-12-27T02:02:49Z",
+    "type": "Asp Explorer"
+  },
+  "status": "complete",
+  "stops": [
+    {
+      "fuel_left_t": 32,
+      "jump": 0,
+      "system": "Sol",
+      "to_destination_ly": 383.31
+    },
+    {
+      "fuel_left_t": 32,
+      "fuel_used_t": 4.94,
+      "jump": 1,
+      "jump_ly": 51.77,
+      "refuel_here": true,
+      "scoopable": true,
+      "system": "G 85-36",
+      "to_destination_ly": 333.97
+    },
+    {
+      "fuel_left_t": 29.6,
+      "fuel_used_t": 2.4,
+      "jump": 2,
+      "jump_ly": 38.55,
+      "scoopable": false,
+      "system": "Tascheter Sector CL-Y d115",
+      "to_destination_ly": 298.01
+    },
+    {
+      "fuel_left_t": 32,
+      "fuel_used_t": 4.28,
+      "jump": 3,
+      "jump_ly": 49.02,
+      "refuel_here": true,
+      "scoopable": true,
+      "system": "HR 1575",
+      "to_destination_ly": 252.36
+    },
+    {
+      "fuel_left_t": 27.94,
+      "fuel_used_t": 4.06,
+      "jump": 4,
+      "jump_ly": 47.77,
+      "scoopable": false,
+      "system": "Hyades Sector UP-L a9-0",
+      "to_destination_ly": 211.03
+    },
+    {
+      "fuel_left_t": 23.01,
+      "fuel_used_t": 4.94,
+      "jump": 5,
+      "jump_ly": 52.09,
+      "scoopable": false,
+      "system": "Hyades Sector BG-U a4-3",
+      "to_destination_ly": 168.43
+    },
+    {
+      "fuel_left_t": 32,
+      "fuel_used_t": 3.45,
+      "jump": 6,
+      "jump_ly": 45.37,
+      "refuel_here": true,
+      "scoopable": true,
+      "supercharge_here": true,
+      "system": "98 k Tauri",
+      "to_destination_ly": 136.69
+    },
+    {
+      "fuel_left_t": 30.21,
+      "fuel_used_t": 1.79,
+      "jump": 7,
+      "jump_ly": 136.69,
+      "system": "Maia",
+      "to_destination_ly": 0
+    }
+  ],
+  "stops_total": 8,
+  "to_system": "Maia",
+  "use_neutron_stars": true,
+  "warnings": [
+    "The route starts with a full main tank, and Spansh takes no other starting fuel: fill it before leaving.",
+    "The ship has no fuel scoop. The route's refuel stops are stars to scoop fuel from; and Frontier's update notes of 2 December 2025 speak of supercharging \"when using a fuel scoop\", without saying that one is required."
+  ]
+}

@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
-	"github.com/Nick-Anderssohn/elite-mcp/internal/config"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
@@ -276,6 +275,14 @@ func (f failingSearcher) StationMarket(context.Context, search.StationMarketQuer
 	return search.StationMarket{}, f.err
 }
 
+func (f failingSearcher) PlanRoute(context.Context, search.RouteQuery) (search.Route, error) {
+	return search.Route{}, f.err
+}
+
+func (f failingSearcher) CollectRoute(context.Context, search.RoutePlotQuery) (search.Route, error) {
+	return search.Route{}, f.err
+}
+
 // connectStub builds a server with the search tools over svc and the
 // player's system from a Tracker on the journal folder dir, wired as New
 // wires them, on a clock fixed at now and a protected server logging at
@@ -290,7 +297,7 @@ func connectStub(t *testing.T, svc searchtools.Searcher, dir string, now time.Ti
 	toolkit.Protect(s, toolkit.Options{Logger: slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))})
 	clock := func() time.Time { return now }
 	tracker := commander.NewTracker(journal.New(journal.Options{Dir: dir, Wait: noWait{}.Sleep}), clock)
-	if err := searchtools.Register(s, svc, clock, playerSystem(tracker), pledgedPower(tracker), config.JournalDirFlag); err != nil {
+	if err := searchtools.Register(s, svc, clock, journalOf(tracker), driveByName); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 	return mcptest.Connect(t, s, mcptest.Newest), logs
@@ -347,7 +354,7 @@ func TestNamedSearchReadsNoJournalFile(t *testing.T) {
 	}
 }
 
-// TestEverySearchToolStartsFromThePlayersSystem asks each of the eight
+// TestEverySearchToolStartsFromThePlayersSystem asks each of the ten
 // tools that start from a system its scenario that starts from Sol, with
 // that system left out, on the stored folder current_system, whose player
 // is in Sol, moved to the time the scenario's set was recorded. The server
@@ -363,7 +370,7 @@ func TestEverySearchToolStartsFromThePlayersSystem(t *testing.T) {
 	slices.Sort(tools)
 	want := []string{
 		"find_bodies", "find_commodity_markets", "find_ships_and_modules", "find_stars",
-		"find_stations", "find_systems", "station_market", "system_distance", "system_factions",
+		"find_stations", "find_systems", "plan_route", "station_market", "system_distance", "system_factions",
 	}
 	if !slices.Equal(tools, want) {
 		t.Errorf("scenarios are asked from the player's system for %v, want %v", tools, want)
@@ -394,7 +401,7 @@ func checkPlayersLocation(t *testing.T, tool string, got map[string]any, now tim
 	t.Helper()
 	flag := "reference_is_player_location"
 	switch tool {
-	case "system_distance":
+	case "system_distance", "plan_route":
 		flag = "from_is_player_location"
 	case "system_factions":
 		flag = "system_is_player_location"

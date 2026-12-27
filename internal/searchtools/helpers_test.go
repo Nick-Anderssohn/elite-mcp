@@ -17,9 +17,10 @@ import (
 )
 
 // fakeSearcher records the queries it is given and answers with page,
-// bodyPage, systemPage, starPage, distance, factions or market, or err. Like
-// search.Service, it normalises a query first and returns the domain's error
-// for one that is invalid, and refuses a blank system's factions.
+// bodyPage, systemPage, starPage, distance, factions, market or route, or err.
+// Like search.Service, it normalises a query first and returns the domain's
+// error for one that is invalid, refuses a blank system's factions, and
+// completes the ship of a new route.
 type fakeSearcher struct {
 	mu          sync.Mutex
 	queries     []search.StationQuery
@@ -38,7 +39,12 @@ type fakeSearcher struct {
 	factions      search.SystemFactions
 	marketQueries []search.StationMarketQuery
 	market        search.StationMarket
-	err           error
+	routeQueries  []search.RouteQuery
+	plotQueries   []search.RoutePlotQuery
+	// route is the answer to both kinds of question on a route. A new route
+	// gets its ship from the query, as the service gives it.
+	route search.Route
+	err   error
 }
 
 func (f *fakeSearcher) Stations(_ context.Context, q search.StationQuery) (search.StationPage, error) {
@@ -130,6 +136,39 @@ func (f *fakeSearcher) StationMarket(_ context.Context, q search.StationMarketQu
 		return search.StationMarket{}, f.err
 	}
 	return f.market, nil
+}
+
+func (f *fakeSearcher) PlanRoute(_ context.Context, q search.RouteQuery) (search.Route, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.routeQueries = append(f.routeQueries, q)
+	n, err := q.Normalize()
+	if err != nil {
+		return search.Route{}, err
+	}
+	ship, err := search.CompleteRouteShip(n.Figures, n.Drive, n.Ship)
+	if err != nil {
+		return search.Route{}, err
+	}
+	if f.err != nil {
+		return search.Route{}, f.err
+	}
+	r := f.route
+	r.Ship = ship
+	return r, nil
+}
+
+func (f *fakeSearcher) CollectRoute(_ context.Context, q search.RoutePlotQuery) (search.Route, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.plotQueries = append(f.plotQueries, q)
+	if _, err := q.Normalize(); err != nil {
+		return search.Route{}, err
+	}
+	if f.err != nil {
+		return search.Route{}, f.err
+	}
+	return f.route, nil
 }
 
 // lastMarketQuery returns the one station market query the fake was given,
@@ -247,12 +286,19 @@ func connectWithPlayer(t *testing.T, svc searchtools.Searcher, now time.Time, pl
 // pledged to.
 func connectWithJournal(t *testing.T, svc searchtools.Searcher, now time.Time, player searchtools.PlayerSystem, pledge searchtools.PlayerPledge) (*mcp.ClientSession, *mcptest.LogBuffer) {
 	t.Helper()
+	return connectWithAll(t, svc, now, searchtools.Journal{System: player, Pledge: pledge, DirFlag: journalDirFlag})
+}
+
+// connectWithAll is connect with journal as everything the journal gives. The
+// server finds the drives of findDrive.
+func connectWithAll(t *testing.T, svc searchtools.Searcher, now time.Time, journal searchtools.Journal) (*mcp.ClientSession, *mcptest.LogBuffer) {
+	t.Helper()
 	logs := &mcptest.LogBuffer{}
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, &mcp.ServerOptions{
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 	})
 	toolkit.Protect(s, toolkit.Options{Logger: slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))})
-	if err := searchtools.Register(s, svc, func() time.Time { return now }, player, pledge, journalDirFlag); err != nil {
+	if err := searchtools.Register(s, svc, func() time.Time { return now }, journal, findDrive); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 	return mcptest.Connect(t, s, mcptest.Newest), logs

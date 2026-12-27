@@ -36,6 +36,9 @@ import (
 //   - power_plants: the code of every power plant fitted on a Loadout line
 //     whose engineering states no PowerCapacity: the plants whose capacity
 //     the server takes from the table.
+//   - frame_shift_drives and guardian_fsd_boosters: the code of every module
+//     fitted on a Loadout line that the module table says is of that kind,
+//     engineered or not: the server takes figures of each from its table.
 //   - star_classes: every StarClass of a journal line, read from the raw
 //     lines by its key, as no decoder reads the lines that hold it, and every
 //     star class of NavRoute.json.
@@ -100,6 +103,8 @@ const (
 	tableMaterials     = "materials"
 	tableModules       = "modules"
 	tablePowerPlants   = "power_plants"
+	tableDrives        = "frame_shift_drives"
+	tableBoosters      = "guardian_fsd_boosters"
 	tableStarClasses   = "star_classes"
 	tableEngineers     = "engineers"
 	tableBlueprints    = "blueprints"
@@ -111,7 +116,7 @@ const (
 )
 
 // symbolTables are the tables, in report order.
-var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames, tableSignalTypes}
+var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableDrives, tableBoosters, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames, tableSignalTypes}
 
 // powerCapacityLabel is the label of a modified value that states a power
 // plant's capacity.
@@ -125,6 +130,13 @@ const starClassKey = "StarClass"
 const materialsEvent = "Materials"
 
 var materialListKeys = []string{"Raw", "Manufactured", "Encoded"}
+
+// The kinds of module, in the module table, of a frame shift drive and of a
+// Guardian FSD booster.
+const (
+	driveGroup      gamedata.ModuleGroup = "frame_shift_drive"
+	fsdBoosterGroup gamedata.ModuleGroup = "guardian_fsd_booster"
+)
 
 // symbolCount is what the check found for one table.
 type symbolCount struct {
@@ -212,12 +224,15 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 
 	materials, modules, plants, stars, engineers := codeSet{}, codeSet{}, codeSet{}, codeSet{}, codeSet{}
 	blueprints, effects, ranks, legal, signalTypes := codeSet{}, codeSet{}, codeSet{}, codeSet{}, codeSet{}
+	drives, boosters := codeSet{}, codeSet{}
 	displayNames := map[string]map[string]bool{}
 	r := symbolReading{Unreadable: unreadable}
 	for _, b := range batches {
 		r.Dropped += b.Dropped
 		for _, e := range b.Events {
 			moduleCodes(e, modules, plants)
+			fittedOfKind(e, driveGroup, drives)
+			fittedOfKind(e, fsdBoosterGroup, boosters)
 			materialSymbols(e, materials)
 			engineerIDs(e, engineers)
 			engineeringCodes(e, blueprints, effects)
@@ -253,6 +268,14 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 		}),
 		tablePowerPlants: plants.count(tablePowerPlants, func(code string) bool {
 			_, ok := gamedata.StockPowerCapacity(code)
+			return ok
+		}),
+		tableDrives: drives.count(tableDrives, func(code string) bool {
+			_, ok := gamedata.FrameShiftDriveByCode(code)
+			return ok
+		}),
+		tableBoosters: boosters.count(tableBoosters, func(code string) bool {
+			_, ok := gamedata.GuardianFSDBoosterByCode(code)
 			return ok
 		}),
 		tableStarClasses: stars.count(tableStarClasses, func(code string) bool {
@@ -335,6 +358,20 @@ func moduleCodes(e commander.Event, modules, plants codeSet) {
 		modules.add(e.StoredItem)
 	case commander.ModuleBoughtIntoStorage:
 		modules.add(e.BuyItem)
+	}
+}
+
+// fittedOfKind adds the code of every module a loadout fits that the module
+// table says is of a kind to codes.
+func fittedOfKind(e commander.Event, kind gamedata.ModuleGroup, codes codeSet) {
+	line, ok := e.(commander.ShipSeen)
+	if !ok {
+		return
+	}
+	for _, m := range line.Modules.Value {
+		if k, ok := gamedata.ModuleByCode(m.Item); ok && k.Group == kind {
+			codes.add(m.Item)
+		}
 	}
 }
 
@@ -664,11 +701,11 @@ func rawDisplayTexts(data []byte, c *displayTextCount) {
 // TestLiveSymbols runs the symbol check over the real journal folder, with
 // one subtest for each table. Each subtest logs its line and passes when
 // its table lacks no code seen; when it lacks some, it also prints each, one
-// on a line, and nothing else. The materials, modules, engineers, blueprints,
-// experimental_effects, ranks and material_names subtests also need one of
+// on a line, and nothing else. The materials, modules, frame_shift_drives,
+// engineers, blueprints, experimental_effects, ranks and material_names subtests also need one of
 // their kind to have been seen; legal_states passes with nothing seen, when
-// there is no Status.json or it holds no legal state, and signal_types with no
-// signal line. The check needs every
+// there is no Status.json or it holds no legal state, signal_types with no
+// signal line, and guardian_fsd_boosters with no booster fitted. The check needs every
 // journal file to be read and every line to be decoded, or it could miss a
 // code. It also logs the line of the display texts, which no subtest
 // asserts.
@@ -695,7 +732,7 @@ func TestLiveSymbols(t *testing.T) {
 			if len(c.Unknown) > 0 {
 				t.Errorf("%d codes seen in the journals are not in the %s table", len(c.Unknown), table)
 			}
-			if slices.Contains([]string{tableModules, tableMaterials, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableMaterialNames}, table) && c.Seen == 0 {
+			if slices.Contains([]string{tableModules, tableDrives, tableMaterials, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableMaterialNames}, table) && c.Seen == 0 {
 				t.Errorf("nothing of the %s table was seen, so the table was not tested", table)
 			}
 		})

@@ -19,7 +19,7 @@ const plottedRouteName = "plotted_route"
 const plottedRouteDescription = "Reports the route the player plotted in Elite Dangerous's galaxy map: how many jumps are left and how far they go, " +
 	"how many stars ahead a ship can scoop fuel from, and, for each stop, its system, the class and kind of its star, whether a ship can scoop fuel from it, and the length of the jump to it. " +
 	"It reads the route from the game's own NavRoute.json file on this PC, as the game wrote it, and changes nothing; it calls no outside service. " +
-	"It is the route the game plotted, not a route the server plans. " +
+	"It is the route the game plotted, not a route the server plans; plan_route plans one. " +
 	"The star class of a stop is that of its arrival star, the star the jump to it arrives at; the system's other stars are not listed. " +
 	"A route can be from an earlier session, so the answer says when it was plotted, in plotted_at. " +
 	"Jumps left are counted from the system the player is in. When that system is not on the route, the route was plotted from elsewhere: " +

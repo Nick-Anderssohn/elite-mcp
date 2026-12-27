@@ -502,7 +502,11 @@ func TestOutageEndToEnd(t *testing.T) {
 // the tool's own rules. The domain's rules refuse a commodity with no intent,
 // a price limit of the wrong side or without what it limits, a least above
 // its most, independent beside another allegiance, and carrier_docking_access
-// with no fleet carriers included, each still before any request. The cases
+// with no fleet carriers included, each still before any request. plan_route
+// requires nothing in its schema, since a call that collects a route gives only
+// its plot_id: a new route that lacks what one needs, arguments that do not go
+// together and a ship whose figures are missing are refused by its own rules
+// and the domain's. The cases
 // that name no starting system, or an empty one, are not bad arguments: such a
 // search starts from the player's system. On this server, whose journal
 // folder is the test's own missing folder, each gets the error that names the
@@ -574,6 +578,22 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		args := map[string]any{"reference_system": "Sol", "station_name": "Daedalus"}
 		for k, v := range extra {
 			args[k] = v
+		}
+		return args
+	}
+	const routeTool = "plan_route"
+	// The figures of a whole ship: with them no ship of the player's is needed.
+	route := func(extra map[string]any) map[string]any {
+		args := map[string]any{
+			"from_system": "Sol", "to_system": "Maia", "use_neutron_stars": true,
+			"unladen_mass_t": 400, "fuel_capacity_t": 32, "drive": "5A SCO", "optimal_mass_t": 1821.25,
+		}
+		for k, v := range extra {
+			if v == nil {
+				delete(args, k)
+			} else {
+				args[k] = v
+			}
 		}
 		return args
 	}
@@ -748,6 +768,22 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		// cannot read; the range below the least is refused by the schema.
 		{"system_distance_empty_from", distanceTool, map[string]any{"from_system": "", "to_system": "Colonia"}},
 		{"system_distance_range_below_minimum", distanceTool, map[string]any{"from_system": "Sol", "to_system": "Colonia", "jump_range_ly": 0.5}},
+		// A new route says whether it may use neutron stars and where it goes.
+		{"plan_route_no_choice_on_neutron_stars", routeTool, route(map[string]any{"use_neutron_stars": nil})},
+		{"plan_route_no_to_system", routeTool, route(map[string]any{"to_system": nil})},
+		{"plan_route_no_from_system", routeTool, route(map[string]any{"from_system": nil})},
+		{"plan_route_plot_id_with_to_system", routeTool, map[string]any{"plot_id": "EXAMPLE-1", "to_system": "Maia"}},
+		{"plan_route_plot_id_that_is_none", routeTool, map[string]any{"plot_id": "EXAMPLE/1"}},
+		{"plan_route_range_and_optimal_mass", routeTool, route(map[string]any{"max_jump_range_ly": 60})},
+		{"plan_route_unknown_drive", routeTool, route(map[string]any{"drive": "9A"})},
+		{"plan_route_mass_below_zero", routeTool, route(map[string]any{"unladen_mass_t": -400})},
+		{"plan_route_fractional_cargo", routeTool, route(map[string]any{"cargo_t": 1.5})},
+		{"plan_route_unknown_style", routeTool, route(map[string]any{"route_style": "shortest"})},
+		{"plan_route_grade_without_injections", routeTool, route(map[string]any{"fsd_injection_grade": "premium"})},
+		{"plan_route_supercharged_without_neutron_stars", routeTool, route(map[string]any{"use_neutron_stars": false, "already_supercharged": true})},
+		{"plan_route_least_fuel_of_the_whole_tank", routeTool, route(map[string]any{"min_fuel_left_t": 32})},
+		{"plan_route_limit_above_max", routeTool, route(map[string]any{"limit": search.MaxRouteStops + 1})},
+		{"plan_route_ship_that_cannot_be_read", routeTool, route(map[string]any{"fuel_capacity_t": nil})},
 	}
 	// The cases with no starting system: searches from the player's system.
 	noSystem := map[string]bool{
@@ -756,6 +792,7 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		"systems_no_reference_system": true,
 		"stars_no_reference_system":   true,
 		"system_distance_empty_from":  true,
+		"plan_route_no_from_system":   true,
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		srv := replay(t, appSet())

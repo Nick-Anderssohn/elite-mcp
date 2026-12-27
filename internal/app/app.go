@@ -46,7 +46,8 @@ const instructions = "Elite Dangerous search and player-state server: it finds s
 	"planets, moons and stars by raw material, surface signal, ring hotspot or kind of body; " +
 	"stars by kind, such as neutron stars or stars to scoop fuel from, and the main star a ship arrives at; " +
 	"star systems by faction state, minor faction, allegiance, security level or Powerplay, and every minor faction of one system; " +
-	"and the straight-line distance between two systems and the least number of jumps at a jump range. " +
+	"the straight-line distance between two systems and the least number of jumps at a jump range; " +
+	"and a real route between two systems, jump by jump, with or without neutron star boosts, for the player's ship or another. " +
 	"Search data comes from Spansh (spansh.co.uk) and is reported by players, " +
 	"so it can be hours or days old: every row says when it was updated, and an answer should say how old its data is. " +
 	"The player's state: where they are, their ship, credits and legal state; " +
@@ -79,8 +80,9 @@ type Options struct {
 
 	// Clock is for tests only: it is handed to the HTTP caller unchanged,
 	// so an in-process test does not wait on pacing or on the retry delay,
-	// and its Sleep is the wait of the journal reader, so a test does not
-	// wait on a side file the game is rewriting. Nil means the real clock.
+	// and its Sleep is the wait of the journal reader and of a call for a
+	// route, so a test does not wait on a side file the game is rewriting or
+	// on a plot. Nil means the real clock.
 	// It is a Go value and never a flag or anything else a user can set:
 	// the program always runs at the real pace.
 	Clock upstream.Clock
@@ -96,7 +98,8 @@ type Options struct {
 // abbreviations in a module's name by gamedata's rule; the journal reader on
 // Config.JournalDir and the Tracker on that reader; then the search tools,
 // which get the player's system from the Tracker for a search that names
-// none and the pledged Power for a search by role that names none, and the
+// none, the pledged Power for a search by role that names none and the
+// player's ship for a route, and a drive by its name from gamedata; and the
 // state tools. The server
 // reports the name and version from buildinfo, sends the server
 // instructions, and advertises a tools capability with a static list (no
@@ -112,12 +115,17 @@ func New(opts Options) (*mcp.Server, error) {
 		Clock:     opts.Clock,
 	})
 	source := spansh.New(caller, opts.Config.SpanshURL)
+	var wait func(ctx context.Context, d time.Duration) error // nil: the service and the reader wait on the real clock
+	if opts.Clock != nil {
+		wait = opts.Clock.Sleep
+	}
 	// The search never reads an abbreviation as a name: a module's name
 	// such as FSD is refused, and gamedata's one table of abbreviations
 	// only puts the name it writes out, Frame Shift Drive, first among the
 	// closest names the refusal offers. search imports no gamedata, so it
 	// is handed the function.
-	service := search.NewService(source, opts.Now, search.WithModuleAbbreviations(gamedata.WriteOutAbbreviations))
+	service := search.NewService(source, opts.Now,
+		search.WithModuleAbbreviations(gamedata.WriteOutAbbreviations), search.WithWait(wait))
 
 	s := mcp.NewServer(
 		&mcp.Implementation{Name: buildinfo.Name, Version: buildinfo.Version},
@@ -136,19 +144,26 @@ func New(opts Options) (*mcp.Server, error) {
 	if now == nil {
 		now = time.Now
 	}
-	var wait func(ctx context.Context, d time.Duration) error // nil: the reader waits on the real clock
-	if opts.Clock != nil {
-		wait = opts.Clock.Sleep
-	}
 	reader := journal.New(journal.Options{Dir: opts.Config.JournalDir, Wait: wait})
 	tracker := commander.NewTracker(reader, now)
-	if err := searchtools.Register(s, service, opts.Now, playerSystem(tracker), pledgedPower(tracker), config.JournalDirFlag); err != nil {
+	if err := searchtools.Register(s, service, opts.Now, journalOf(tracker), driveByName); err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
 	if err := statetools.Register(s, tracker, config.JournalDirFlag); err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
 	return s, nil
+}
+
+// journalOf returns what the search tools may ask of the player's journal,
+// each question answered by t.
+func journalOf(t *commander.Tracker) searchtools.Journal {
+	return searchtools.Journal{
+		System:  playerSystem(t),
+		Pledge:  pledgedPower(t),
+		Ship:    playerShip(t),
+		DirFlag: config.JournalDirFlag,
+	}
 }
 
 // playerSystem returns the function that gives the search tools the system

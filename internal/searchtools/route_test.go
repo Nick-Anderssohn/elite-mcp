@@ -222,6 +222,22 @@ func holdsNone(t *testing.T, text string, unwanted ...string) {
 	}
 }
 
+// logHoldsNone checks that no line of the log holds an unwanted text. The time
+// and the duration of a line are left out of the search, since any digits can
+// be in them.
+func logHoldsNone(t *testing.T, logs *mcptest.LogBuffer, unwanted ...string) {
+	t.Helper()
+	for _, record := range logs.Records(t) {
+		delete(record, "time")
+		delete(record, "duration")
+		line, err := json.Marshal(record)
+		if err != nil {
+			t.Fatal(err)
+		}
+		holdsNone(t, string(line), unwanted...)
+	}
+}
+
 // TestRouteRefusedBeforeAnythingIsRead is T1: a call its arguments alone show
 // to be wrong is refused with the argument named, and neither the player's
 // system nor their ship nor the searcher is asked for anything. No call names
@@ -265,7 +281,7 @@ func TestRouteRefusedBeforeAnythingIsRead(t *testing.T) {
 			if len(f.routeQueries)+len(f.plotQueries) != 0 {
 				t.Errorf("the searcher was asked %+v and %+v, want nothing", f.routeQueries, f.plotQueries)
 			}
-			holdsNone(t, logs.String(), "stand-in")
+			logHoldsNone(t, logs, "stand-in")
 		})
 	}
 }
@@ -375,7 +391,7 @@ func TestRouteWithoutAShip(t *testing.T) {
 	t.Run("an_error_of_another_kind", func(t *testing.T) {
 		res, _, logs := askRoute(t, &fakeSearcher{}, &fakeShip{err: errors.New("ship 4471 in Sol")}, myShipArgs(nil))
 		holdsAll(t, errorResultText(t, res), "could not be read just now")
-		holdsNone(t, logs.String(), "4471", "Sol")
+		logHoldsNone(t, logs, "4471", "Sol")
 	})
 }
 
@@ -806,7 +822,7 @@ func TestRouteErrorsStayOutOfTheLog(t *testing.T) {
 			t.Run(c.name+"/"+label, func(t *testing.T) {
 				res, _, logs := askRoute(t, &fakeSearcher{err: c.err}, nil, args)
 				errorResultText(t, res)
-				holdsNone(t, logs.String(), "Example Secret", "1234", plotID, "1821", "Maia", playerHome)
+				logHoldsNone(t, logs, "Example Secret", "1234", plotID, "1821", "Maia", playerHome)
 				calls := logs.ToolCalls(t)
 				if len(calls) != 1 || calls[0]["outcome"] != "error" {
 					t.Fatalf("log lines = %v, want one of an error", calls)

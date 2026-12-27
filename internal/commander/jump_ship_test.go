@@ -407,7 +407,10 @@ func TestJumpShipByID(t *testing.T) {
 		src.cargo = cargoFile(5, CargoVesselShip, gold, painite)
 		return src
 	}
-	t.Run("J19_in_storage", func(t *testing.T) {
+	// stored checks everything the view of ship 1, stored, says, whatever state
+	// Cargo.json is in: nothing of it is the stored ship's.
+	stored := func(t *testing.T, folder func() *fakeSource) {
+		t.Helper()
 		want := lineFigures(t)
 		want.AsOf, want.ModulesChangedAt, want.OptimalMass = at(hangarMinute(1)), at(hangarMinute(3)), jumpKnown(1500)
 		for _, state := range []SideState{SideAbsent, SidePresent, SideNotReady, SideUnusable} {
@@ -417,29 +420,31 @@ func TestJumpShipByID(t *testing.T) {
 			}
 			v := jumpShip(t, track(src), storedSidewinder)
 			if v.Whose != ShipInStorage || v.Ship.ID != Some(storedSidewinder) || v.Ship.Name != Some("Made Up") {
-				t.Errorf("whose %v, ship %+v; want ship 1 in storage", v.Whose, v.Ship)
+				t.Errorf("Cargo.json %v: whose %v, ship %+v; want ship 1 in storage", state, v.Whose, v.Ship)
 			}
 			checkFigures(t, v.Figures, want)
 			if v.Hold != (JumpHold{Reason: JumpShipNotFlown}) {
-				t.Errorf("hold %+v, want not known because the ship is not flown", v.Hold)
+				t.Errorf("Cargo.json %v: hold %+v, want not known because the ship is not flown", state, v.Hold)
 			}
 			if len(v.Warnings) != 0 {
 				t.Errorf("Cargo.json %v: warnings %v, want none", state, v.Warnings)
 			}
 		}
-	})
+	}
+	t.Run("J19_in_storage", func(t *testing.T) { stored(t, folder) })
 	t.Run("J19_in_transit", func(t *testing.T) {
-		files := jumpHangar()
-		files[1].events = append(files[1].events,
-			ShipTransferStarted{Stamp: st(4), ShipID: storedSidewinder, TransferTime: Some(tenDays), MarketID: Some(huttonMarket)})
-		if !shipOf(t, storedShipsFrom(t, track(source(files...))).StoredShips, storedSidewinder).Place.InTransit {
+		inTransit := func() *fakeSource {
+			files := jumpHangar()
+			files[1].events = append(files[1].events,
+				ShipTransferStarted{Stamp: st(4), ShipID: storedSidewinder, TransferTime: Some(tenDays), MarketID: Some(huttonMarket)})
+			src := source(files...)
+			src.cargo = cargoFile(5, CargoVesselShip, gold, painite)
+			return src
+		}
+		if !shipOf(t, storedShipsFrom(t, track(inTransit())).StoredShips, storedSidewinder).Place.InTransit {
 			t.Fatal("ship 1 is not in transit; the case shows nothing")
 		}
-		files = append([]*fakeFile(nil), jumpHangar()[0], file(0, files[1].events...))
-		v := jumpShip(t, track(source(files...)), storedSidewinder)
-		if v.Whose != ShipInStorage || rounded(v.Figures).OptimalMass != jumpKnown(1500) || v.Hold.Reason != JumpShipNotFlown {
-			t.Errorf("whose %v, figures %+v, hold %+v; want ship 1's own and no hold", v.Whose, v.Figures, v.Hold)
-		}
+		stored(t, inTransit)
 	})
 	t.Run("J24_no_ship_of_the_players", func(t *testing.T) {
 		for _, c := range []struct {

@@ -111,6 +111,17 @@ func TestFindSystemsBuildsQuery(t *testing.T) {
 				t.Errorf("MinPopulation = %d, want 5000000000", q.MinPopulation)
 			}
 		}},
+		{"sort_by_and_sort_direction", map[string]any{"sort_by": "power_undermining", "sort_direction": "descending"}, func(t *testing.T, q search.SystemQuery) {
+			if want := (search.SortOrder[search.SystemOrder]{By: search.SystemOrderPowerUndermining, Direction: search.SortDescending}); q.Sort != want {
+				t.Errorf("Sort = %+v, want %+v", q.Sort, want)
+			}
+		}},
+		{"sort_direction_alone", map[string]any{"sort_direction": "descending"}, func(t *testing.T, q search.SystemQuery) {
+			// Passed on as given: the default order is the domain's to fill in.
+			if want := (search.SortOrder[search.SystemOrder]{Direction: search.SortDescending}); q.Sort != want {
+				t.Errorf("Sort = %+v, want %+v", q.Sort, want)
+			}
+		}},
 		{"limit", map[string]any{"limit": search.MaxLimit}, func(t *testing.T, q search.SystemQuery) {
 			if q.Limit != search.MaxLimit {
 				t.Errorf("Limit = %d, want %d", q.Limit, search.MaxLimit)
@@ -137,7 +148,7 @@ func TestFindSystemsBuildsQuery(t *testing.T) {
 				t.Errorf("normalised query = %+v, want %+v", got, want)
 			}
 			if q.Allegiances != nil || q.Securities != nil || q.Governments != nil || q.PrimaryEconomies != nil || q.FactionStates != nil || q.ControllingPowers != nil || q.Powers != nil || q.PowerStates != nil || q.MinPopulation != 0 ||
-				q.PledgeRole != "" || q.RolePower != "" || q.StationService != "" {
+				q.PledgeRole != "" || q.RolePower != "" || q.StationService != "" || q.Sort != (search.SortOrder[search.SystemOrder]{}) {
 				t.Errorf("query has a filter that was not asked for: %+v", q)
 			}
 		}},
@@ -712,6 +723,9 @@ func TestSystemsErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", FactionsAbsent: []string{"A", "B", "C", "D"}},
 		{ReferenceSystem: "Sol", Limit: search.MaxLimit + 1},
 		{ReferenceSystem: "Sol", Page: -1},
+		{ReferenceSystem: "Sol", Sort: search.SortOrder[search.SystemOrder]{By: "x"}},
+		{ReferenceSystem: "Sol", Sort: search.SortOrder[search.SystemOrder]{Direction: "x"}},
+		{ReferenceSystem: "Sol", Sort: search.SortOrder[search.SystemOrder]{By: search.SystemOrderPopulation}},
 	} {
 		_, err := q.Normalize()
 		if err == nil {
@@ -768,6 +782,17 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 	// none.
 	if s := props["station_service"]; s.Type != "string" || !reflect.DeepEqual(s.Enum, anyStrings(search.AllStationServices())) || s.Default != nil {
 		t.Errorf("station_service = %+v, want a string of the enum %v with no default", s, search.AllStationServices())
+	}
+	// The orders and the directions, from the domain's closed lists. Neither
+	// has a default: the SDK would fill it in, and the domain could no longer
+	// tell a direction that was given from one that was not.
+	for name, want := range map[string][]any{
+		"sort_by":        anyStrings(search.AllSystemOrders()),
+		"sort_direction": anyStrings(search.AllSortDirections()),
+	} {
+		if p := props[name]; p.Type != "string" || !reflect.DeepEqual(p.Enum, want) || p.Default != nil {
+			t.Errorf("%s = %+v, want a string of the enum %v with no default", name, p, want)
+		}
 	}
 	for _, name := range []string{"faction_states", "controlling_power", "powers", "factions_present", "factions_absent"} {
 		if p := props[name]; p.Items == nil || p.Items.Type != "string" || p.Items.Enum != nil {
@@ -835,7 +860,8 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 		"pledge_role", "role_power", "station_service", "factions_present", "controlling_faction", "factions_absent", "updated_after",
 		"faction_government", "faction_allegiance", "min_faction_influence_percent", "max_faction_influence_percent",
 		"min_power_control_percent", "max_power_control_percent", "min_power_reinforcement", "max_power_reinforcement",
-		"min_power_undermining", "max_power_undermining", "station_name", "max_station_arrival_ls", "station_large_pad_only")
+		"min_power_undermining", "max_power_undermining", "station_name", "max_station_arrival_ls", "station_large_pad_only",
+		"sort_by", "sort_direction")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -874,6 +900,7 @@ func testSystemsDescriptionRules(t *testing.T) {
 		"such as Boom or Civil War or has a given influence",                           // the filters on one faction
 		"one faction, one asked for by name if any, must meet every faction filter",    // which faction must meet them
 		"systems with a given station, or one that offers a given service",             // the station
+		"near a reference system, nearest first or by sort_by: ",                       // the order
 		"pledge_role finds the systems of one role for a pledge to role_power",         // what the role finds
 		"the server works the role out from the row",                                   // whose working it is
 		"power_state is the system's Powerplay state", "not a faction's state",         // the two kinds of state
@@ -1044,7 +1071,8 @@ func TestFindSystemsDescriptionExplainsOneSystem(t *testing.T) {
 // than any in the game. Both factions carry the controlling faction's name,
 // which no real row does, so that each shows controls_system. No real row
 // has both a Power in control and conflict progress; the largest page has
-// both. The call asks for a role and names no Power, so the answer holds the
+// both. The search is sorted by a word, as long as any other name, which is
+// wider than any number or time. The call asks for a role and names no Power, so the answer holds the
 // three properties of a Power read from the journal, the Power's name at 60
 // characters, as a name outside a row's lists is.
 // absentNames returns search.MaxFactionsAbsent different names, each as
@@ -1139,6 +1167,7 @@ func largestSystemsAnswer(t *testing.T) (string, map[string]any) {
 			},
 			MatchingStations: 999999,
 			UpdatedAt:        fixedNow.Add(-99999 * time.Hour),
+			SortValue:        search.SortWord(long),
 		})
 	}
 	pledge := &fakePledge{power: searchtools.PledgedPower{Name: long, AsOf: fixedNow.Add(-99999 * time.Hour)}}
@@ -1152,10 +1181,17 @@ func largestSystemsAnswer(t *testing.T) (string, map[string]any) {
 		"security":        []string{string(search.SecurityMediumCriminal)},
 		"government":      []string{string(search.GovernmentCriminal)},
 		"primary_economy": []string{string(search.EconomyRefinery)},
+		"sort_by":         string(search.SystemOrderName),
+		"sort_direction":  string(search.SortAscending),
 	}))
 	rows, _ := got["systems"].([]any)
 	if len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
+	}
+	for i, r := range rows {
+		if r, _ := r.(map[string]any); r["sort_value"] != long {
+			t.Fatalf("row %d has the sort_value %v, want %q", i, r["sort_value"], long)
+		}
 	}
 	row, _ := rows[0].(map[string]any)
 	f, _ := row["factions"].([]any)

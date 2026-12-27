@@ -68,6 +68,13 @@ var problemText = map[search.Problem]struct{ what, try string }{
 		"is given together with another allegiance, and " + sourceName + " cannot look for both at once",
 		"Search twice, once with independent alone and once with the others.",
 	},
+	// find_systems reports it, for sort_by, whose value is then an order that
+	// has no direction of its own.
+	search.ProblemNeedsDirection: {
+		"needs {other}, since it has no direction of its own",
+		fmt.Sprintf("Give {other} too and call again: %s puts the lowest number, the earliest time or the first word first, "+
+			"and %s the highest number, the latest time or the last word first.", search.SortAscending, search.SortDescending),
+	},
 	// Only plan_route reports it, for plot_id.
 	search.ProblemNotAnID: {
 		"cannot be the id of a route",
@@ -102,6 +109,7 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 		noRow    *search.NoStationOfTheNameError
 		unavail  *search.SourceUnavailableError
 		missing  *search.SourceValueMissingError
+		unsorted *search.SourceOrderMissingError
 		contract *search.SourceContractError
 	)
 	switch {
@@ -131,10 +139,12 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 		// The one failure that a later call will not fix: an answer too
 		// large to read.
 		return toolkit.UserError(sourceName + "'s answer to this search was too large to read, so nothing is shown. Narrow the search or ask for a smaller limit, and call again."), true
-	// A value missing from the source's list wraps a contract error, so it
-	// comes before the text of any other.
+	// A value or an order's field missing from the source's list wraps a
+	// contract error, so the two come before the text of any other.
 	case errors.As(err, &missing):
 		return toolkit.UserErrorWithCause(valueMissingText(missing), contractCause(&missing.SourceContractError)), true
+	case errors.As(err, &unsorted):
+		return toolkit.UserErrorWithCause(orderMissingText(unsorted), contractCause(&unsorted.SourceContractError)), true
 	case errors.As(err, &contract):
 		return toolkit.UserErrorWithCause(contractText, contractCause(contract)), true
 	default:

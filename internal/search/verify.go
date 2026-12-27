@@ -47,12 +47,26 @@ func verifyInReference(only bool, reference, systemName string) string {
 }
 
 // verifyDistanceOrder reports whether rows are in order of distance, nearest
-// first.
-func verifyDistanceOrder[T any](rows []T, distance func(T) float64) error {
+// first when d is ascending and farthest first when it is descending.
+func verifyDistanceOrder[T any](rows []T, d SortDirection, distance func(T) float64) error {
 	for i := 1; i < len(rows); i++ {
-		if a, b := distance(rows[i-1]), distance(rows[i]); !atMost(a, b) {
-			return breach("rows %d and %d are not in order of distance: %g ly before %g ly", i-1, i, a, b)
+		if err := verifyNextDistance(i, distance(rows[i-1]), distance(rows[i]), d); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+// verifyNextDistance reports whether row i, at b light years, may follow the
+// row before it, at a, in an order by distance in the direction d, give or take
+// the tolerance.
+func verifyNextDistance(i int, a, b float64, d SortDirection) error {
+	inOrder := atMost(a, b)
+	if d == SortDescending {
+		inOrder = atMost(b, a)
+	}
+	if !inOrder {
+		return breach("rows %d and %d are not in order of distance: %g ly before %g ly", i-1, i, a, b)
 	}
 	return nil
 }
@@ -94,7 +108,7 @@ func VerifyBodies(q BodyQuery, p BodyPage) error {
 			return breach("row %d (body %d, %q): %s", i, b.ID, b.Name, why)
 		}
 	}
-	return verifyDistanceOrder(p.Bodies, func(b Body) float64 { return b.DistanceLY })
+	return verifyDistanceOrder(p.Bodies, SortAscending, func(b Body) float64 { return b.DistanceLY })
 }
 
 // verifyBody returns why b does not satisfy q, or "" when it does.
@@ -199,7 +213,8 @@ func verifyGenera(q BodyQuery, b Body) string {
 }
 
 // VerifySystems reports whether every row satisfies the query and the rows are
-// in order of distance. q must be normalised, with its faction states and
+// in the order the query asks for: by distance in its direction, or by what each
+// row was sorted by, its SortValue (see verifySorted). q must be normalised, with its faction states and
 // Powers in the source's spelling and, with an UpdatedAfter, its window of it;
 // each faction it names is read through SearchedFactionNames, and its
 // station's name through SearchedStationNames. Its conditions on one faction
@@ -220,7 +235,21 @@ func VerifySystems(q SystemQuery, p SystemPage) error {
 			return breach("row %d (system %d, %q): %s", i, s.ID, s.Name, why)
 		}
 	}
-	return verifyDistanceOrder(p.Systems, func(s SystemInfo) float64 { return s.DistanceLY })
+	return verifySystemOrder(q, p.Systems)
+}
+
+// verifySystemOrder reports whether rows are in the order q asks for.
+func verifySystemOrder(q SystemQuery, rows []SystemInfo) error {
+	distance := func(s SystemInfo) float64 { return s.DistanceLY }
+	if q.Sort.By == SystemOrderDistance {
+		return verifyDistanceOrder(rows, q.Sort.Direction, distance)
+	}
+	if !slices.Contains(AllSystemOrders(), q.Sort.By) {
+		// Normalize admits no such order, so this is a bug in the caller, not
+		// a breach by the source.
+		return fmt.Errorf("search: no order check for the order %q; was the query normalised?", q.Sort.By)
+	}
+	return verifySorted(rows, string(q.Sort.By), q.Sort.Direction, distance, SystemInfo.sortValue)
 }
 
 // verifySystem returns why s does not satisfy q, or "" when it does.
@@ -415,7 +444,7 @@ func VerifyStars(q StarQuery, p StarPage) error {
 			return breach("row %d (star %d, %q): %s", i, s.ID, s.Name, why)
 		}
 	}
-	return verifyDistanceOrder(p.Stars, func(s Star) float64 { return s.DistanceLY })
+	return verifyDistanceOrder(p.Stars, SortAscending, func(s Star) float64 { return s.DistanceLY })
 }
 
 // verifyStar returns why s does not satisfy q, or "" when it does.
@@ -739,7 +768,7 @@ func verifyMarket(q StationQuery, s Station) string {
 func verifyStationOrder(q StationQuery, rows []Station) error {
 	switch {
 	case q.Sort == SortDistance:
-		return verifyDistanceOrder(rows, func(s Station) float64 { return s.DistanceLY })
+		return verifyDistanceOrder(rows, SortAscending, func(s Station) float64 { return s.DistanceLY })
 	case q.Sort == SortPrice && q.Market != nil:
 		// Every row has an offer for the commodity: verifyStation checked it.
 		for i := 1; i < len(rows); i++ {

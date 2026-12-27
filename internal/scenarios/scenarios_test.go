@@ -594,6 +594,10 @@ func TestChecks(t *testing.T) {
 		return map[string]any{"name": "Example Terminal", "arrival_ls": arrival, "largest_pad": pad}
 	}
 	y16 := map[string]any{"name": "A", "distance_ly": 5.95, "matching_station": largeAt(100, "large"), "matching_stations": 1.0}
+	y17 := map[string]any{"name": "A", "distance_ly": 5.95, "controlling_power": "Jerome Archer", "power_undermining": 170369.0, "sort_value": 170369.0}
+	undermined := func(by float64) map[string]any {
+		return map[string]any{"power_undermining": by, "sort_value": by}
+	}
 	counted := func(scanned, dropped any, rows ...map[string]any) map[string]any {
 		r := systems(rows...)
 		if scanned != nil {
@@ -2680,6 +2684,19 @@ func TestChecks(t *testing.T) {
 		{"Y16", "count_of_none", systems(row(y16, map[string]any{"matching_stations": 0.0})), false},
 		{"Y16", "too_far", systems(row(y16, map[string]any{"distance_ly": 50.01})), false},
 		{"Y16", "out_of_order", systems(row(y16, map[string]any{"distance_ly": 6.0}), y16), false},
+
+		// The rows go by the figure, so the farthest can be first; and every
+		// figure can be 0 just after a weekly reset.
+		{"Y17", "right", systems(row(row(y17, undermined(180000)), map[string]any{"distance_ly": 50.0}), y17, row(y17, undermined(136324))), true},
+		{"Y17", "every_figure_0", systems(row(y17, undermined(0)), row(y17, undermined(0))), true},
+		{"Y17", "empty", systems(), true},
+		{"Y17", "out_of_order", systems(row(y17, undermined(136324)), y17), false},
+		{"Y17", "no_sort_value", systems(row(y17, map[string]any{"sort_value": nil})), false},
+		{"Y17", "sort_value_of_another_figure", systems(row(y17, map[string]any{"sort_value": 18585.0})), false},
+		{"Y17", "sort_value_as_text", systems(row(y17, map[string]any{"sort_value": "170369"})), false},
+		{"Y17", "no_undermining", systems(row(y17, map[string]any{"power_undermining": nil})), false},
+		{"Y17", "no_controlling_power", systems(row(y17, map[string]any{"controlling_power": nil})), false},
+		{"Y17", "too_far", systems(row(y17, map[string]any{"distance_ly": 50.01})), false},
 
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},

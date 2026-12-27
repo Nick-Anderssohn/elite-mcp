@@ -311,6 +311,93 @@ func AllStationSorts() []StationSort {
 	return []StationSort{SortDistance, SortPrice}
 }
 
+// SortDirection is which way an order runs. It means the same in every search
+// that takes one.
+type SortDirection string
+
+// The directions, in the order AllSortDirections returns them.
+const (
+	SortAscending  SortDirection = "ascending"  // the lowest number, the earliest time or the first word first
+	SortDescending SortDirection = "descending" // the highest, the latest or the last first
+)
+
+// AllSortDirections returns every SortDirection in a fixed order. Each call
+// returns a new slice.
+func AllSortDirections() []SortDirection {
+	return []SortDirection{SortAscending, SortDescending}
+}
+
+// SystemOrder is what a system search can be sorted by. The list is the system
+// search's own: another kind of search has another, with names of its own, so
+// one added there touches nothing here. A name that is also a property of a
+// row sorts by that property, and a name ends with its unit where the figure
+// has one.
+type SystemOrder string
+
+// The orders of a system search: by distance, then the rest by name.
+const (
+	SystemOrderDistance                 SystemOrder = "distance"
+	SystemOrderAllegiance               SystemOrder = "allegiance"
+	SystemOrderBodyCount                SystemOrder = "body_count"
+	SystemOrderControllingFaction       SystemOrder = "controlling_faction"
+	SystemOrderControllingFactionState  SystemOrder = "controlling_faction_state"
+	SystemOrderControllingPower         SystemOrder = "controlling_power"
+	SystemOrderEstimatedMappingValue    SystemOrder = "estimated_mapping_value_cr"
+	SystemOrderEstimatedScanValue       SystemOrder = "estimated_scan_value_cr"
+	SystemOrderGovernment               SystemOrder = "government"
+	SystemOrderLandmarkValue            SystemOrder = "landmark_value_cr"
+	SystemOrderName                     SystemOrder = "name"
+	SystemOrderNearestPopulatedDistance SystemOrder = "nearest_populated_distance_ly"
+	SystemOrderPopulation               SystemOrder = "population"
+	SystemOrderPowerControlPercent      SystemOrder = "power_control_percent"
+	SystemOrderPowerReinforcement       SystemOrder = "power_reinforcement"
+	SystemOrderPowerState               SystemOrder = "power_state"
+	SystemOrderPowerUndermining         SystemOrder = "power_undermining"
+	SystemOrderPowers                   SystemOrder = "powers"
+	SystemOrderPrimaryEconomy           SystemOrder = "primary_economy"
+	SystemOrderRegion                   SystemOrder = "region"
+	SystemOrderSecondaryEconomy         SystemOrder = "secondary_economy"
+	SystemOrderSecurity                 SystemOrder = "security"
+	SystemOrderUpdatedAt                SystemOrder = "updated_at"
+	SystemOrderX                        SystemOrder = "x_ly"
+	SystemOrderY                        SystemOrder = "y_ly"
+	SystemOrderZ                        SystemOrder = "z_ly"
+)
+
+// AllSystemOrders returns every SystemOrder in a fixed order: distance, the one
+// a search has when it names none, then the rest by name. Each call returns a
+// new slice.
+func AllSystemOrders() []SystemOrder {
+	return []SystemOrder{
+		SystemOrderDistance,
+		SystemOrderAllegiance,
+		SystemOrderBodyCount,
+		SystemOrderControllingFaction,
+		SystemOrderControllingFactionState,
+		SystemOrderControllingPower,
+		SystemOrderEstimatedMappingValue,
+		SystemOrderEstimatedScanValue,
+		SystemOrderGovernment,
+		SystemOrderLandmarkValue,
+		SystemOrderName,
+		SystemOrderNearestPopulatedDistance,
+		SystemOrderPopulation,
+		SystemOrderPowerControlPercent,
+		SystemOrderPowerReinforcement,
+		SystemOrderPowerState,
+		SystemOrderPowerUndermining,
+		SystemOrderPowers,
+		SystemOrderPrimaryEconomy,
+		SystemOrderRegion,
+		SystemOrderSecondaryEconomy,
+		SystemOrderSecurity,
+		SystemOrderUpdatedAt,
+		SystemOrderX,
+		SystemOrderY,
+		SystemOrderZ,
+	}
+}
+
 // TradeSide is the side of a trade the player takes.
 type TradeSide string
 

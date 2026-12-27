@@ -205,7 +205,7 @@ func TestToSystemIsStillRequired(t *testing.T) {
 // access in a search that leaves every fleet carrier out, a price limit of the
 // other intent or with no ship to hold for, independent beside another
 // allegiance, a class of a star of only spaces, or a least above the most of
-// its pair. A call the searches' own rules of updated_after refuse is refused
+// its pair, or an order with no direction. A call the searches' own rules of updated_after refuse is refused
 // as early; TestUpdatedAfterInEveryTool holds it in all six.
 // find_commodity_markets and find_systems have their own tests of their other
 // rules.
@@ -253,6 +253,7 @@ func TestRefusedArgumentsReadNoJournal(t *testing.T) {
 		{"a_least_above_a_most", findSystems,
 			map[string]any{"min_faction_influence_percent": 70, "max_faction_influence_percent": 10},
 			leastAboveMostRefusal("min_faction_influence_percent", "70", "max_faction_influence_percent")},
+		{"an_order_without_a_direction", findSystems, map[string]any{"sort_by": "power_undermining"}, noDirectionRefusal("power_undermining")},
 	} {
 		for label, named := range map[string]string{"naming_no_system": "", "naming_a_system": "Sol"} {
 			t.Run(c.name+"/"+label, func(t *testing.T) {

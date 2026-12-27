@@ -14,7 +14,9 @@ import (
 // The response types declare only the fields this package uses; the decoder
 // ignores every other field. Ids decode into uint64 fields, because some are
 // above 2^53 and a float64 would round them. No response is decoded into an
-// untyped value or a map.
+// untyped value, and none into a map but for a key named by a variable: the
+// lists of a combined value list, and the one key a row was sorted by (sort.go),
+// each held raw until its own type is known.
 
 // countCap is where Spansh stops counting a search's matches. A count at or
 // above it is a lower bound.

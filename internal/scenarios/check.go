@@ -250,6 +250,25 @@ func atMost(field string, limit float64) rowRule {
 	}
 }
 
+// fieldsAgree requires the row to have both numeric fields, and them to be
+// equal, as what a row was sorted by is the figure the row shows.
+func fieldsAgree(field, other string) rowRule {
+	return func(row map[string]any) error {
+		a, err := number(row, field)
+		if err != nil {
+			return err
+		}
+		b, err := number(row, other)
+		if err != nil {
+			return err
+		}
+		if a != b {
+			return fmt.Errorf("%s is %v and %s is %v, want them equal", field, a, other, b)
+		}
+		return nil
+	}
+}
+
 // near requires the row's numeric field to be within tolerance of want,
 // either way.
 func near(field string, want, tolerance float64) rowRule {

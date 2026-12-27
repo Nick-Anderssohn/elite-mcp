@@ -76,6 +76,18 @@ func TestClosedSetsAreStable(t *testing.T) {
 	t.Run("PadSize", func(t *testing.T) {
 		closedSet(t, search.AllPadSizes, []string{"small", "medium", "large", "unknown"})
 	})
+	t.Run("SystemOrder", func(t *testing.T) {
+		closedSet(t, search.AllSystemOrders, []string{
+			"distance", "allegiance", "body_count", "controlling_faction", "controlling_faction_state",
+			"controlling_power", "estimated_mapping_value_cr", "estimated_scan_value_cr", "government",
+			"landmark_value_cr", "name", "nearest_populated_distance_ly", "population", "power_control_percent",
+			"power_reinforcement", "power_state", "power_undermining", "powers", "primary_economy", "region",
+			"secondary_economy", "security", "updated_at", "x_ly", "y_ly", "z_ly",
+		})
+	})
+	t.Run("SortDirection", func(t *testing.T) {
+		closedSet(t, search.AllSortDirections, []string{"ascending", "descending"})
+	})
 	t.Run("StationSort", func(t *testing.T) {
 		closedSet(t, search.AllStationSorts, []string{"distance", "price"})
 	})

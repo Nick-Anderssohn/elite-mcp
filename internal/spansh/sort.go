@@ -1,0 +1,251 @@
+package spansh
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+)
+
+// This file holds how a search is sorted: Spansh's lists of the fields it can
+// sort by, the sort keys of a request, and reading what each row was sorted by.
+// Spansh skips a sort key it does not know, with status 200 and no error, and
+// sorts by the next one, so no field is sent that its list does not hold.
+
+// sortableList is Spansh's list of the fields one kind of search can be sorted
+// by. path is where it is fetched from, below the base URL, and the key it is
+// kept under.
+type sortableList struct {
+	kind string // the kind of search, as in the path
+	path string
+}
+
+// sortableSystems is the list of the systems search.
+var sortableSystems = sortableList{kind: "systems", path: "/api/systems/sortable_fields"} // GET
+
+// String names the list in an error.
+func (l sortableList) String() string { return l.kind + " sortable_fields" }
+
+// distanceField is the field every kind of search sorts by without asking its
+// list, as every search did before there were other orders.
+const distanceField = "distance"
+
+// sortField is what one order of a search is at Spansh: the field, which is
+// also the key of a row that holds what the row was sorted by, and how that key
+// is read. read is nil for distance alone, which no row's value is read for.
+type sortField struct {
+	name string
+	read func(raw json.RawMessage, d search.SortDirection) (search.SortValue, error)
+}
+
+// systemSortFields maps each order of a system search to Spansh's field.
+var systemSortFields = map[search.SystemOrder]sortField{
+	search.SystemOrderDistance:                 {name: distanceField},
+	search.SystemOrderAllegiance:               {"allegiance", readWord},
+	search.SystemOrderBodyCount:                {"body_count", readNumber},
+	search.SystemOrderControllingFaction:       {"controlling_minor_faction", readWord},
+	search.SystemOrderControllingFactionState:  {"controlling_minor_faction_state", readWord},
+	search.SystemOrderControllingPower:         {"controlling_power", readWord},
+	search.SystemOrderEstimatedMappingValue:    {"estimated_mapping_value", readNumber},
+	search.SystemOrderEstimatedScanValue:       {"estimated_scan_value", readNumber},
+	search.SystemOrderGovernment:               {"government", readWord},
+	search.SystemOrderLandmarkValue:            {"landmark_value", readNumber},
+	search.SystemOrderName:                     {"name", readWord},
+	search.SystemOrderNearestPopulatedDistance: {"nearest_populated_distance", readNumber},
+	search.SystemOrderPopulation:               {"population", readNumber},
+	search.SystemOrderPowerControlPercent:      {"power_state_control_progress", readPercent},
+	search.SystemOrderPowerReinforcement:       {"power_state_reinforcement", readNumber},
+	search.SystemOrderPowerState:               {"power_state", readWord},
+	search.SystemOrderPowerUndermining:         {"power_state_undermining", readNumber},
+	search.SystemOrderPowers:                   {"power", readListEnd},
+	search.SystemOrderPrimaryEconomy:           {"primary_economy", readWord},
+	search.SystemOrderRegion:                   {"region", readWord},
+	search.SystemOrderSecondaryEconomy:         {"secondary_economy", readWord},
+	search.SystemOrderSecurity:                 {"security", readWord},
+	search.SystemOrderUpdatedAt:                {"updated_at", readTime},
+	search.SystemOrderX:                        {"x", readNumber},
+	search.SystemOrderY:                        {"y", readNumber},
+	search.SystemOrderZ:                        {"z", readNumber},
+}
+
+// sortDirections maps each direction to Spansh's word for it.
+var sortDirections = map[search.SortDirection]string{
+	search.SortAscending:  "asc",
+	search.SortDescending: "desc",
+}
+
+// systemSort returns Spansh's field for the order of q. An order the mapping
+// lacks is the caller's bug, not a contract error: Normalize lets none through.
+func systemSort(q search.SystemQuery) (sortField, error) {
+	field, ok := systemSortFields[q.Sort.By]
+	if !ok {
+		return sortField{}, fmt.Errorf("spansh: no field for the system order %q; was the query normalised?", q.Sort.By)
+	}
+	return field, nil
+}
+
+// sortKeys returns the sort keys of a search by field in the direction d: for
+// distance that key alone, and for any other field the field, then distance,
+// nearest first, so that rows of one value come nearest first. order is the
+// order as a caller writes it, for the error.
+//
+// It is the one place such keys are written, and it asks list for the field
+// first, so no order can go around the list: a field the list lacks is a
+// *search.SourceOrderMissingError, a contract error, and distance needs no list
+// and fetches none.
+func (c *Client) sortKeys(ctx context.Context, list sortableList, order string, field sortField, d search.SortDirection) ([]sortKey, error) {
+	direction, ok := sortDirections[d]
+	if !ok {
+		return nil, fmt.Errorf("spansh: no mapping for the sort direction %q; was the query normalised?", d)
+	}
+	if field.name == distanceField {
+		return []sortKey{byField(distanceField, direction)}, nil
+	}
+	fields, err := c.sortable(ctx, list)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(fields, field.name) {
+		return nil, &search.SourceOrderMissingError{
+			SourceContractError: *contractError(fmt.Sprintf("%q is not in Spansh's %s list", field.name, list), nil),
+			List:                list.String(),
+			Order:               order,
+			Field:               field.name,
+		}
+	}
+	return []sortKey{byField(field.name, direction), nearestFirst.key("")}, nil
+}
+
+// sortable returns the fields of list, fetching it on first use and keeping it
+// for the life of the process, as the value lists are kept.
+func (c *Client) sortable(ctx context.Context, list sortableList) ([]string, error) {
+	fields, err := c.sortables.get(ctx, list.path, func(ctx context.Context) ([]string, error) {
+		var raw json.RawMessage
+		if err := c.http.GetJSON(ctx, c.base+list.path, &raw); err != nil {
+			return nil, err
+		}
+		return decodeSortableFields(raw)
+	})
+	if err != nil {
+		return nil, failure("the "+list.String()+" list", err)
+	}
+	return fields, nil
+}
+
+// sortableAnswer is the answer to a request for a list of sortable fields:
+// {"fields": [{"field": "allegiance", "type": "string"}, ...]}. It is no value
+// list, whose values stand under values.
+type sortableAnswer struct {
+	Fields []struct {
+		Field string `json:"field"`
+	} `json:"fields"`
+}
+
+// decodeSortableFields decodes a list of sortable fields into the fields'
+// names, in Spansh's order. An answer that does not decode, that lists nothing
+// or that holds an entry with no name is a *search.SourceContractError.
+func decodeSortableFields(data []byte) ([]string, error) {
+	var answer sortableAnswer
+	if err := json.Unmarshal(data, &answer); err != nil {
+		return nil, contractError("a list of sortable fields does not decode", err)
+	}
+	if len(answer.Fields) == 0 {
+		return nil, contractError("a list of sortable fields has no fields", nil)
+	}
+	fields := make([]string, len(answer.Fields))
+	for i, f := range answer.Fields {
+		if f.Field == "" {
+			return nil, contractError(fmt.Sprintf("entry %d of a list of sortable fields has no name", i), nil)
+		}
+		fields[i] = f.Field
+	}
+	return fields, nil
+}
+
+// decodeSortValues reads what each row of data, the answer of a search sorted
+// by field in the direction d, was sorted by, in the answer's order: from the
+// field's own key and from nothing else of the row, so that a figure Spansh
+// does not give is no value, whatever the row's decoded field holds. A missing
+// key and null are no value, as is what field.read finds empty. A value of
+// another type is a *search.SourceContractError that names the row and the key.
+// field is any but distance.
+func decodeSortValues(data []byte, field sortField, d search.SortDirection) ([]search.SortValue, error) {
+	var answer struct {
+		Results []map[string]json.RawMessage `json:"results"`
+	}
+	if err := json.Unmarshal(data, &answer); err != nil {
+		return nil, contractError("the rows of a sorted search do not decode", err)
+	}
+	values := make([]search.SortValue, len(answer.Results))
+	for i, row := range answer.Results {
+		raw := row[field.name]
+		if isNull(raw) {
+			continue
+		}
+		var err error
+		if values[i], err = field.read(raw, d); err != nil {
+			return nil, contractError(fmt.Sprintf("the %s of row %d does not decode, and the rows were sorted by it", field.name, i), err)
+		}
+	}
+	return values, nil
+}
+
+// The ways a key is read. Each is given a key that is there and not null.
+
+// readNumber reads a number in the server's own unit.
+func readNumber(raw json.RawMessage, _ search.SortDirection) (search.SortValue, error) {
+	var v float64
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return search.SortValue{}, err
+	}
+	return search.SortNumber(v), nil
+}
+
+// readPercent reads a fraction of 1 as a percentage.
+func readPercent(raw json.RawMessage, _ search.SortDirection) (search.SortValue, error) {
+	var v float64
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return search.SortValue{}, err
+	}
+	return search.SortNumber(v * 100), nil
+}
+
+// readTime reads a time.
+func readTime(raw json.RawMessage, _ search.SortDirection) (search.SortValue, error) {
+	var v time.Time
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return search.SortValue{}, err
+	}
+	return search.SortTime(v), nil
+}
+
+// readWord reads one of Spansh's words as it writes it, never as the domain's
+// value for it, by which the rows are not sorted. An empty one is no value.
+func readWord(raw json.RawMessage, _ search.SortDirection) (search.SortValue, error) {
+	var v string
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return search.SortValue{}, err
+	}
+	return search.SortWord(v), nil
+}
+
+// readListEnd reads the entry of a list of words that Spansh sorts by: the
+// first of them in the order of their bytes when ascending, and the last when
+// descending. An empty list is no value, and an empty entry none of it.
+func readListEnd(raw json.RawMessage, d search.SortDirection) (search.SortValue, error) {
+	var list []string
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return search.SortValue{}, err
+	}
+	list = slices.DeleteFunc(list, func(w string) bool { return w == "" })
+	if len(list) == 0 {
+		return search.SortValue{}, nil
+	}
+	if d == search.SortDescending {
+		return search.SortWord(slices.Max(list)), nil
+	}
+	return search.SortWord(slices.Min(list)), nil
+}

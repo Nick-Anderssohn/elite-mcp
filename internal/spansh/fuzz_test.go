@@ -336,12 +336,30 @@ var writtenBodyAnswers = []string{
 // A list Spansh sends empty is no list. It runs the systems search's
 // decoder, not the name lookup's, both for a search with a station service,
 // which reads the stations, and for one without, which never reads them and
-// so fails on no answer the other decodes.
+// so fails on no answer the other decodes. It also reads what each row was
+// sorted by, for one order and direction, which which picks: one value for each
+// row, each none or of the kind the order's field is read as.
 func FuzzDecodeSystems(f *testing.F) {
+	orders, directions := search.AllSystemOrders()[1:], search.AllSortDirections()
 	for _, s := range seeds(f, replayDir, kindSystemSearch) {
-		f.Add(s.data)
+		for i := range orders {
+			f.Add(s.data, uint8(i))
+		}
 	}
-	f.Fuzz(func(t *testing.T, data []byte) {
+	f.Fuzz(func(t *testing.T, data []byte, which uint8) {
+		field, d := systemSortFields[orders[int(which)%len(orders)]], directions[int(which)/len(orders)%len(directions)]
+		sorted, sortedErr := decodeSortValues(data, field, d)
+		if sortedErr != nil {
+			var ce *search.SourceContractError
+			if !errors.As(sortedErr, &ce) || sorted != nil {
+				t.Fatalf("error %v (%T) is not a contract error, or has %d values beside it", sortedErr, sortedErr, len(sorted))
+			}
+		}
+		for i, v := range sorted {
+			if w, ok := v.Word(); ok && w == "" {
+				t.Errorf("row %d was sorted by an empty word", i)
+			}
+		}
 		withStations, stationsErr := decodeSystems(data, true)
 		if stationsErr != nil {
 			var ce *search.SourceContractError
@@ -359,6 +377,9 @@ func FuzzDecodeSystems(f *testing.F) {
 				t.Errorf("the answer decodes with its stations and not without them: %v", err)
 			}
 			return
+		}
+		if sortedErr == nil && len(sorted) != len(page.Systems) {
+			t.Errorf("%d sort values for %d rows", len(sorted), len(page.Systems))
 		}
 		for i, s := range page.Systems {
 			if s.Stations != nil {
@@ -504,6 +525,32 @@ func FuzzDecodeValueList(f *testing.F) {
 	})
 }
 
+// FuzzDecodeSortableFields checks that no input makes the decoder of a list of
+// sortable fields panic, that a failure is always a contract error with no
+// fields, and that a list it returns holds some, each with a name. Its seeds are
+// the recorded lists, which have a folder of their own.
+func FuzzDecodeSortableFields(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindSortableFields) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		fields, err := decodeSortableFields(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			if fields != nil {
+				t.Errorf("%d fields returned with the error", len(fields))
+			}
+			return
+		}
+		if len(fields) == 0 || slices.Contains(fields, "") {
+			t.Errorf("fields = %q, want some, each with a name", fields)
+		}
+	})
+}
+
 // FuzzDecodeStationNames checks that no input makes the station name lookup's
 // decoder panic, and that a failure is always a contract error with no names.
 // Its seeds are the recorded lookups, which have a folder of their own.
@@ -638,13 +685,13 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		byKind := map[string][]string{}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
 			kindBodyNames, kindSystemLookup, kindSystemSearch, kindSystemFieldValues, kindFactionNames,
-			kindRouteStarts, kindRoutePlots, kindErrors} {
+			kindSortableFields, kindRouteStarts, kindRoutePlots, kindErrors} {
 			for _, s := range seeds(t, replayDir, kind) {
 				byKind[kind] = append(byKind[kind], s.name)
 			}
 		}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
-			kindBodyNames, kindSystemSearch, kindSystemFieldValues, kindFactionNames, kindRoutePlots} {
+			kindBodyNames, kindSystemSearch, kindSystemFieldValues, kindFactionNames, kindSortableFields, kindRoutePlots} {
 			if len(byKind[kind]) == 0 {
 				t.Errorf("no %s seeds", kind)
 			}
@@ -751,6 +798,8 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindFactionNames
 	case strings.HasPrefix(r.Path, systemFieldValuesPath):
 		return kindSystemFieldValues
+	case r.Path == sortableSystems.path:
+		return kindSortableFields
 	case r.Path == routeStartPath:
 		return kindRouteStarts
 	case strings.HasPrefix(r.Path, plotResultsPath):

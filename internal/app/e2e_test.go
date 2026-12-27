@@ -501,8 +501,8 @@ func TestOutageEndToEnd(t *testing.T) {
 // rare goods call with an argument that means nothing there, are refused by
 // the tool's own rules. The domain's rules refuse a commodity with no intent,
 // a price limit of the wrong side or without what it limits, a least above
-// its most, independent beside another allegiance, and carrier_docking_access
-// with no fleet carriers included, each still before any request. plan_route
+// its most, independent beside another allegiance, an order with no direction,
+// and carrier_docking_access with no fleet carriers included, each still before any request. plan_route
 // requires nothing in its schema, since a call that collects a route gives only
 // its plot_id: a new route that lacks what one needs, arguments that do not go
 // together and a ship whose figures are missing are refused by its own rules
@@ -720,6 +720,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"systems_influence_above_100", systemsTool, systems(map[string]any{"min_faction_influence_percent": 100.1})},
 		{"systems_influence_least_above_most", systemsTool, systems(map[string]any{"min_faction_influence_percent": 60, "max_faction_influence_percent": 40})},
 		{"systems_faction_government_anarchy", systemsTool, systems(map[string]any{"faction_government": []string{"anarchy"}})},
+		// The domain refuses an order with no direction; an unknown order or
+		// direction, Spansh's own names for them among them, is outside the
+		// schema, and no order of this tool takes a name.
+		{"systems_sort_by_without_sort_direction", systemsTool, systems(map[string]any{"sort_by": "power_undermining"})},
+		{"systems_unknown_sort_by", systemsTool, systems(map[string]any{"sort_by": "power_state_undermining", "sort_direction": "descending"})},
+		{"systems_unknown_sort_direction", systemsTool, systems(map[string]any{"sort_by": "power_undermining", "sort_direction": "desc"})},
+		{"systems_unknown_sort_direction_alone", systemsTool, systems(map[string]any{"sort_direction": "desc"})},
+		{"systems_sort_name", systemsTool, systems(map[string]any{"sort_by": "power_undermining", "sort_direction": "descending", "sort_name": "Jerome Archer"})},
 		{"systems_station_arrival_zero", systemsTool, systems(map[string]any{"max_station_arrival_ls": 0})},
 		{"station_controlling_faction_not_a_string", "", map[string]any{"reference_system": "Sol", "controlling_faction": 5}},
 		// The new filters of find_stations: anarchy is no government (the

@@ -1257,6 +1257,27 @@ func All() []Scenario {
 			),
 		},
 		{
+			// Sorted by a control figure, the highest first. Just after the
+			// weekly reset every figure can be 0, so the check asks for none
+			// above it; a system no Power controls has no figure, and stands
+			// after every one that has.
+			ID:       "Y17",
+			Question: "Which systems within 50 ly of Sol are being undermined the most?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"sort_by":          "power_undermining",
+				"sort_direction":   "descending",
+			},
+			WantRows: true,
+			Check: eachSystem(falling("sort_value"),
+				atMost("distance_ly", 50),
+				fieldHasText("controlling_power"),
+				fieldsAgree("sort_value", "power_undermining"),
+			),
+		},
+		{
 			ID:       "T1",
 			Question: "Where is the nearest neutron star to Sol that is the main star of its system?",
 			Tool:     "find_stars",

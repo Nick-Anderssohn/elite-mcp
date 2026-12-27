@@ -107,9 +107,11 @@
 // exactly one entry, either the argument, in the test's own table, or a reason
 // why there is none, in docs/features.md under "Row fields no argument filters
 // on". The reasons stand in that document and nowhere else, and each starts
-// with one of two openings: Spansh cannot, for a filter a live search showed
-// Spansh ignores, or the server's own, for a count of what the row leaves out.
+// with one of three openings: Spansh cannot, for a filter a live search showed
+// Spansh ignores; the server's own, for a count of what the row leaves out; or
+// the sort's own, which the test takes for the field `sort_value` alone, what
+// the row was sorted by, shown only because the search sorted by it.
 // That a filter is not built, or that nothing asked for it, is no reason, and
 // the test refuses it. So a change that adds a field to a row adds its
-// argument with it, unless one of the two reasons holds.
+// argument with it, unless one of the three reasons holds.
 package app

@@ -348,7 +348,8 @@ func TestRowFilterBuilders(t *testing.T) {
 			if q.AsksAboutStation() {
 				q = servicedSystem(t, q)
 			} else {
-				// Every spelling, as the service resolves them.
+				// Every spelling, and the order, as the service resolves them.
+				q.Sort = systemOrder(search.SystemOrderDistance, search.SortAscending)
 				q.StationName, q.StationSpellings = "Example Port", []string{"Example Port", "EXAMPLE PORT", "example port"}
 			}
 			req, _, err := seededClient(t).systemSearch(context.Background(), q)

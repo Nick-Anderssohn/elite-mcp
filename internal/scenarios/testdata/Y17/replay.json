@@ -1,0 +1,23 @@
+{
+  "recorded_at": "2026-12-27T13:57:05Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev on 2026-12-27, one request, public names only, by sending the search the program builds for scenario Y17, the systems within 50 ly of Sol by power_state_undermining, the highest first, then by distance, then trimmed by hand. The system search, sent at 13:57:05 UTC, found 1239 systems and keeps the first three rows of its page of ten, in the order Spansh gave them, each with only the fields the adapter reads, the 25 fields a system search can be sorted by, and id, every faction entry whole; the bodies and the stations a row embeds, and every other key, are removed, so no station name is in them. Four minor factions named after players' groups or not plainly the game's own were renamed: 'Example Tenth Fleet', 'Example Truckers', 'Example Heavy Industries Ltd' and 'Example Pilots'; the rows are not sorted by a faction, so the page keeps its order. requests/systems.json is the body the program sent. A system search has no freshness window, so nothing reads its times against the clock. recorded_at is when the system search was sent. responses/sortable_fields.json is a copy of the list in internal/spansh/testdata/replay/responses/sortable_fields/systems.json, recorded at 13:39:10 UTC the same day, whole and as sent. responses/system_lookup.json is a copy of scenario Y14's system lookup for Sol, which does not change from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/sortable_fields",
+      "answers": [{"file": "responses/sortable_fields.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems.json",
+      "answers": [{"file": "responses/systems.json"}]
+    }
+  ]
+}

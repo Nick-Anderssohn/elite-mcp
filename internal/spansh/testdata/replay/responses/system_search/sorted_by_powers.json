@@ -1,0 +1,341 @@
+{
+  "count": 108,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "10477373803",
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "distance": 0.0,
+      "allegiance": "Federation",
+      "government": "Democracy",
+      "security": "High",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Service",
+      "population": 18320926115,
+      "body_count": 40,
+      "controlling_minor_faction": "Mother Gaia",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.00997,
+          "name": "Aegis Core",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.174477,
+          "name": "Federal Congress",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.270189,
+          "name": "Mother Gaia",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.1665,
+          "name": "Sol Constitution Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.167498,
+          "name": "Sol Nationalists",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.211366,
+          "name": "Sol Workers' Party",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.363328,
+      "power_state_reinforcement": 55243,
+      "power_state_undermining": 86715,
+      "estimated_mapping_value": 2622984,
+      "estimated_scan_value": 605861,
+      "landmark_value": 0,
+      "region": "Inner Orion Spur",
+      "updated_at": "2026-12-27T13:22:19Z"
+    },
+    {
+      "id": "1178708478315",
+      "id64": 1178708478315,
+      "name": "Alpha Centauri",
+      "x": 3.03125,
+      "y": -0.09375,
+      "z": 3.15625,
+      "distance": 4.37712002205788,
+      "allegiance": "Independent",
+      "government": "Cooperative",
+      "security": "Medium",
+      "primary_economy": "Extraction",
+      "secondary_economy": "High Tech",
+      "population": 106811,
+      "body_count": 9,
+      "controlling_minor_faction": "Example Truckers",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.191808,
+          "name": "Alpha Centauri Advanced Corp.",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.075924,
+          "name": "Alpha Centauri Freedom Party",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Bust",
+            "Infrastructure Failure"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.00999,
+          "name": "Alpha Centauri Gold Brotherhood",
+          "state": "Bust"
+        },
+        {
+          "active_states": [
+            "Infrastructure Failure"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.074925,
+          "name": "Alpha Centauri Liberals",
+          "state": "Infrastructure Failure"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.552448,
+          "name": "Example Truckers",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.094905,
+          "name": "Partnership of Alpha Centauri",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Aisling Duval",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.250048,
+      "power_state_reinforcement": 3538,
+      "power_state_undermining": 1890,
+      "estimated_mapping_value": 249715,
+      "estimated_scan_value": 60398,
+      "landmark_value": 0,
+      "region": "Inner Orion Spur",
+      "updated_at": "2026-12-27T13:27:13Z"
+    },
+    {
+      "id": "18263140541865",
+      "id64": 18263140541865,
+      "name": "Barnard's Star",
+      "x": -3.03125,
+      "y": 1.375,
+      "z": 4.9375,
+      "distance": 5.95466269510709,
+      "allegiance": "Independent",
+      "government": "Cooperative",
+      "security": "Medium",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Colony",
+      "population": 1256069,
+      "body_count": 16,
+      "controlling_minor_faction": "Example Truckers",
+      "controlling_minor_faction_state": "Public Holiday",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Famine",
+            "Civil Unrest",
+            "Election"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.163471,
+          "name": "Example Tenth Fleet",
+          "state": "Election"
+        },
+        {
+          "active_states": [
+            "Infrastructure Failure"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.049445,
+          "name": "Barnard's Star Advanced Corp.",
+          "recovering_states": [
+            "Civil War"
+          ],
+          "state": "Infrastructure Failure"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.20888,
+          "name": "Barnard's Star Alliance",
+          "recovering_states": [
+            "Civil War"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Famine"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.036327,
+          "name": "Barnard's Star Crimson Society",
+          "state": "Famine"
+        },
+        {
+          "active_states": [
+            "Civil Unrest"
+          ],
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.067608,
+          "name": "Bureau of Barnard's Star",
+          "state": "Civil Unrest"
+        },
+        {
+          "active_states": [
+            "Public Holiday"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.35217,
+          "name": "Example Truckers",
+          "pending_states": [
+            "Boom"
+          ],
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "Public Holiday"
+        },
+        {
+          "active_states": [
+            "Infrastructure Failure",
+            "Election"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.122099,
+          "name": "Sol Workers' Party",
+          "state": "Election"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.726016,
+      "power_state_reinforcement": 18585,
+      "power_state_undermining": 170369,
+      "estimated_mapping_value": 692937,
+      "estimated_scan_value": 160697,
+      "landmark_value": 0,
+      "region": "Inner Orion Spur",
+      "updated_at": "2026-12-27T09:13:28Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 20,
+        "min": 0
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "power": {
+          "direction": "desc"
+        }
+      },
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "F15858A4-01FA-11F2-85FE-EC6BD826B43D",
+  "size": 3
+}

@@ -450,6 +450,31 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// A sorted search takes one request more than a plain one, the first
+		// time a process sorts: the system lookup, Spansh's list of the fields
+		// it can sort systems by, and the one system search. The set is served
+		// a year earlier for the same reason as B1's.
+		t.Run("find_systems_sorted_answers_Y17", func(t *testing.T) {
+			sc := scenarioByID(t, "Y17")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/systems/sortable_fields"); n != 1 {
+				t.Errorf("%d requests for the list of sortable fields reached the replay server, want 1", n)
+			}
+			if n := srv.RequestsTo("/api/systems/search"); n != 1 {
+				t.Errorf("%d system searches reached the replay server, want 1", n)
+			}
+			if n := srv.Requests(); n != 3 {
+				t.Errorf("%d requests reached the replay server, want the system lookup, the list of sortable fields and the one search", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
 		// The factions of one system take the system lookup and one system
 		// search kept inside it, and no faction lookup: the call names no
 		// faction. A system search has no freshness window; the set is served

@@ -19,7 +19,7 @@ const findSystemsName = "find_systems"
 // findSystemsDescription is what the model reads to decide when and how to
 // call the tool. Key words come first; it ends with two example calls. The
 // limits it states come from package search.
-var findSystemsDescription = "Finds Elite Dangerous star systems near a reference system, nearest first: " +
+var findSystemsDescription = "Finds Elite Dangerous star systems near a reference system, nearest first or by sort_by: " +
 	"systems where a minor faction is in a given state such as Boom or Civil War or has a given influence, systems a named minor faction is in, is absent from or controls, systems of a given allegiance, security level, government or primary economy, " +
 	"systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, systems by their role for a Powerplay pledge, systems with a given station, or one that offers a given service, and systems with at least a given population. " +
 	"Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. " +
@@ -124,6 +124,10 @@ type findSystemsInput struct {
 	// UpdatedAfter is read by the searches' one rule (readUpdatedAfter),
 	// before the domain checks anything.
 	UpdatedAfter string `json:"updated_after,omitempty" jsonschema:"Only systems whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. A row gives that time as updated_at. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused."`
+	// SortBy and the direction beside it. search.SystemQuery's Normalize holds
+	// the rule for what is left out.
+	SortBy search.SystemOrder `json:"sort_by,omitempty" jsonschema:"The order of the rows. Left out, by distance: nearest first, unless sort_direction is descending. Every order but distance needs sort_direction, and each row then gives in sort_value what it was sorted by. A name that is also a property of the row sorts by that property; the others, such as body_count, region or estimated_scan_value_cr, sort by a figure or word of Spansh's that the row may show nowhere but in sort_value; x_ly, y_ly and z_ly are the system's coordinates. Rows for which Spansh has no value stand last in both directions, as a system no Power controls does under power_control_percent, power_reinforcement and power_undermining. Rows with the same value are nearest first. Words are in the order of Spansh's own words, character by character, capitals before small letters: so security and power_state go by the word and not by how safe or how strongly held a system is. powers goes by the one of the system's Powers that comes first in that order when ascending, and by the one that comes last when descending. updated_at is when Spansh's record was updated, not when a player was there. Keep sort_by and sort_direction the same from page to page: a later page asked with another order skips or repeats rows."`
+	sortDirectionArgs
 	pageArgs
 }
 
@@ -139,7 +143,7 @@ type findSystemsOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
 	playerLocation
 	pledgeOut
-	Systems []systemRow `json:"systems" jsonschema:"The systems found, nearest first. Empty when nothing matched."`
+	Systems []systemRow `json:"systems" jsonschema:"The systems found, in the order asked for, nearest first when the call asks for none. Empty when nothing matched."`
 	unmappedWarnings
 	systemPageInfo
 }
@@ -189,6 +193,7 @@ type systemRow struct {
 	PledgeRole       search.PledgeRole   `json:"pledge_role,omitempty" jsonschema:"The system's role for a pilot pledged to the answer's role_power, worked out by the server from Spansh's row by the rule the input's pledge_role gives: reinforcement, undermining or acquisition. Absent when the system has none of the three for that Power, and when the answer has no role_power."`
 	UpdatedAt        string              `json:"updated_at" jsonschema:"When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone."`
 	AgeHours         *int64              `json:"age_hours,omitempty" jsonschema:"Whole hours since updated_at. Absent when updated_at lies more than five minutes in the future: the age is then unknown."`
+	sortValueOut
 }
 
 // conflictProgressOut is one Power's entry of a system row's conflict
@@ -219,7 +224,7 @@ type factionOut struct {
 
 // systemQueryFields maps each SystemQuery field find_systems sets, by its
 // Go name, to the property that sets it, for error wording.
-var systemQueryFields = with(originArgFields, pageArgFields, updatedAfterFields, map[string]string{
+var systemQueryFields = with(originArgFields, pageArgFields, updatedAfterFields, sortArgFields, map[string]string{
 	"Allegiances":                "allegiance",
 	"Securities":                 "security",
 	"Governments":                "government",
@@ -301,7 +306,7 @@ func findSystemsDef() toolkit.Def {
 		Name:        findSystemsName,
 		Description: findSystemsDescription,
 		OpenWorld:   true,
-		Props: with(originArgProps(), pageArgProps(), map[string]toolkit.Prop{
+		Props: with(originArgProps(), pageArgProps(), sortArgProps(search.AllSystemOrders()), map[string]toolkit.Prop{
 			"allegiance":                    {Enum: strs(search.AllAllegiances())},
 			"security":                      {Enum: strs(search.AllSecurities())},
 			"government":                    {Enum: strs(search.AllSystemGovernments())},
@@ -413,6 +418,7 @@ func systemQuery(in findSystemsInput, updatedAfter time.Time) search.SystemQuery
 		MinPowerUndermining:        clonePtr(in.MinPowerUndermining),
 		MaxPowerUndermining:        clonePtr(in.MaxPowerUndermining),
 
+		Sort:  search.SortOrder[search.SystemOrder]{By: in.SortBy, Direction: in.SortDirection},
 		Limit: in.Limit,
 		Page:  in.Page,
 	}
@@ -422,7 +428,8 @@ func systemQuery(in findSystemsInput, updatedAfter time.Time) search.SystemQuery
 // page's notes. now is the time ages are measured from. Which rules apply is the domain's to say: the query's
 // AsksAboutFactions and EveryRowListsAFaction, and the page's Absent. With
 // absent factions applied, the page envelope follows the rows Spansh
-// returned, by the rule of pageFacts.scanNav. A row without a faction of a
+// returned, by the rule of pageFacts.scanNav; that nothing found has a value to
+// sort by is the domain's to say too, and is added to the hint. A row without a faction of a
 // query whose every row lists one cannot come from search.Service, which
 // verifies every row and keeps every named faction; it is an error.
 func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (findSystemsOutput, error) {
@@ -437,6 +444,9 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 		return findSystemsOutput{}, err
 	}
 	nav, scanned, dropped := f.scanNav(systemKind, widenSystems(in), p.Absent, absentLeftOut)
+	if p.NoSortValueFound {
+		nav.Hint = addHint(nav.Hint, noSortValueHint(string(in.SortBy), systemKind))
+	}
 	out := findSystemsOutput{
 		ReferenceSystem:  p.Reference.Name,
 		Systems:          make([]systemRow, 0, len(p.Systems)), // never nil: nil encodes as null
@@ -461,7 +471,8 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 // three figures only when a Power controls the system, and the conflict
 // progress only when the source gives it. The matching station and its count
 // are shown only for a search that asks about a station, which alone gives a
-// row one. in are the call's arguments, read only for its limits: a figure is
+// row one. What the row was sorted by is shown whenever the source has a value
+// for it, also beside the row's own property of the same name. in are the call's arguments, read only for its limits: a figure is
 // never rounded across one of them.
 func systemRowOf(s search.SystemInfo, in findSystemsInput, factions bool, now time.Time) systemRow {
 	row := systemRow{
@@ -480,6 +491,7 @@ func systemRowOf(s search.SystemInfo, in findSystemsInput, factions bool, now ti
 		PledgeRole:         s.PledgeRole,
 		UpdatedAt:          timestamp(s.UpdatedAt),
 		AgeHours:           ageHours(s.UpdatedAt, now),
+		sortValueOut:       sortValueOf(s.SortValue),
 	}
 	if s.ControllingPower != "" {
 		percent := percentBeside(s.PowerControlProgress*100, in.MinPowerControlPercent, in.MaxPowerControlPercent)

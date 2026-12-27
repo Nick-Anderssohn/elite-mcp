@@ -224,7 +224,8 @@ func (s *Service) resolveFactionName(ctx context.Context, ref, given string) ([]
 // present, with a page of one row, returns a row that passes verification.
 // A row that does not pass proves the source ignored the filter, and is the
 // *SourceContractError verification gives, never a faction found or one
-// refused.
+// refused. The search is a query of its own that names no order, so it stays
+// nearest first whatever order the caller's search is in.
 func (s *Service) factionListed(ctx context.Context, ref, name string) (bool, error) {
 	q, err := SystemQuery{ReferenceSystem: ref, FactionsPresent: []string{name}, Limit: 1}.Normalize()
 	if err != nil {

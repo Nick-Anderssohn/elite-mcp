@@ -1,6 +1,6 @@
 {
   "name": "find_systems",
-  "description": "Finds Elite Dangerous star systems near a reference system, nearest first: systems where a minor faction is in a given state such as Boom or Civil War or has a given influence, systems a named minor faction is in, is absent from or controls, systems of a given allegiance, security level, government or primary economy, systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, systems by their role for a Powerplay pledge, systems with a given station, or one that offers a given service, and systems with at least a given population. Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. anarchy is the security level of a system with no police, which the game calls un-policed since its update 4.5.0.0 of December 2026. That update gave inhabited anarchy systems one of the three criminal levels, low_criminal, medium_criminal and high_criminal; Spansh's data gives a system its new level when a player next visits it, so an inhabited system nobody has visited since may still be listed as anarchy. A faction state is matched against each faction's main state, and one faction, one asked for by name if any, must meet every faction filter but the names. power_state is the system's Powerplay state, which is not a faction's state. controlling_power alone finds the systems a Power controls in any Powerplay state; power_state narrows them. Faction states and Power names are matched against Spansh's lists, ignoring case, spaces and punctuation; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. A row lists at most 2 factions: those named in factions_present, the one controlling_faction names, or, with none named, those that meet the faction filters, each with at most 2 of its active states, the asked ones kept; factions_omitted counts the rest of those. powers lists the Powers Spansh lists for the system, at most 12. pledge_role finds the systems of one role for a pledge to role_power; the server works the role out from the row, and no data it reads says what a role allows in a system. With pledge_role and no role_power, the Power is the one the game's journal says the player is pledged to: the answer says so, and its name is sent to Spansh. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, government, primary economy, population and Powerplay. That row holds no list of stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch; system_factions lists all the factions of one system. The data comes from Spansh and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 30, \"faction_states\": [\"Boom\"]}\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 40, \"controlling_power\": [\"Jerome Archer\"], \"power_state\": [\"fortified\", \"stronghold\"]}",
+  "description": "Finds Elite Dangerous star systems near a reference system, nearest first or by sort_by: systems where a minor faction is in a given state such as Boom or Civil War or has a given influence, systems a named minor faction is in, is absent from or controls, systems of a given allegiance, security level, government or primary economy, systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, systems by their role for a Powerplay pledge, systems with a given station, or one that offers a given service, and systems with at least a given population. Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. anarchy is the security level of a system with no police, which the game calls un-policed since its update 4.5.0.0 of December 2026. That update gave inhabited anarchy systems one of the three criminal levels, low_criminal, medium_criminal and high_criminal; Spansh's data gives a system its new level when a player next visits it, so an inhabited system nobody has visited since may still be listed as anarchy. A faction state is matched against each faction's main state, and one faction, one asked for by name if any, must meet every faction filter but the names. power_state is the system's Powerplay state, which is not a faction's state. controlling_power alone finds the systems a Power controls in any Powerplay state; power_state narrows them. Faction states and Power names are matched against Spansh's lists, ignoring case, spaces and punctuation; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. A row lists at most 2 factions: those named in factions_present, the one controlling_faction names, or, with none named, those that meet the faction filters, each with at most 2 of its active states, the asked ones kept; factions_omitted counts the rest of those. powers lists the Powers Spansh lists for the system, at most 12. pledge_role finds the systems of one role for a pledge to role_power; the server works the role out from the row, and no data it reads says what a role allows in a system. With pledge_role and no role_power, the Power is the one the game's journal says the player is pledged to: the answer says so, and its name is sent to Spansh. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, government, primary economy, population and Powerplay. That row holds no list of stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch; system_factions lists all the factions of one system. The data comes from Spansh and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 30, \"faction_states\": [\"Boom\"]}\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 40, \"controlling_power\": [\"Jerome Archer\"], \"power_state\": [\"fortified\", \"stronghold\"]}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -324,6 +324,46 @@
           "array"
         ]
       },
+      "sort_by": {
+        "description": "The order of the rows. Left out, by distance: nearest first, unless sort_direction is descending. Every order but distance needs sort_direction, and each row then gives in sort_value what it was sorted by. A name that is also a property of the row sorts by that property; the others, such as body_count, region or estimated_scan_value_cr, sort by a figure or word of Spansh's that the row may show nowhere but in sort_value; x_ly, y_ly and z_ly are the system's coordinates. Rows for which Spansh has no value stand last in both directions, as a system no Power controls does under power_control_percent, power_reinforcement and power_undermining. Rows with the same value are nearest first. Words are in the order of Spansh's own words, character by character, capitals before small letters: so security and power_state go by the word and not by how safe or how strongly held a system is. powers goes by the one of the system's Powers that comes first in that order when ascending, and by the one that comes last when descending. updated_at is when Spansh's record was updated, not when a player was there. Keep sort_by and sort_direction the same from page to page: a later page asked with another order skips or repeats rows.",
+        "enum": [
+          "distance",
+          "allegiance",
+          "body_count",
+          "controlling_faction",
+          "controlling_faction_state",
+          "controlling_power",
+          "estimated_mapping_value_cr",
+          "estimated_scan_value_cr",
+          "government",
+          "landmark_value_cr",
+          "name",
+          "nearest_populated_distance_ly",
+          "population",
+          "power_control_percent",
+          "power_reinforcement",
+          "power_state",
+          "power_undermining",
+          "powers",
+          "primary_economy",
+          "region",
+          "secondary_economy",
+          "security",
+          "updated_at",
+          "x_ly",
+          "y_ly",
+          "z_ly"
+        ],
+        "type": "string"
+      },
+      "sort_direction": {
+        "description": "The direction of sort_by. ascending: the lowest number, the earliest time or the first word first. descending: the highest, the latest or the last first. Given without sort_by, it applies to the order the search has without one.",
+        "enum": [
+          "ascending",
+          "descending"
+        ],
+        "type": "string"
+      },
       "station_large_pad_only": {
         "default": false,
         "description": "Only systems with a station that has a large landing pad. The search asks by the number of large pads, which Spansh does not give for some stations, such as some megaships, so a system whose only such station is one of them can be missing. One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station and matching_stations, as station_service says.",
@@ -418,7 +458,7 @@
         "type": "boolean"
       },
       "systems": {
-        "description": "The systems found, nearest first. Empty when nothing matched.",
+        "description": "The systems found, in the order asked for, nearest first when the call asks for none. Empty when nothing matched.",
         "items": {
           "additionalProperties": false,
           "properties": {
@@ -619,6 +659,9 @@
             "security": {
               "description": "The system's security level, as the input's security names it. Absent when Spansh gives none, or one this server does not know.",
               "type": "string"
+            },
+            "sort_value": {
+              "description": "What the row was sorted by, given for every order that needs sort_direction: a number, in the unit the order's name gives, if any, such as ly or percent, and not rounded as the row's own property can be; a time, in UTC (RFC 3339); or Spansh's own word, such as Fortified, which can differ from the word of the arguments and of the row. Absent for any other order, and when Spansh has no value for the row."
             },
             "updated_at": {
               "description": "When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone.",

@@ -179,6 +179,8 @@ type Client struct {
 	base    string
 	lists   memo[map[listField][]string] // value lists, by path
 	systems memo[[]search.System]        // system lookups, by the name given
+	// sortables are the lists of sortable fields, by path (see sortable).
+	sortables memo[[]string]
 }
 
 var _ search.Source = (*Client)(nil)
@@ -391,6 +393,13 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 // PledgeRole when they are those of a role of reinforcement or undermining,
 // and none for acquisition. A query that sends no search has an empty page
 // with no note.
+//
+// The rows are in the order of the query's Sort. For any order but distance the
+// field Spansh sorts by must be in its list of sortable fields, asked for once
+// in the life of the process: one the list lacks is a
+// *search.SourceOrderMissingError, a contract error, and no search is sent (see
+// sortKeys). Each row then holds what it was sorted by, read from that field's
+// key (see decodeSortValues); no other search reads such a key.
 func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error) {
 	body, notes, err := c.systemSearch(ctx, q)
 	if errors.Is(err, errNoSystemCanMatch) {
@@ -406,6 +415,16 @@ func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.Syst
 	page, err := decodeSystems(raw, q.AsksAboutStation())
 	if err != nil {
 		return search.SystemPage{}, err
+	}
+	// systemSearch has refused an order with no field.
+	if field := systemSortFields[q.Sort.By]; field.name != distanceField {
+		values, err := decodeSortValues(raw, field, q.Sort.Direction)
+		if err != nil {
+			return search.SystemPage{}, err
+		}
+		for i := range page.Systems {
+			page.Systems[i].SortValue = values[i]
+		}
 	}
 	page.Unmapped = notes
 	return page, nil
@@ -584,9 +603,17 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 	}
 	// A system row is the system itself, so its own name is filtered on.
 	f.Name = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
+	field, err := systemSort(q)
+	if err != nil {
+		return systemSearch{}, nil, err
+	}
+	sort, err := c.sortKeys(ctx, sortableSystems, string(q.Sort.By), field, q.Sort.Direction)
+	if err != nil {
+		return systemSearch{}, nil, err
+	}
 	return systemSearch{
 		Filters:         f,
-		Sort:            []sortKey{nearestFirst.key("")},
+		Sort:            sort,
 		Size:            q.Limit,
 		Page:            q.Page,
 		ReferenceSystem: q.ReferenceSystem,

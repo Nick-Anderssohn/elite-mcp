@@ -90,6 +90,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | Y14 | Which systems within 60 ly of Sol have a criminal government and an extraction or refinery economy? | Government and primary economy together; two economies meaning either; the government the game calls Criminal and Spansh Anarchy |
 | Y15 | In which systems within 60 ly of Sol does one minor faction hold at least 70% of the influence? | The least influence of one faction; the faction that has it on each row |
 | Y16 | Which systems within 50 ly of Sol have a shipyard with a large pad within 100 ls of the arrival star? | A service, a large pad and an arrival distance, all of one and the same station; the nearest such station on each row |
+| Y17 | Which systems within 50 ly of Sol are being undermined the most? | A sort by a Powerplay control figure, the highest first; what each row was sorted by |
 
 ## `find_stars`
 

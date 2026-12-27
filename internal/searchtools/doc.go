@@ -493,6 +493,44 @@
 // log line names the list and the missing string, which are the adapter's own,
 // and never the detail.
 //
+// # Sort orders
+//
+// `find_systems` takes `sort_by`, an enum of `search.AllSystemOrders`, and
+// `sort_direction`, one of `search.AllSortDirections`. Left out, both, a call is
+// what it was before there were orders: nearest first. The rule for what is left
+// out and for what is refused is the domain's, in the `Normalize` of the query,
+// so an order that needs a direction and has none
+// (`search.ProblemNeedsDirection`) is refused before a journal file is read;
+// this package words the refusal. Neither argument has a default in its schema,
+// since the SDK would fill it in before the domain could tell a direction that
+// was given from one that was not: the texts state the defaults.
+//
+// A row shows `sort_value`, what it was sorted by, from the `SortValue` the
+// source gave and from no other field of the row, whenever there is one: a number
+// to twelve significant digits (`significant`), so that rows that differ show it,
+// 0.57 times 100 is 57 and a very small number is not 0; a time as `updated_at`
+// is written; and Spansh's own word, which can differ from the row's `security`
+// or `power_state`. It stands also beside the row's own property of the same
+// name. It is absent by distance and where Spansh has no value, never 0.
+//
+// When the page says that the source has a value for nothing found
+// (`search.SystemPage.NoSortValueFound`), the hint says that the rows are in no
+// order of it (`noSortValueHint`), after what it says of absent factions, if
+// anything. The tool never judges it from the rows shown, since the rows with a
+// value can be those an absent faction left out.
+//
+// A `*search.SourceOrderMissingError`, an order whose field Spansh's list of
+// sortable fields no longer holds, gets a text of its own, `orderMissingText`,
+// and not `valueMissingText`, which would say that the server cannot search for
+// a field it can still filter on. The log line of such a search from the
+// player's system names the list and the field, and never the detail.
+//
+// What every sorted search shares is in `sort.go`: the argument
+// `sort_direction` and the property `sort_value`, each with one text true of
+// every search, the wording and the sentence of the hint. The orders and the
+// text of `sort_by` are the tool's own. `find_commodity_markets` has an older
+// `sort_by` of its own, `distance` or `price`, which takes no direction.
+//
 // # Ships and modules
 //
 // The description of `find_ships_and_modules` names each of Spansh's three

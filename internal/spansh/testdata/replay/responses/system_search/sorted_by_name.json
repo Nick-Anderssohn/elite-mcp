@@ -1,0 +1,280 @@
+{
+  "count": 51,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "670685996457",
+      "id64": 670685996457,
+      "name": "van Maanen's Star",
+      "x": -6.3125,
+      "y": -11.6875,
+      "z": -4.125,
+      "distance": 13.9090235998074,
+      "allegiance": "Independent",
+      "government": "Cooperative",
+      "security": "Medium",
+      "primary_economy": "Service",
+      "secondary_economy": "Colony",
+      "population": 7231045,
+      "body_count": 12,
+      "controlling_minor_faction": "Example Truckers",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.15346,
+          "name": "Freedom Party of van Maanen's Star",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.414243,
+          "name": "Example Truckers",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.057172,
+          "name": "Pirates of van Maanen's Star",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Theocracy",
+          "influence": 0.204614,
+          "name": "Sublime Order of van Maanen's Star",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.170512,
+          "name": "van Maanen's Star Organisation",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.262252,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 411,
+      "estimated_mapping_value": 38531,
+      "estimated_scan_value": 19600,
+      "landmark_value": 0,
+      "region": "Inner Orion Spur",
+      "updated_at": "2026-12-27T12:17:20Z"
+    },
+    {
+      "id": "4374164146539",
+      "id64": 4374164146539,
+      "name": "Yin Sector CL-Y d127",
+      "x": 1.0625,
+      "y": 3.875,
+      "z": -9.0,
+      "distance": 9.85619253312353,
+      "allegiance": "Federation",
+      "government": "Corporate",
+      "security": "Low",
+      "primary_economy": "Military",
+      "secondary_economy": "None",
+      "population": 438828,
+      "body_count": 2,
+      "controlling_minor_faction": "Example Defense Fleet",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.554878,
+          "name": "Example Defense Fleet",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.190041,
+          "name": "Green Party of WISE 1506+7027",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.255081,
+          "name": "Example Logistics",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.241712,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 0,
+      "estimated_mapping_value": 2417,
+      "estimated_scan_value": 2417,
+      "landmark_value": 0,
+      "region": "Inner Orion Spur",
+      "updated_at": "2026-12-27T08:28:52Z"
+    },
+    {
+      "id": "2869977687465",
+      "id64": 2869977687465,
+      "name": "YZ Ceti",
+      "x": -1.1875,
+      "y": -11.8125,
+      "z": -2.15625,
+      "distance": 12.0662639852814,
+      "allegiance": "Independent",
+      "government": "Feudal",
+      "security": "High",
+      "primary_economy": "High Tech",
+      "secondary_economy": "Refinery",
+      "population": 7654650,
+      "body_count": 21,
+      "controlling_minor_faction": "Example Naval Fleet",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.089,
+          "name": "Example Defense Fleet",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Independent",
+          "government": "Feudal",
+          "influence": 0.414,
+          "name": "Example Naval Fleet",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.159,
+          "name": "Example Armada",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.066,
+          "name": "Law Party of YZ Ceti",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.077,
+          "name": "League of YZ Ceti First",
+          "state": "Civil War"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.118,
+          "name": "YZ Ceti Blue Galactic & Co",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.077,
+          "name": "YZ Ceti for Equality",
+          "state": "Civil War"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.297349,
+      "power_state_reinforcement": 974,
+      "power_state_undermining": 12225,
+      "estimated_mapping_value": 72915,
+      "estimated_scan_value": 19406,
+      "landmark_value": 0,
+      "region": "Inner Orion Spur",
+      "updated_at": "2026-12-27T03:08:25Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 15,
+        "min": 0
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "name": {
+          "direction": "desc"
+        }
+      },
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "EC180EFC-01FA-11F2-8558-ED9453622464",
+  "size": 3
+}

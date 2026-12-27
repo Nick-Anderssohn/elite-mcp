@@ -393,10 +393,13 @@ func TestEngineeringPlanOfAShip(t *testing.T) {
 			t.Errorf("a null ship_id asked %v, want engineering_inputs", asked)
 		}
 		_, got := answerTo(t, fake(), engineeringPlan, plan(nil))
-		for _, absent := range []string{"ship", "loadout_as_of", "ship_in_storage"} {
+		for _, absent := range []string{"loadout_as_of", "ship_in_storage"} {
 			if _, ok := got[absent]; ok {
 				t.Errorf("the answer without ship_id has %s", absent)
 			}
+		}
+		if want := map[string]any{"type": "Asp Explorer", "id": 3.0}; !reflect.DeepEqual(got["ship"], want) {
+			t.Errorf("ship = %v, want the ship flown by type and id alone, %v", got["ship"], want)
 		}
 	})
 	t.Run("fitted_module_is_of_that_ship", func(t *testing.T) {
@@ -432,6 +435,10 @@ func TestEngineeringPlanOfAShip(t *testing.T) {
 		if s, _ := byID["ship"].(map[string]any); s["id"] != 3.0 || s["name"] != "Example Wanderer" {
 			t.Errorf("ship = %v, want the ship flown", byID["ship"])
 		}
+		if want := map[string]any{"type": "Asp Explorer", "id": 3.0}; !reflect.DeepEqual(plain["ship"], want) {
+			t.Errorf("without ship_id, ship = %v, want its type and id alone, %v", plain["ship"], want)
+		}
+		delete(plain, "ship")
 		for _, k := range []string{"ship", "loadout_as_of"} {
 			delete(byID, k)
 		}
@@ -577,14 +584,16 @@ func TestTextsOfAnotherShip(t *testing.T) {
 		exact(t, "ship_id", schemaTextAt(t, listedTool(t, cs, engineeringPlan).InputSchema, "ship_id"),
 			"The id of one of the player's ships, as stored_ships gives it in id and in flying.id, to plan for that ship in place of the ship the player flies: "+
 				"every fitted_module of the plan is then a module of that ship, as the game last wrote its loadout, with every change the journal logged while it was flown since. "+
-				"The answer then gives ship and, when that loadout is known, loadout_as_of, and ship_in_storage for a ship in storage. "+
+				"The ship of the answer then has its name and ident too, and the answer gives loadout_as_of, when that loadout is known, and ship_in_storage for a ship in storage. "+
 				"The materials and the ranks with the engineers are the player's, whatever the ship. "+
 				"An id that is not one of the player's ships, such as that of a ship that was sold, is refused, "+
 				"and so is an id the server cannot place for want of the game's list of stored ships. Leave it out for the ship flown: 0 is a ship's id.")
 	})
 	t.Run("engineering_plan_properties", func(t *testing.T) {
 		out := listedTool(t, cs, engineeringPlan).OutputSchema
-		exact(t, "ship", schemaTextAt(t, out, "ship"), "The ship the plan is for. Present only when ship_id was given.")
+		exact(t, "ship", schemaTextAt(t, out, "ship"), "The ship the plan is for: the ship of ship_id, or else the ship the player flies. "+
+			"Given when ship_id was given or an entry names a fitted_module; a plan of module_kind entries alone uses no ship. "+
+			"Without ship_id it holds type and id alone. Absent and listed in not_known when the ship is not known.")
 		exact(t, "loadout_as_of", schemaTextAt(t, out, "loadout_as_of"),
 			"When the game last wrote that ship's loadout, in UTC, RFC 3339. It writes the next one when the player leaves outfitting, boards the ship or logs in aboard it. "+
 				"A fitted_module entry starts from the engineering of that loadout, with every change the journal logged since. "+

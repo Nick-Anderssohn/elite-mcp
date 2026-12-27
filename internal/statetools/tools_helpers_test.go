@@ -283,7 +283,8 @@ func routeView() commander.RouteView {
 		Meta: commander.Meta{AsOf: asOf, TakenAt: fixedNow, Game: commander.GameIsOpen},
 		Route: commander.PlottedRoute{
 			Known: commander.KnownYes, HasRoute: true, PlottedAt: changedAt, Destination: stops[4],
-			OnRoute: true, JumpsLeft: 3, DistanceLeftLY: 12 + 10 + 8.000000000000002, ScoopableLeft: 1,
+			PlayerSystem: commander.PlayerSystem{Known: commander.KnownYes, System: "Epsilon Eridani"},
+			OnRoute:      true, JumpsLeft: 3, DistanceLeftLY: 12 + 10 + 8.000000000000002, ScoopableLeft: 1,
 			Ahead: stops[2:],
 		},
 	}

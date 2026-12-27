@@ -342,13 +342,17 @@ func TestAnotherShipThroughTheReader(t *testing.T) {
 			if starts["grade"] != 4.0 || starts["from"] != "loadout" || got["rolls_total"] != 8.0 {
 				t.Errorf("the plan starts at %v with %v rolls, want grade 4 from the loadout and 8 rolls", starts, got["rolls_total"])
 			}
-			// The same plan for the ship flown starts from nothing, and
-			// names no ship.
+			// The same plan for the ship flown starts from nothing, and gives
+			// that ship by its type and id alone, not by the name and the
+			// ident of its loadout line.
 			flown := ask("engineering_plan", planFor(nil))
 			if starts, _ := firstEntry(t, flown)["starts_at"].(map[string]any); starts["from"] != "nothing" {
 				t.Errorf("for the ship flown the plan starts at %v, want from nothing", starts)
 			}
-			for _, key := range []string{"ship", "loadout_as_of", "ship_in_storage"} {
+			if want := map[string]any{"type": "Python", "id": float64(flownPython)}; !reflect.DeepEqual(flown["ship"], want) {
+				t.Errorf("without ship_id the plan gives the ship %v, want exactly %v", flown["ship"], want)
+			}
+			for _, key := range []string{"loadout_as_of", "ship_in_storage"} {
 				if v, ok := flown[key]; ok {
 					t.Errorf("without ship_id the plan gives %s %v", key, v)
 				}

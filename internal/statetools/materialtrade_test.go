@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -594,7 +595,8 @@ func TestMaterialTradeDescriptionSaysItsRules(t *testing.T) {
 
 // longestName is the length every name and symbol of the largest answer is
 // counted at: longer than any in the game. The answer is also counted with
-// kept_for_plan_note, at the largest count a plan can give.
+// kept_for_plan_note, at the largest count a plan can give, with ship and with
+// options_ruled_out_by_plan.
 const longestName = 60
 
 // largestMaterialTrade is the largest answer: a full list of options, some
@@ -644,6 +646,13 @@ func largestMaterialTrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	size += len(`"kept_for_plan_note":,`) + len(note)
+	// The ship of a plan that names a fitted module, and every material of the
+	// table ruled out by the plan.
+	ship, err := json.Marshal(map[string]any{"type": longText(longestName), "id": uint64(math.MaxUint64)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	size += len(`"ship":,`) + len(ship) + len(fmt.Sprintf(`"options_ruled_out_by_plan":%d,`, len(gamedata.AllMaterials())))
 	t.Logf("largest answer, its names and symbols counted at %d characters: %d characters of a budget of %d", longestName, size, toolkit.ResultBudgetChars)
 	if size > toolkit.ResultBudgetChars {
 		t.Errorf("largest answer is %d characters, over the budget of %d", size, toolkit.ResultBudgetChars)
@@ -652,19 +661,20 @@ func largestMaterialTrade(t *testing.T) {
 
 // materialTradeFields are the property paths material_trade may answer with.
 var materialTradeFields = append([]string{
-	"target", "target.name", "target.symbol", "target.category", "target.grade", "target.held", "target.cap", "target.room",
+	"ship", "ship.type", "ship.id", "target", "target.name", "target.symbol", "target.category", "target.grade", "target.held", "target.cap", "target.room",
 	"trader_kind", "count_asked", "count_planned",
 	"options", "options[]", "options[].pay", "options[].pay.name", "options[].pay.symbol", "options[].pay.grade",
 	"options[].pay_count", "options[].receive_count", "options[].gives_whole_count", "options[].batch_pay", "options[].batch_receive",
 	"options[].held", "options[].kept_for_plan", "options[].left_after",
-	"options_left_out", "no_trade_reason", "kept_for_plan_note", "holdings_as_of", "changes_since_list",
+	"options_left_out", "options_ruled_out_by_plan", "no_trade_reason", "kept_for_plan_note", "holdings_as_of", "changes_since_list",
 }, envelopeFields...)
 
 // onlyListedMaterialTrade fills the views with a marker in every text the
 // tool does not show, and checks that the answer holds only material_trade's
 // fields and none of the markers: its names come from the table, never from
-// a view, and nothing of the ship, the loadout, the engineers or the plan's
-// labels reaches it.
+// a view, and nothing of the loadout, the engineers or the plan's labels
+// reaches it, nor of the ship but, with a plan that names a fitted module, its
+// type and id.
 func onlyListedMaterialTrade(t *testing.T) {
 	marked := func(held []commander.MaterialHolding) []commander.MaterialHolding {
 		for i := range held {
@@ -714,5 +724,68 @@ func onlyListedMaterialTrade(t *testing.T) {
 		if !strings.Contains(text, `"kept_for_plan"`) || !strings.Contains(text, `"kept_for_plan_note"`) {
 			t.Error("the answer has no kept_for_plan or kept_for_plan_note: the test no longer reaches them")
 		}
+	})
+
+	t.Run("with_a_fitted_module", func(t *testing.T) {
+		v := rheniumInputs()
+		v.Materials.Held = marked(v.Materials.Held)
+		v.Ship = commander.ShipIdentity{
+			Known: commander.KnownYes, TypeCode: "M-shiptypecode", TypeName: "M-shiptypename",
+			ID: commander.Some(commander.ShipID(9301)), Name: commander.Some("M-shipname"), Ident: commander.Some("M-shipident"),
+		}
+		entry := ep1Entry()
+		entry["label"] = "M-entrylabel"
+		text, got := answerTo(t, &fakeTracker{inputs: v}, materialTrade, withPlan(rheniumArgs(), entry))
+		onlyListed(t, text, got, materialTradeFields, map[string]string{"M-shiptypename": "ship.type"})
+		for _, h := range append(slices.Clone(hidden), "M-shiptypecode") {
+			if h != "M-shiptypename" && strings.Contains(text, h) {
+				t.Errorf("the answer holds %s, which no field shows", h)
+			}
+		}
+		if objectOf(t, got, "ship")["id"] != 9301.0 || got["options_ruled_out_by_plan"] == nil {
+			t.Error("the answer has no ship.id or options_ruled_out_by_plan: the test no longer reaches them")
+		}
+	})
+}
+
+// rheniumInputs is planInputsView holding 2 Arsenic, which pays for Rhenium
+// and of which ep1Entry's plan needs more.
+func rheniumInputs() commander.EngineeringInputsView {
+	v := planInputsView()
+	v.Materials.Held = []commander.MaterialHolding{holding("arsenic", 2)}
+	return v
+}
+
+// rheniumArgs is a call for 3 Rhenium.
+func rheniumArgs() map[string]any { return map[string]any{"material": "Rhenium", "count": 3} }
+
+// TestMaterialTradeCountsWhatThePlanRulesOut checks options_ruled_out_by_plan:
+// engineering's count, given only above 0, so never without a plan or when the
+// trade was not worked out.
+func TestMaterialTradeCountsWhatThePlanRulesOut(t *testing.T) {
+	const ruledOut = "options_ruled_out_by_plan"
+	t.Run("all_that_could_pay_is_kept", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{inputs: rheniumInputs()}, materialTrade, withPlan(rheniumArgs(), ep1Entry()))
+		if got[ruledOut] != 1.0 || got["options"] != nil || got["no_trade_reason"] != "nothing_to_pay_with" {
+			t.Errorf("%s, options, no_trade_reason = %v, %v, %v; want 1, none and nothing_to_pay_with",
+				ruledOut, got[ruledOut], got["options"], got["no_trade_reason"])
+		}
+	})
+	t.Run("without_the_plan", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{materials: tradeView(holding("arsenic", 2))}, materialTrade, rheniumArgs())
+		requireAbsent(t, got, ruledOut)
+		if len(rowsOf(t, got, "options")) != 1 {
+			t.Errorf("options = %v, want the 2 Arsenic", got["options"])
+		}
+	})
+	t.Run("the_plan_only_makes_an_option_worse", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{inputs: tradeInputsView()}, materialTrade, withPlan(tr1Args(), rangeEntry()))
+		requireAbsent(t, got, ruledOut)
+	})
+	t.Run("holdings_not_known", func(t *testing.T) {
+		v := rheniumInputs()
+		v.Materials = commander.Materials{Known: commander.NotInJournals}
+		_, got := answerTo(t, &fakeTracker{inputs: v}, materialTrade, withPlan(rheniumArgs(), ep1Entry()))
+		requireAbsent(t, got, ruledOut)
 	})
 }

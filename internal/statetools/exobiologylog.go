@@ -77,11 +77,13 @@ const saleSentences = "Organic data is sold at Vista Genomics. " +
 
 // deathSentence is what exobiology_log says of a death (may-states 8 and
 // 10): commander's rule that a death clears all unsold data is the server's
-// assumption, and the species it clears leave the view. It is read again
+// assumption, and the species it clears leave the view, the analysed ones
+// counted in removed_by_deaths. No text of the tool says that the game removed
+// data, or that the player lost it as a fact. It is read again
 // when the game updates.
 const deathSentence = "The server takes a death to lose all unsold data, analysed or not finished, " +
 	"as Frontier's guide says of a lost ship and players report of other deaths: " +
-	"that is the server's assumption, and such species leave the log. " +
+	"that is the server's assumption, and such species leave the log; removed_by_deaths counts the analysed ones. " +
 	"Unsold data survives logging out, boarding and changing ships. "
 
 // bonusSentence is what exobiology_log says of the base value and the bonus
@@ -126,6 +128,7 @@ type exobiologyLogOutput struct {
 	NextPage         *int                    `json:"next_page,omitempty" jsonschema:"The page to ask for next. Absent when there are no more bodies."`
 	Unsold           *exobiologyUnsoldOutput `json:"unsold,omitempty" jsonschema:"The analysed species not yet sold on the bodies the filters keep, on every page, not of this page alone: how many, their base values only added up, and how many have no value or a value in doubt. A sale line can record a bonus on top of the value, which when not zero has been 4 times the value. Absent when the log is not known."`
 	UnmatchedSales   *unmatchedSalesOutput   `json:"unmatched_sales,omitempty" jsonschema:"The sale items matched to no unsold analysis, of the whole look-back whatever the filters, since a sale line names no body. Absent when there is none."`
+	RemovedByDeaths  *removedByDeathsOutput  `json:"removed_by_deaths,omitempty" jsonschema:"What the server took out of the log for a death, by its own assumption that a death loses unsold data: the analysed species not yet sold, on the bodies that system and bodies keep, on every page and whatever unsold_only. One that was sold later after all is counted in unmatched_sales too. Samples of a species not yet analysed are taken out as well and not counted. Absent when no death took out an analysed species on those bodies, and when the log is not known."`
 	NoRecord         *[]string               `json:"no_record,omitempty" jsonschema:"Given with bodies alone: each name the journal files record no sample or mapping of, as typed, its outer spaces trimmed. Empty when every name was found."`
 	envelope
 }
@@ -172,6 +175,16 @@ type unmatchedSalesOutput struct {
 	Items   int   `json:"items" jsonschema:"How many sale items were matched to no unsold analysis."`
 	ValueCr int64 `json:"value_cr" jsonschema:"Their values added up, in credits."`
 	BonusCr int64 `json:"bonus_cr" jsonschema:"Their bonuses added up, in credits."`
+}
+
+// removedByDeathsOutput is the figures of the analysed species not sold that
+// the server took out of the log for a death.
+type removedByDeathsOutput struct {
+	Species        int    `json:"species" jsonschema:"How many analysed species were taken out."`
+	BaseValueCr    int64  `json:"base_value_cr" jsonschema:"Their base values added up, of those with one, in credits, with no bonus."`
+	ValuesNotKnown *int   `json:"values_not_known,omitempty" jsonschema:"How many of them have no base value, the table lacking their species. Present only above 0."`
+	ValuesUnsure   *int   `json:"values_unsure,omitempty" jsonschema:"How many of the values added are ones the sources dispute. Present only above 0."`
+	LastDeathAt    string `json:"last_death_at" jsonschema:"The time of the last death that took one of them out, in UTC, RFC 3339."`
 }
 
 // bodyRecordsPart is the log when it is not known.
@@ -258,6 +271,13 @@ func exobiologyLogOut(v commander.ExobiologyView, limit, page int) exobiologyLog
 	}
 	if u := l.Unmatched; u.Items > 0 {
 		out.UnmatchedSales = &unmatchedSalesOutput{Items: u.Items, ValueCr: u.Value, BonusCr: u.Bonus}
+	}
+	if d := l.RemovedByDeaths; d.Species > 0 {
+		out.RemovedByDeaths = &removedByDeathsOutput{
+			Species: d.Species, BaseValueCr: d.Value,
+			ValuesNotKnown: aboveZero(d.ValuesNotKnown), ValuesUnsure: aboveZero(d.ValuesUnsure),
+			LastDeathAt: timestamp(d.LastDeathAt),
+		}
 	}
 	out.NoRecord = listGiven(l.NamesNotMatched)
 	out.envelope = newEnvelope(v.Meta, nil)

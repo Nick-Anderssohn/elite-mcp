@@ -16,7 +16,9 @@ import (
 //   - Jumps left are counted from the current system's place in the route.
 //     When the current system is the last stop, none is left. When the
 //     player is not on the route, it was plotted from elsewhere, and no
-//     jumps left are given.
+//     jumps left are given. The route carries the system it was judged
+//     against, or why that is not known; it is then the whole route, with no
+//     word of where it was plotted from.
 //   - The length of each jump is worked out here, from the coordinates in
 //     the file, and so are the totals over the stops ahead.
 //   - A file of another commander is discarded, as every side file is.
@@ -43,7 +45,10 @@ type PlottedRoute struct {
 	PlottedAt time.Time
 	// Destination is the last stop.
 	Destination PlottedStop
-	// OnRoute is true when the player's system is a stop of the route.
+	// PlayerSystem is the system the route was judged against.
+	PlayerSystem PlayerSystem
+	// OnRoute is true when the player's system is a stop of the route, and
+	// false when it is not one or PlayerSystem is not known.
 	OnRoute bool
 	// JumpsLeft and DistanceLeftLY are the jumps after the player's system
 	// and the sum of their lengths, in light years: set only when OnRoute.
@@ -55,6 +60,15 @@ type PlottedRoute struct {
 	// Ahead is the stops after the player's system when OnRoute, and the
 	// whole route otherwise, in the route's order.
 	Ahead []PlottedStop
+}
+
+// PlayerSystem is the system the player is in, which a route is judged
+// against. System is set only when Known is KnownYes; otherwise Known says why
+// the place is not known, and nobody can tell whether the player is on the
+// route.
+type PlayerSystem struct {
+	Known  Known
+	System string
 }
 
 // PlottedStop is one stop of a route as answered, with what the star class
@@ -100,6 +114,7 @@ func (s *State) judgeRoute(f SideFile[Route]) (PlottedRoute, []Warning) {
 	r := PlottedRoute{Known: KnownYes, HasRoute: true, PlottedAt: f.At, Destination: stops[len(stops)-1], Ahead: stops}
 	var warnings []Warning
 	p := s.Place()
+	r.PlayerSystem = PlayerSystem{Known: p.Known, System: p.System}
 	here := -1
 	if p.Known == KnownYes {
 		for i, st := range stops {

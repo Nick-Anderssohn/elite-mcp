@@ -473,7 +473,7 @@ func answerOf(t *testing.T, answer map[string]any) *mcp.CallToolResult {
 
 // markedAnswer returns an answer of the state tool that passes every live
 // check, and whose every text is a marker. Only a value a check reads as
-// one of a closed set, or as a number, is not.
+// one of a closed set, as a number or as a time, is not.
 func markedAnswer() map[string]any {
 	m := func(field string) string { return printedMarker + "-" + field }
 	return map[string]any{
@@ -502,8 +502,12 @@ func markedAnswer() map[string]any {
 		"max_jump_range_ly": 38.75, "loadout_as_of": m("loadout_as_of"),
 		"rebuy_cost_cr": 1234500, "ammunition_note": m("ammunition_note"),
 		// plotted_route's.
-		"has_route": true, "on_route": true, "jumps_left": 1, "stops_total": 1,
+		"player_system": m("player_system"),
+		"has_route":     true, "on_route": true, "jumps_left": 1, "stops_total": 1,
 		"stops": []any{map[string]any{"system": m("stops.system"), "star_class": m("stops.star_class")}},
+		// What a filter of materials or stored_modules left out because it is
+		// not known, a count both tools name alike.
+		"left_out_not_known": 4,
 		// materials': one row, of the category and grade MA3 asks for, at its
 		// cap, so that MA2 passes too; with the need and shortfall of
 		// engineering_plan's rows, which share the name.
@@ -527,6 +531,7 @@ func markedAnswer() map[string]any {
 			"system": m("engineers.system"), "on_foot": false, "how_to_unlock": m("engineers.how_to_unlock"),
 			"how_to_raise_rank": m("engineers.how_to_raise_rank"),
 		}},
+		"offers_read_as": m("offers_read_as"),
 		"progress_as_of": m("progress_as_of"), "total": 1,
 		// engineering_plan's: two entries, so that EP2 passes too; a grade
 		// of the first marked rank_must_rise_first, with the extra rolls that
@@ -540,12 +545,14 @@ func markedAnswer() map[string]any {
 		},
 		"rolls_total": 31, "estimate": true, "kinds_short": 1, "holdings_as_of": m("holdings_as_of"), "early_move_note": m("early_move_note"),
 		"rank_rise_note": m("rank_rise_note"),
-		// material_trade's: the target, and one option.
+		// material_trade's: the target, one option, and how many materials a
+		// plan alone keeps from being one. It has no kept_for_plan_note, which
+		// TR1, a call with no plan, forbids.
 		"target": map[string]any{
 			"name": m("target.name"), "symbol": m("target.symbol"), "category": m("target.category"),
 			"grade": 5, "held": 0, "cap": 100, "room": 100,
 		},
-		"trader_kind": m("trader_kind"), "count_asked": 10, "count_planned": 10,
+		"trader_kind": m("trader_kind"), "count_asked": 10, "count_planned": 10, "options_ruled_out_by_plan": 2,
 		"options": []any{map[string]any{
 			"pay":       map[string]any{"name": m("options.pay.name"), "symbol": m("options.pay.symbol"), "grade": 4},
 			"pay_count": 60, "receive_count": 10, "gives_whole_count": true, "batch_pay": 6, "batch_receive": 1, "held": 60, "left_after": 0,
@@ -698,8 +705,9 @@ func markedAnswer() map[string]any {
 		// which keeps only those, passes too, with a base value and a value
 		// in doubt; the unsold figures of that species, one sale matched to
 		// no analysis, and one name in no_record, so that EX4 and EX5, which
-		// name three bodies, pass too. total, which engineers' rows share,
-		// counts the one record; counts_from and counts_from_reason are
+		// name three bodies, pass too; and what a death took out, whose time
+		// is a time, which a check reads as one. total, which engineers' rows
+		// share, counts the one record; counts_from and counts_from_reason are
 		// unclaimed_vouchers' own.
 		"body_records": []any{map[string]any{
 			"system": m("body_records.system"), "body": m("body_records.body"), "mapped": true,
@@ -712,7 +720,10 @@ func markedAnswer() map[string]any {
 		}},
 		"unsold":          map[string]any{"species": 1, "base_value_cr": 1000000, "values_not_known": 0, "values_unsure": 1},
 		"unmatched_sales": map[string]any{"items": 1, "value_cr": 5853800, "bonus_cr": 0},
-		"no_record":       []any{m("no_record")},
+		"removed_by_deaths": map[string]any{
+			"species": 3, "base_value_cr": 2000000, "values_not_known": 1, "values_unsure": 1, "last_death_at": "2026-12-01T09:00:00Z",
+		},
+		"no_record": []any{m("no_record")},
 		// career_statistics': one section, its figure under a marker for a
 		// name, and one name not found, so that ST1 passes too.
 		"statistics_as_of": m("statistics_as_of"),

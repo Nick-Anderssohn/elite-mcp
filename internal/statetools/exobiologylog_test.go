@@ -626,7 +626,7 @@ var wantExobiologySentences = map[string]string{
 		"so where one species was analysed on several bodies, which one was sold is the server's own guess. ",
 	"deathSentence": "The server takes a death to lose all unsold data, analysed or not finished, " +
 		"as Frontier's guide says of a lost ship and players report of other deaths: " +
-		"that is the server's assumption, and such species leave the log. " +
+		"that is the server's assumption, and such species leave the log; removed_by_deaths counts the analysed ones. " +
 		"Unsold data survives logging out, boarding and changing ships. ",
 	"bonusSentence": "base_value_cr is a species' value with no bonus, from a table bundled with the server, copied from EDDI; " +
 		"value_unsure, given for a value the sources dispute, says why, and a species the table lacks has none. " +
@@ -917,6 +917,9 @@ func largestExobiologyLog(t *testing.T) {
 	l := &v.Exobiology
 	l.Totals = commander.ExobiologyTotals{Unsold: math.MinInt64, UnsoldValue: math.MinInt64, ValuesNotKnown: math.MinInt64, ValuesUnsure: math.MinInt64}
 	l.Unmatched = commander.ExobiologyUnmatched{Items: math.MaxInt64, Value: math.MinInt64, Bonus: math.MinInt64}
+	l.RemovedByDeaths = commander.ExobiologyRemoved{
+		Species: math.MaxInt64, Value: math.MinInt64, ValuesNotKnown: math.MaxInt64, ValuesUnsure: math.MaxInt64, LastDeathAt: exoAt4,
+	}
 	l.CountsFromReason = commander.CrimesCountFromLookBackLimit
 	for i := range commander.MaxNamedBodies {
 		l.NamesNotMatched = append(l.NamesNotMatched, longText(statetools.MaxNameRunes-2)+fmt.Sprintf("%02d", i))
@@ -948,10 +951,13 @@ func largestExobiologyLog(t *testing.T) {
 	if n := len(got["no_record"].([]any)); n != commander.MaxNamedBodies {
 		t.Fatalf("no_record has %d names, want %d", n, commander.MaxNamedBodies)
 	}
-	for _, k := range []string{"counts_from", "counts_from_reason", "total", "page", "unsold", "unmatched_sales"} {
+	for _, k := range []string{"counts_from", "counts_from_reason", "total", "page", "unsold", "unmatched_sales", "removed_by_deaths"} {
 		if _, ok := got[k]; !ok {
 			t.Fatalf("the answer lacks %s, so it is not the largest", k)
 		}
+	}
+	if d := objectOf(t, got, "removed_by_deaths"); len(d) != 5 {
+		t.Fatalf("removed_by_deaths has %d properties, want all 5: %v", len(d), d)
 	}
 	if len(warningsOf(t, got)) != len(largestWarnings()) {
 		t.Fatalf("the answer has %d warnings, want every one", len(warningsOf(t, got)))
@@ -973,6 +979,8 @@ var exobiologyLogFields = append([]string{
 	"body_records[].species_left_out",
 	"unsold", "unsold.species", "unsold.base_value_cr", "unsold.values_not_known", "unsold.values_unsure",
 	"unmatched_sales", "unmatched_sales.items", "unmatched_sales.value_cr", "unmatched_sales.bonus_cr",
+	"removed_by_deaths", "removed_by_deaths.species", "removed_by_deaths.base_value_cr", "removed_by_deaths.values_not_known",
+	"removed_by_deaths.values_unsure", "removed_by_deaths.last_death_at",
 	"no_record", "no_record[]",
 }, envelopeFields...)
 
@@ -997,6 +1005,7 @@ func onlyListedExobiologyLog(t *testing.T) {
 	v := exoView(body)
 	v.Exobiology.NamesNotMatched = []string{"M-noname"}
 	v.Exobiology.CountsFromReason = "M-reason"
+	v.Exobiology.RemovedByDeaths = commander.ExobiologyRemoved{Species: 9108, Value: 9109, ValuesNotKnown: 9110, ValuesUnsure: 9111, LastDeathAt: exoAt4}
 	requireEveryStringMarked(t, reflect.ValueOf(v.Exobiology), "Exobiology")
 	// A body no line named, with an analysed run, reaches body_id and sold.
 	unnamed := body
@@ -1049,9 +1058,74 @@ func onlyListedExobiologyLog(t *testing.T) {
 			t.Errorf("the answer has no %s: the test no longer reaches every field", path)
 		}
 	}
-	for _, figure := range []string{"9101", "9102", "9103", "9104", "9105", "9106", "9107"} {
+	for _, figure := range []string{"9101", "9102", "9103", "9104", "9105", "9106", "9107", "9108", "9109", "9110", "9111"} {
 		if !strings.Contains(text, figure) {
 			t.Errorf("the answer does not hold %s: the test no longer reaches every figure", figure)
 		}
 	}
+}
+
+// removedTwo is what deaths took out of a made-up log: two analysed species,
+// each with a value none disputes.
+func removedTwo() commander.ExobiologyRemoved {
+	return commander.ExobiologyRemoved{Species: 2, Value: 6853800, LastDeathAt: exoAt4}
+}
+
+// TestExobiologyLogRemovedByDeaths checks removed_by_deaths: the view's
+// figures, the same on every page, and absent when no death took one out and
+// when the log is not known.
+func TestExobiologyLogRemovedByDeaths(t *testing.T) {
+	view := func(d commander.ExobiologyRemoved) commander.ExobiologyView {
+		v := exoView(theExoBodies()...)
+		v.Exobiology.RemovedByDeaths = d
+		return v
+	}
+	want := map[string]any{"species": 2.0, "base_value_cr": 6853800.0, "last_death_at": timestamp(exoAt4)}
+	for name, args := range map[string]map[string]any{
+		"the_first_page":     {},
+		"past_the_last_page": {"page": 5},
+		"unsold_only":        {"unsold_only": true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, got := exoAnswer(t, view(removedTwo()), args)
+			if !reflect.DeepEqual(got["removed_by_deaths"], want) {
+				t.Errorf("removed_by_deaths = %v, want %v", got["removed_by_deaths"], want)
+			}
+		})
+	}
+	t.Run("values_not_known_and_unsure", func(t *testing.T) {
+		d := removedTwo()
+		d.ValuesNotKnown = 1
+		_, got := exoAnswer(t, view(d), map[string]any{})
+		removed := objectOf(t, got, "removed_by_deaths")
+		if removed["values_not_known"] != 1.0 {
+			t.Errorf("values_not_known = %v, want 1", removed["values_not_known"])
+		}
+		requireAbsent(t, removed, "values_unsure")
+
+		d.ValuesNotKnown, d.ValuesUnsure = 0, 2
+		_, got = exoAnswer(t, view(d), map[string]any{})
+		removed = objectOf(t, got, "removed_by_deaths")
+		if removed["values_unsure"] != 2.0 {
+			t.Errorf("values_unsure = %v, want 2", removed["values_unsure"])
+		}
+		requireAbsent(t, removed, "values_not_known")
+	})
+	t.Run("a_value_of_none", func(t *testing.T) {
+		// A species the table lacks: a sum of 0 is shown, with the count that
+		// says why.
+		_, got := exoAnswer(t, view(commander.ExobiologyRemoved{Species: 1, ValuesNotKnown: 1, LastDeathAt: exoAt4}), map[string]any{})
+		want := map[string]any{"species": 1.0, "base_value_cr": 0.0, "values_not_known": 1.0, "last_death_at": timestamp(exoAt4)}
+		if !reflect.DeepEqual(got["removed_by_deaths"], want) {
+			t.Errorf("removed_by_deaths = %v, want %v", got["removed_by_deaths"], want)
+		}
+	})
+	t.Run("none_taken_out", func(t *testing.T) {
+		_, got := exoAnswer(t, view(commander.ExobiologyRemoved{}), map[string]any{})
+		requireAbsent(t, got, "removed_by_deaths")
+	})
+	t.Run("log_not_known", func(t *testing.T) {
+		_, got := exoAnswer(t, exoNotKnown(commander.NotInJournals), map[string]any{})
+		requireAbsent(t, got, "removed_by_deaths")
+	})
 }

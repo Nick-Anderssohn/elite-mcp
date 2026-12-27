@@ -113,13 +113,13 @@ func TestProcess(t *testing.T) {
 
 		// Each of these asks every scenario of its tool, from the folder
 		// they share moved in time, of one child process: SL1 to SL6 each
-		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN4, EP1
-		// and EP2, TR1, SY1 to SY3, MI1, UV1, SS1 and SM1. EP3 and EP5 are
-		// asked against the folder of EN1 to EN4, and CG3 against its own
-		// folder, powerplay_cargo, so each folder has a child of its own; SL7,
-		// EP4 and SS2 are asked against the folder hangar, in
-		// another_ship_answers. EP5 and EN4 are also asked each in a subtest
-		// named for its id.
+		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN5, EP1
+		// and EP2, TR1, SY1 to SY3, MI1, UV1, SS1, and SM1 and SM2. EP3 and
+		// EP5 are asked against the folder of EN1 to EN5, TR2 against that of
+		// EP1 and EP2, and CG3 against its own folder, powerplay_cargo, so each
+		// folder has a child of its own; SL7, EP4 and SS2 are asked against the
+		// folder hangar, in another_ship_answers. EP5, EN4, EN5, TR2 and SM2
+		// are asked each in a subtest named for its id.
 		t.Run("ship_loadout_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "ship_loadout", "SL1")
 		})
@@ -137,7 +137,7 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("engineers_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "engineers", "EN1")
-			askEachOfOneFolder(t, p, "EN4")
+			askEachOfOneFolder(t, p, "EN4", "EN5")
 		})
 		t.Run("engineering_plan_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "engineering_plan", "EP1")
@@ -148,6 +148,7 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("material_trade_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "material_trade", "TR1")
+			askEachOfOneFolder(t, p, "TR2")
 		})
 		t.Run("synthesis_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "synthesis", "SY1")
@@ -196,6 +197,7 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("stored_modules_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "stored_modules", "SM1")
+			askEachOfOneFolder(t, p, "SM2")
 		})
 		// The scenarios of a ship named by its id, and of a stored ship's
 		// rebuy cost, share the folder hangar: each is asked of one child

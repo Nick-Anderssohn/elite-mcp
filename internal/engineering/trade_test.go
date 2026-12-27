@@ -386,6 +386,77 @@ func TestNoTradeReason(t *testing.T) {
 	})
 }
 
+func TestTradeCountsWhatThePlanRulesOut(t *testing.T) {
+	rhenium := tableMaterial(t, "rhenium")    // raw grade 1, cap 300
+	wake := tableMaterial(t, "dataminedwake") // encoded grade 5, cap 100
+	ruledOut := func(t *testing.T, r TradeResult, want int) {
+		t.Helper()
+		if r.RuledOutByPlan != want {
+			t.Errorf("%d materials ruled out by the plan, want %d", r.RuledOutByPlan, want)
+		}
+	}
+	nothing := func(t *testing.T, r TradeResult, reason NoTradeReason) {
+		t.Helper()
+		if len(r.Options) != 0 || r.OptionsLeftOut != 0 || r.NoTrade != reason {
+			t.Errorf("options %v (%d left out), NoTrade %q; want none, %q", sources(r), r.OptionsLeftOut, r.NoTrade, reason)
+		}
+	}
+	t.Run("all_that_could_pay_is_kept", func(t *testing.T) {
+		r := Trade(TradeRequest{Target: rhenium, Count: 3, Holdings: map[string]int{"arsenic": 2}, Reserved: map[string]int{"arsenic": 5}})
+		nothing(t, r, NoTradeNothingToPayWith)
+		ruledOut(t, r, 1)
+	})
+	t.Run("nothing_is_kept", func(t *testing.T) {
+		for _, reserved := range []map[string]int{nil, {}, {"arsenic": 0}, {"arsenic": -5}} {
+			r := Trade(TradeRequest{Target: rhenium, Count: 3, Holdings: map[string]int{"arsenic": 2}, Reserved: reserved})
+			if o := onlyOption(t, r); o.Source.Symbol != "arsenic" {
+				t.Errorf("kept %v: option pays with %s, want arsenic", reserved, o.Source.Symbol)
+			}
+			ruledOut(t, r, 0)
+		}
+	})
+	t.Run("what_is_free_still_pays", func(t *testing.T) {
+		r := Trade(TradeRequest{Target: rhenium, Count: 1, Holdings: map[string]int{"arsenic": 3}, Reserved: map[string]int{"arsenic": 2}})
+		if o := onlyOption(t, r); o.Source.Symbol != "arsenic" || o.LeftAfter != 2 {
+			t.Errorf("option %+v, want arsenic, 2 left", o)
+		}
+		ruledOut(t, r, 0)
+	})
+	t.Run("the_plan_makes_an_option_worse", func(t *testing.T) {
+		r := Trade(TradeRequest{Target: wake, Count: 10, Holdings: map[string]int{"hyperspacetrajectories": 60},
+			Reserved: map[string]int{"hyperspacetrajectories": 30}})
+		if o := onlyOption(t, r); o.Source.Symbol != "hyperspacetrajectories" || o.Receive != 5 || o.GivesWholeCount || o.Kept != 30 {
+			t.Errorf("option %+v, want 5 for the trajectories not kept", o)
+		}
+		ruledOut(t, r, 0)
+	})
+	t.Run("could_not_pay_without_the_plan_either", func(t *testing.T) {
+		r := Trade(TradeRequest{Target: wake, Count: 10, Holdings: map[string]int{"disruptedwakeechoes": 12},
+			Reserved: map[string]int{"disruptedwakeechoes": 5}})
+		nothing(t, r, NoTradeNothingToPayWith)
+		ruledOut(t, r, 0)
+	})
+	t.Run("beside_an_option", func(t *testing.T) {
+		r := Trade(TradeRequest{Target: rhenium, Count: 3, Holdings: map[string]int{"iron": 18, "arsenic": 2}, Reserved: map[string]int{"arsenic": 2}})
+		if o := onlyOption(t, r); o.Source.Symbol != "iron" {
+			t.Errorf("option pays with %s, want iron", o.Source.Symbol)
+		}
+		ruledOut(t, r, 1)
+	})
+	t.Run("one_batch_would_pass_the_room", func(t *testing.T) {
+		// Room for 2, and one batch of arsenic gives 3: the plan is not what
+		// keeps it from paying.
+		r := Trade(TradeRequest{Target: rhenium, Count: 3, Holdings: map[string]int{"rhenium": 298, "arsenic": 1}, Reserved: map[string]int{"arsenic": 1}})
+		nothing(t, r, NoTradeNothingToPayWith)
+		ruledOut(t, r, 0)
+	})
+	t.Run("target_at_its_cap", func(t *testing.T) {
+		r := Trade(TradeRequest{Target: rhenium, Count: 3, Holdings: map[string]int{"rhenium": 300, "arsenic": 2}, Reserved: map[string]int{"arsenic": 2}})
+		nothing(t, r, NoTradeAtCap)
+		ruledOut(t, r, 0)
+	})
+}
+
 func TestTradeChangesNoArgument(t *testing.T) {
 	req := TradeRequest{
 		Target:   tableMaterial(t, "dataminedwake"),

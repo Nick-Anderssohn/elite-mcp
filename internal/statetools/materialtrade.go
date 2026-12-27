@@ -56,14 +56,17 @@ type materialTradeInput struct {
 // materialTradeOutput is the tool's answer. When the trade cannot be worked
 // out, because the materials held are not known, or a plan names a fitted
 // module and the loadout is not known, it has no target and no options, and
-// not_known says why.
+// not_known says why. ship is given all the same when the plan names a fitted
+// module.
 type materialTradeOutput struct {
+	Ship             *shortShipOutput    `json:"ship,omitempty" jsonschema:"The ship whose fitted modules the plan names, by type and id: the ship the player flies. Given only when an entry of plan names a fitted_module; absent and listed in not_known when the ship is not known."`
 	Target           *tradeTargetOutput  `json:"target,omitempty" jsonschema:"The material wanted, with what the player holds of it. Absent when the trade could not be worked out; not_known then says why."`
 	TraderKind       string              `json:"trader_kind,omitempty" jsonschema:"Which kind of material trader deals in it: raw, manufactured or encoded. Absent when no trader deals in it."`
 	CountAsked       int                 `json:"count_asked" jsonschema:"The count asked for."`
 	CountPlanned     *int                `json:"count_planned,omitempty" jsonschema:"The count the options are worked out for: count_asked, or the room under the cap when that is smaller. Absent with target, and when the target has no cap."`
 	Options          []tradeOptionOutput `json:"options,omitempty" jsonschema:"One row for each material that can pay, in order: those that give the whole count first, the lowest cost first; then those that give part of it, the most first. Absent when there is none; no_trade_reason then says why."`
 	OptionsLeftOut   *int                `json:"options_left_out,omitempty" jsonschema:"How many more options there are than are listed. Present only when some are left out."`
+	RuledOutByPlan   *int                `json:"options_ruled_out_by_plan,omitempty" jsonschema:"How many more materials could pay but for plan: the player holds enough of each for one batch or more, and what the plan needs of it leaves too little. Such a material is in no option and not in options_left_out. Present only above 0."`
 	NoTradeReason    string              `json:"no_trade_reason,omitempty" jsonschema:"Why there is no option: cannot_be_traded, no trader deals in the material; grade_in_doubt, the server's table is not sure of its grade, so the rate is not known; at_cap, the player can hold no more of it; nothing_to_pay_with, nothing the player holds, less what a plan needs, pays for one batch that fits under the cap, either because too little of it is free to spend or because each batch it could pay for would take the material over its cap. Present only when options is absent and the reason is known."`
 	KeptForPlanNote  string              `json:"kept_for_plan_note,omitempty" jsonschema:"Present when the plan passed is an estimate, as engineering_plan says in estimate: what is kept for the plan is then an estimate too."`
 	HoldingsAsOf     string              `json:"holdings_as_of,omitempty" jsonschema:"When the game last wrote the full list of the player's materials, in UTC, RFC 3339. It writes one at every login; held counts that list with every later change applied. Absent with target."`
@@ -146,6 +149,9 @@ func addMaterialTrade(s *mcp.Server, t Tracker, e errorTexts) error {
 			return materialTradeOutput{}, err
 		}
 		q.meta, q.materials = v.Meta, v.Materials
+		if namesFittedModule(in.Plan) {
+			q.ship, q.missing = shortShipFlown(v.Ship)
+		}
 		entries, err := resolvePlanEntries(in.Plan, v.Loadout)
 		if err != nil {
 			var nk *loadoutNotKnownError
@@ -186,6 +192,9 @@ type tradeQuestion struct {
 	target    gamedata.Material
 	count     int
 	materials commander.Materials
+	// ship is the ship whose fitted modules the plan names; nil when it names
+	// none, and when the ship is not known, which missing then lists.
+	ship *shortShipOutput
 	// reserved is what the plan passed with the call needs, by symbol; nil
 	// with no plan.
 	reserved map[string]int
@@ -211,7 +220,7 @@ type tradeQuestion struct {
 // the player holds: that the material cannot be traded, or that its grade is
 // in doubt.
 func tradeOut(q tradeQuestion) materialTradeOutput {
-	out := materialTradeOutput{CountAsked: q.count}
+	out := materialTradeOutput{Ship: q.ship, CountAsked: q.count}
 	if q.target.TraderGroup != "" {
 		out.TraderKind = string(q.target.Category)
 	}
@@ -244,6 +253,7 @@ func tradeOut(q tradeQuestion) materialTradeOutput {
 		if r.OptionsLeftOut > 0 {
 			out.OptionsLeftOut = ptr(r.OptionsLeftOut)
 		}
+		out.RuledOutByPlan = aboveZero(r.RuledOutByPlan)
 		out.NoTradeReason = string(r.NoTrade)
 		out.HoldingsAsOf = timestamp(q.materials.ListedAt)
 		out.ChangesSinceList = ptr(q.materials.ChangesSinceList)

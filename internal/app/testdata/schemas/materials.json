@@ -6,11 +6,11 @@
     "properties": {
       "at_cap_only": {
         "default": false,
-        "description": "Only materials the player can hold no more of.",
+        "description": "Only materials the player can hold no more of. One the player holds whose cap the server does not know is left out; left_out_not_known counts it unless another filter rules it out.",
         "type": "boolean"
       },
       "category": {
-        "description": "Only materials of this category.",
+        "description": "Only materials of this category. One the server's table lacks is left out; left_out_not_known counts it unless another filter rules it out.",
         "enum": [
           "raw",
           "manufactured",
@@ -19,7 +19,7 @@
         "type": "string"
       },
       "grade": {
-        "description": "Only materials of this grade.",
+        "description": "Only materials of this grade, as the server's table gives it, a grade in doubt too. One the table lacks is left out; left_out_not_known counts it unless another filter rules it out.",
         "maximum": 5,
         "minimum": 1,
         "type": "integer"
@@ -66,6 +66,13 @@
       "game_state": {
         "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
         "type": "string"
+      },
+      "left_out_not_known": {
+        "description": "How many materials were left out because the server does not know what category, grade or at_cap_only asks about, and nothing it knows of them rules them out: they may be what was asked for. It does not know the cap of a material whose grade is in doubt, or the category, grade and cap of one its table lacks. Present only above 0; a call without those three lists them.",
+        "type": [
+          "null",
+          "integer"
+        ]
       },
       "list_as_of": {
         "description": "When the game last wrote the full list of the player's materials, in UTC, RFC 3339. It writes one at every login.",

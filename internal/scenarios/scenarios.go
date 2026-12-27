@@ -1760,7 +1760,7 @@ func All() []Scenario {
 			Journals: routeFolder,
 			WantRows: true,
 			// The route was plotted from its first stop, and the player has
-			// made one jump of it.
+			// made one jump of it, so the jumps are counted from its second.
 			Check: all(
 				resultIs("has_route", true),
 				resultIs("on_route", true),
@@ -1768,12 +1768,14 @@ func All() []Scenario {
 				resultIs("scoopable_stops_left", 1.0),
 				rowFieldsAre(stopRows, "system", routeStopsAhead...),
 				rowFieldsAre(stopRows, "scoopable", true, false, false),
+				resultIs("player_system", routePlayerSystem),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
 				ageIsNotBelowZero,
 				knownOrListed("has_route", "route", isBool),
 				routeIsSound,
+				playerSystemGivenWithARoute,
 			),
 		},
 		{
@@ -1800,6 +1802,7 @@ func All() []Scenario {
 				knownOrListed(materialRows, "materials", isList),
 				rowCountUnlessListed(materialRows, "materials", 1),
 				materialRowsAreSound,
+				wholeAboveZeroWhenGiven("left_out_not_known"),
 			),
 		},
 		{
@@ -1810,7 +1813,8 @@ func All() []Scenario {
 			Journals: materialsFolder,
 			WantRows: true,
 			// The clamp: 299 Iron and 3 collected is 300, the cap of a grade 1
-			// material, not 302.
+			// material, not 302. The cap of the Ship Flight Data held is not
+			// known, so it may be at its cap too: it is left out and counted.
 			Check: all(
 				rowFieldsAre(materialRows, "symbol", "iron"),
 				eachRowOf(materialRows, anyOrder,
@@ -1818,12 +1822,14 @@ func All() []Scenario {
 					fieldIs("room", 0.0),
 					fieldIs("at_cap", true),
 				),
+				resultIs("left_out_not_known", 1.0),
 			),
 			LiveCheck: liveChecks(
 				knownOrListed(materialRows, "materials", isList),
 				rowsFieldIs(materialRows, "at_cap", true),
 				rowsFieldIs(materialRows, "room", 0.0),
 				materialRowsAreSound,
+				wholeAboveZeroWhenGiven("left_out_not_known"),
 			),
 		},
 		{
@@ -1844,6 +1850,7 @@ func All() []Scenario {
 				rowsFieldIs(materialRows, "category", "encoded"),
 				rowsFieldIs(materialRows, "grade", 5.0),
 				materialRowsAreSound,
+				wholeAboveZeroWhenGiven("left_out_not_known"),
 			),
 		},
 		{
@@ -1854,8 +1861,10 @@ func All() []Scenario {
 			Journals: cargoFolder,
 			WantRows: true,
 			// Cargo.json is newer than the login's cargo line, so it is the
-			// cargo; the capacity is the loadout's.
+			// cargo; the capacity is the loadout's. The ship has a name and an
+			// ident in the folder, and the answer gives neither.
 			Check: all(
+				shipIsTypeAndIDAlone(cargoShipType, cargoShipID),
 				resultIs("cargo_source", "cargo_file"),
 				resultIs("used_t", 10.0),
 				resultIs("capacity_t", float64(cargoCapacity)),
@@ -1866,6 +1875,7 @@ func All() []Scenario {
 			LiveCheck: liveChecks(
 				gameStateIsAState,
 				ageIsNotBelowZero,
+				shipKnownOrListed,
 				knownOrListed(cargoRows, "cargo", isList),
 				cargoIsSound,
 			),
@@ -1880,11 +1890,13 @@ func All() []Scenario {
 			// The painite is stolen; Status.json, written after the login,
 			// says Clean.
 			Check: all(
+				shipIsTypeAndIDAlone(cargoShipType, cargoShipID),
 				resultIs("stolen_total", 2.0),
 				rowFieldsAre(cargoRows, "stolen_count", 0.0, 2.0),
 				resultIs("legal_state", "Clean"),
 			),
 			LiveCheck: liveChecks(
+				shipKnownOrListed,
 				knownOrListed(cargoRows, "cargo", isList),
 				stolenIsSound,
 				knownOrListed("legal_state", "legal_state", nonEmptyText),
@@ -1900,11 +1912,13 @@ func All() []Scenario {
 			// Cargo.json lists 6 units of a code of the Powerplay goods table,
 			// with no display name, and 4 of gold, which is not on it.
 			Check: all(
+				shipIsTypeAndIDAlone(cargoShipType, powerplayCargoShipID),
 				rowFieldsAre(cargoRows, "code", powerplayCargoGood, "gold"),
 				rowFieldsAre(cargoRows, "powerplay_good", true, false),
 				resultIs("powerplay_total", float64(powerplayCargoUnits)),
 			),
 			LiveCheck: liveChecks(
+				shipKnownOrListed,
 				knownOrListed(cargoRows, "cargo", isList),
 				powerplayGoodsAreSound,
 			),
@@ -1930,6 +1944,7 @@ func All() []Scenario {
 				isAListOfRows(engineerRows),
 				rowsFieldIs(engineerRows, "status", "unlocked"),
 				rowNumberWithin(engineerRows, "rank", 0, 5),
+				textWhenGiven("offers_read_as"),
 			),
 		},
 		{
@@ -1955,6 +1970,7 @@ func All() []Scenario {
 				knownOrListed("progress_as_of", "progress", nonEmptyText),
 				rowsGivenUnlessListed(engineerRows, "status", "progress"),
 				rowNumberWithin(engineerRows, "rank_progress_percent", 0, 100),
+				textWhenGiven("offers_read_as"),
 			),
 		},
 		{
@@ -1980,6 +1996,7 @@ func All() []Scenario {
 			LiveCheck: liveChecks(
 				rowCountIs(engineerRows, 1),
 				rowsHaveText(engineerRows, "system", "how_to_unlock"),
+				textWhenGiven("offers_read_as"),
 			),
 		},
 		{
@@ -2003,6 +2020,32 @@ func All() []Scenario {
 				ageIsNotBelowZero,
 				isAListOfRows(engineerRows),
 				rowsHaveText(engineerRows, "how_to_raise_rank"),
+				textWhenGiven("offers_read_as"),
+			),
+		},
+		{
+			ID:       "EN5",
+			Question: "Which engineers can work on my generator, and to what grade?",
+			Tool:     "engineers",
+			Args:     map[string]any{"offers": "generator"},
+			Journals: engineersFolder,
+			WantRows: true,
+			// "generator" is read as Shield Generator, and the answer says so:
+			// a player who meant the power plant can tell. The table has four
+			// engineers who work on shield generators, by name, each with the
+			// highest grade they offer on them.
+			Check: all(
+				resultIs("offers_read_as", engineersOffersReadAs),
+				rowFieldsAre(engineerRows, "name", "Didi Vatermann", "Elvira Martuuk", "Lei Cheung", "Mel Brandon"),
+				rowFieldsAre(engineerRows, "offers_max_grade", 3.0, 3.0, 5.0, 5.0),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				isAListOfRows(engineerRows),
+				rowsHaveText(engineerRows, "name"),
+				rowNumberWithin(engineerRows, "offers_max_grade", 1, 5),
+				givenText("offers_read_as"),
 			),
 		},
 		{
@@ -2034,10 +2077,14 @@ func All() []Scenario {
 				// more, so the count is exact.
 				resultIs("estimate", false),
 				resultLacks("rank_rise_note"),
+				// The ship flown has a name and an ident in the folder, and a
+				// call without ship_id gives neither.
+				shipIsTypeAndIDAlone(planShipType, planShipID),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
 				ageIsNotBelowZero,
+				shipKnownOrListed,
 				knownOrListed(planRows, "loadout", isList),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
@@ -2074,10 +2121,12 @@ func All() []Scenario {
 				// Both engineers are at rank 5, so the count is exact.
 				resultIs("estimate", false),
 				resultLacks("rank_rise_note"),
+				shipIsTypeAndIDAlone(planShipType, planShipID),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
 				ageIsNotBelowZero,
+				shipKnownOrListed,
 				rowCountUnlessListed(planRows, "loadout", 2),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
@@ -2163,7 +2212,7 @@ func All() []Scenario {
 				estimatesAreSound,
 				rankRiseNoteExactlyWhenEstimated,
 				markedEntriesSayWhatToDoFirst,
-				givenObjectWithType("ship"),
+				shipKnownOrListed,
 				shipNamesNotBlank("ship"),
 				storageFlagIsTrue,
 			),
@@ -2246,6 +2295,36 @@ func All() []Scenario {
 				tradeHasOptionsOrReason,
 				tradeOptionsAreSound,
 				absentWithoutAPlan("kept_for_plan_note"),
+				wholeAboveZeroWhenGiven("options_ruled_out_by_plan"),
+			),
+		},
+		{
+			ID:       "TR2",
+			Question: "I need 3 more Rhenium. What can I trade for it and still have what my frame shift drive needs for grade 5 Increased Range with Mass Manager?",
+			Tool:     "material_trade",
+			Args: map[string]any{"material": "Rhenium", "count": 3, "plan": []any{map[string]any{
+				"blueprint": "Increased Range", "target_grade": 5, "fitted_module": "frame shift drive", "experimental_effect": "Mass Manager",
+			}}},
+			Journals: planFolder,
+			// The one raw material held is 2 Arsenic, of which one would pay for
+			// all 3, and the plan, that of EP1, needs more than those 2: so
+			// nothing is left to pay with, and the plan alone is why.
+			Check: all(
+				resultHas("target", fieldsAre(map[string]any{"symbol": "rhenium", "held": 0.0})),
+				resultIs("trader_kind", "raw"),
+				resultLacks(tradeRows),
+				resultIs("no_trade_reason", "nothing_to_pay_with"),
+				resultIs("options_ruled_out_by_plan", 1.0),
+				shipIsTypeAndIDAlone(planShipType, planShipID),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				shipKnownOrListed,
+				knownOrAnyListed("target", []string{"holdings", "loadout"}, isObject),
+				tradeHasOptionsOrReason,
+				tradeOptionsAreSound,
+				wholeAboveZeroWhenGiven("options_ruled_out_by_plan"),
 			),
 		},
 		{
@@ -2516,9 +2595,11 @@ func All() []Scenario {
 			WantRows: true,
 			// The list names two 5A drives, one engineered at Abraham
 			// Lincoln and one plain at Hutton Orbital, and a fuel scoop at a
-			// station no line names. The purchase since stores the Cobra's
-			// power distributor, which no list has named yet: four modules
-			// are stored, and the filters keep the two drives.
+			// station no line names, and a beam laser. The purchase since
+			// stores the Cobra's power distributor, which no list has named
+			// yet: five modules are stored, and the filters keep the two
+			// drives. The laser, whose rating is not known, is ruled out by
+			// its kind and its class, so nothing is counted as left out.
 			Check: all(
 				rowCount(moduleRows, 2),
 				someRowOf(moduleRows,
@@ -2529,7 +2610,8 @@ func All() []Scenario {
 					fieldIs("system", fleetRemoteSystem), fieldIs("station", fleetRemoteStation), fieldAbsent("blueprint"),
 				),
 				resultIs("total", 2.0),
-				resultIs("stored_total", 4.0),
+				resultIs("stored_total", 5.0),
+				resultLacks("left_out_not_known"),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
@@ -2538,6 +2620,37 @@ func All() []Scenario {
 				rowsFieldIs(moduleRows, "class", 5.0),
 				rowsFieldIs(moduleRows, "rating", "A"),
 				totalNotAboveStoredTotal("modules"),
+				wholeAboveZeroWhenGiven("left_out_not_known"),
+			),
+		},
+		{
+			ID:       "SM2",
+			Question: "Which A-rated modules do I have in storage?",
+			Tool:     "stored_modules",
+			Args:     map[string]any{"rating": "A"},
+			Journals: fleetFolder,
+			WantRows: true,
+			// Of the five modules stored, the two 5A drives and the 3A fuel
+			// scoop, whose station no line names; the power distributor is of
+			// another rating; and no source gives the beam laser's, so it is
+			// left out and counted.
+			Check: all(
+				rowCount(moduleRows, 3),
+				eachRowOf(moduleRows, anyOrder, fieldIs("rating", "A")),
+				someRowOf(moduleRows, fieldIs("name", fleetDrive), fieldIs("class", 5.0), fieldIs("station", fleetHomeStation)),
+				someRowOf(moduleRows, fieldIs("name", fleetDrive), fieldIs("class", 5.0), fieldIs("station", fleetRemoteStation)),
+				someRowOf(moduleRows, fieldIs("name", fleetScoop), fieldIs("class", 3.0), fieldAbsent("station")),
+				resultIs("total", 3.0),
+				resultIs("stored_total", 5.0),
+				resultIs("left_out_not_known", 1.0),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(moduleRows, "modules", isList),
+				rowsFieldIs(moduleRows, "rating", "A"),
+				totalNotAboveStoredTotal("modules"),
+				wholeAboveZeroWhenGiven("left_out_not_known"),
 			),
 		},
 		{
@@ -3009,7 +3122,8 @@ func All() []Scenario {
 			// species dropped the one on Mars before its third sample.
 			// Ganymede, mapped with no genera, is in no list but one that
 			// names it. The sale item of the species the death cleared is
-			// matched to no analysis.
+			// matched to no analysis, and what the death took out says that it
+			// did.
 			Check: all(
 				exobiologyRecordsAre(exobiologyBodies()...),
 				resultIs("total", 6.0),
@@ -3017,6 +3131,7 @@ func All() []Scenario {
 				resultLacks("next_page"),
 				resultHas("unsold", fieldsAre(exobiologyUnsold(4, exoAurasusValue+exoFractusValue+exoBiconcavisValue, 1, 1))),
 				resultHas("unmatched_sales", fieldsAre(exobiologyUnmatched)),
+				removedByDeathsIs(1, exoPennataValue, exoDeathBeforeAsOf),
 				resultLacks("no_record"),
 				resultIs("counts_from_reason", "oldest_journal"),
 				resultGives("counts_from"),
@@ -3033,12 +3148,14 @@ func All() []Scenario {
 			WantRows: true,
 			// The bodies that hold an analysed species not sold, each with
 			// those species alone, and its genera as in EX1: the figures are
-			// those of EX1, which counts the same species.
+			// those of EX1, which counts the same species, and so is what the
+			// death took out, though Europa, where it was, is not listed.
 			Check: all(
 				exobiologyRecordsAre(unsoldOnly(pick(exobiologyBodies(), 1, 2, 3))...),
 				resultIs("total", 3.0),
 				resultHas("unsold", fieldsAre(exobiologyUnsold(4, exoAurasusValue+exoFractusValue+exoBiconcavisValue, 1, 1))),
 				resultHas("unmatched_sales", fieldsAre(exobiologyUnmatched)),
+				removedByDeathsIs(1, exoPennataValue, exoDeathBeforeAsOf),
 				resultLacks("no_record"),
 				resultIs("counts_from_reason", "oldest_journal"),
 				notListed(bodyRecordsPart),
@@ -3054,12 +3171,14 @@ func All() []Scenario {
 			WantRows: true,
 			// The system is matched ignoring case: the two bodies of Alpha
 			// Centauri, and the figures of those alone, but the unmatched
-			// sale, which names no body, of the whole look-back.
+			// sale, which names no body, of the whole look-back. What the
+			// death took out was on Europa, so nothing is said of it.
 			Check: all(
 				exobiologyRecordsAre(pick(exobiologyBodies(), 0, 1)...),
 				resultIs("total", 2.0),
 				resultHas("unsold", fieldsAre(exobiologyUnsold(2, exoBiconcavisValue, 1, 1))),
 				resultHas("unmatched_sales", fieldsAre(exobiologyUnmatched)),
+				resultLacks("removed_by_deaths"),
 				resultLacks("no_record"),
 				notListed(bodyRecordsPart),
 			),
@@ -3081,6 +3200,7 @@ func All() []Scenario {
 				resultIs("total", 2.0),
 				resultHas("unsold", fieldsAre(exobiologyUnsold(2, exoAurasusValue+exoFractusValue, 0, 0))),
 				resultHas("unmatched_sales", fieldsAre(exobiologyUnmatched)),
+				resultLacks("removed_by_deaths"),
 				notListed(bodyRecordsPart),
 			),
 			LiveCheck: exobiologyLiveCheckWith(namesGivenWithAtMost("no_record", bodyRecordsPart, 3)),
@@ -3101,6 +3221,7 @@ func All() []Scenario {
 				textsAre("no_record"),
 				resultIs("total", 3.0),
 				resultHas("unsold", fieldsAre(exobiologyUnsold(1, exoFractusValue, 0, 0))),
+				resultLacks("removed_by_deaths"),
 				notListed(bodyRecordsPart),
 			),
 			LiveCheck: exobiologyLiveCheckWith(namesGivenWithAtMost("no_record", bodyRecordsPart, 3)),
@@ -3318,13 +3439,14 @@ func factionReputationLiveCheckWith(extra ...liveRule) func(map[string]any) []Fi
 
 // exobiologyLiveCheckWith returns the LiveCheck of EX1 to EX5, what holds of
 // any answer of exobiology_log, with the rules of extra after it: where the
-// log counts from one of its two reasons, or the log listed in not_known;
-// the records a list, each sound by exobiologyRecordsAreSound; total not
-// below the records shown unless the log is listed; unsold, unless the log
-// is listed, an object of four whole numbers not below 0, the counts of
-// values not known and in doubt each not above its species; unmatched_sales,
-// when given, with one item or more and values not below 0; and no_record,
-// when given, a list of texts. It requires no number of records.
+// log counts from one of its two reasons, or the log listed in not_known; the
+// records a list, each sound by exobiologyRecordsAreSound; total not below the
+// records shown unless the log is listed; unsold, unless the log is listed, an
+// object of four whole numbers not below 0, the counts of values not known and
+// in doubt each not above its species; unmatched_sales, when given, with one
+// item or more and values not below 0; removed_by_deaths, when given, sound by
+// removedByDeathsAreSound; and no_record, when given, a list of texts. It
+// requires no number of records.
 func exobiologyLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
 	rules := []liveRule{
 		gameStateIsAState,
@@ -3335,6 +3457,7 @@ func exobiologyLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
 		totalCoversRows(bodyRecordRows, bodyRecordsPart),
 		exobiologyUnsoldIsSound,
 		unmatchedSalesAreSound,
+		removedByDeathsAreSound,
 		textsWhenGiven("no_record"),
 	}
 	return liveChecks(append(rules, extra...)...)
@@ -3736,9 +3859,13 @@ const (
 // engineering, in the loadout's order.
 var loadoutPlainSlots = []any{"PowerPlant", "LifeSupport", "FuelTank"}
 
-// The stored journal folder of PR1. routeStopsAhead are the systems of its
-// route after the player's, in the route's order.
-const routeFolder = "route"
+// The stored journal folder of PR1. routePlayerSystem is the system the player
+// is in, the second stop of its route; routeStopsAhead are the systems after
+// it, in the route's order.
+const (
+	routeFolder       = "route"
+	routePlayerSystem = "Orange Example"
+)
 
 var routeStopsAhead = []any{"Red Example", "Neutron Example", "Dwarf Example"}
 
@@ -3753,27 +3880,41 @@ const (
 // materials, in the order of their names.
 var materialsGrade5Encoded = []any{"adaptiveencryptors", "dataminedwake"}
 
-// The stored journal folder of CG1 and CG2, and the size of its ship's hold.
+// The stored journal folder of CG1 and CG2, the type and the id of its ship,
+// and the size of the ship's hold. The ship of the folder powerplay_cargo is of
+// the same type.
 const (
 	cargoFolder   = "cargo"
+	cargoShipType = "Type-6 Transporter"
+	cargoShipID   = 12
 	cargoCapacity = 64
 )
 
-// The stored journal folder of CG3, the code of the Powerplay goods its
-// Cargo.json lists, a code of the bundled table whose name names no Power,
-// and how many units of them. Its builder, in this package's tests, writes
-// them.
+// The stored journal folder of CG3, the id of its ship, the code of the
+// Powerplay goods its Cargo.json lists, a code of the bundled table whose name
+// names no Power, and how many units of them. Its builder, in this package's
+// tests, writes them.
 const (
 	powerplayCargoFolder = "powerplay_cargo"
+	powerplayCargoShipID = 36
 	powerplayCargoGood   = "restrictedpackage"
 	powerplayCargoUnits  = 6
 )
 
-// The stored journal folder of EN1 to EN4, and of EP3 and EP5.
-const engineersFolder = "engineers"
+// The stored journal folder of EN1 to EN5, and of EP3 and EP5, and the kind of
+// module EN5's word is read as, by its English name.
+const (
+	engineersFolder       = "engineers"
+	engineersOffersReadAs = "Shield Generator"
+)
 
-// The stored journal folder of EP1 and EP2.
-const planFolder = "plan"
+// The stored journal folder of EP1, EP2 and TR2, and the type and the id of
+// its ship.
+const (
+	planFolder   = "plan"
+	planShipType = "Asp Explorer"
+	planShipID   = 13
+)
 
 // The stored journal folder of TR1, and the symbols its check asserts: the
 // material wanted, the source of its own group a grade below it, and the
@@ -4301,6 +4442,10 @@ const (
 	// The bonus the sale line records for Bacterium Aurasus, 4 times its
 	// value; the one it records for Tussock Pennata is 0.
 	exoAurasusBonus = 4000000
+	// exoDeathBeforeAsOf is how long before the folder's last line, its
+	// third sample of Stratum Tectonicas, the death was that took out the
+	// analysis on Europa.
+	exoDeathBeforeAsOf = 48*time.Hour + 33*time.Minute
 )
 
 // exobiologyCountsFromReasons are the reasons an answer of exobiology_log
@@ -4322,6 +4467,28 @@ var exobiologySpeciesFields = []string{"genus", "species", "progress", "base_val
 // exobiology: the sale item of Tussock Pennata, whose analysis the death
 // cleared, at its value and a bonus of 0.
 var exobiologyUnmatched = map[string]any{"items": 1.0, "value_cr": float64(exoPennataValue), "bonus_cr": 0.0}
+
+// removedByDeathsIs returns a Check that requires removed_by_deaths of an
+// answer of exobiology_log to be exactly species species, of value credits in
+// all, and the time of a death before before as_of: no other property, so that
+// no value of them is not known or in doubt.
+func removedByDeathsIs(species, value float64, before time.Duration) func(map[string]any) error {
+	const field = "removed_by_deaths"
+	return func(result map[string]any) error {
+		removed, ok := result[field].(map[string]any)
+		if !ok {
+			return fmt.Errorf("the result's %s is %v, want an object", field, result[field])
+		}
+		want := map[string]any{"species": species, "base_value_cr": value, "last_death_at": removed["last_death_at"]}
+		if err := fieldsAreExactly(want)(removed); err != nil {
+			return fmt.Errorf("the result's %s: %w", field, err)
+		}
+		if err := isBeforeAsOf(result, removed["last_death_at"], before); err != nil {
+			return fmt.Errorf("the last_death_at of the result's %s %w", field, err)
+		}
+		return nil
+	}
+}
 
 // exoBody is a record of exobiology_log as a check of EX1 to EX5 asserts
 // it: the body's system and name, and no body_id; whether it was mapped; its
@@ -4672,8 +4839,8 @@ const (
 	voucherConstitution = "Sol Constitution Party"
 )
 
-// The stored journal folder of SS1 and SM1, and the made-up values and the
-// well-known public places it holds that their checks assert. Its builder,
+// The stored journal folder of SS1, SM1 and SM2, and the made-up values and
+// the well-known public places it holds that their checks assert. Its builder,
 // in this package's tests, writes the same values.
 const (
 	fleetFolder        = "fleet"
@@ -4688,6 +4855,10 @@ const (
 	// fleetDriveBlueprint is the blueprint of the engineered drive the
 	// list names.
 	fleetDriveBlueprint = "FSD_LongRange"
+	// fleetDrive and fleetScoop are the names an answer gives the stored
+	// drives and the stored fuel scoop.
+	fleetDrive = "Frame Shift Drive"
+	fleetScoop = "Fuel Scoop"
 )
 
 // The stored journal folder of SL7, EP4 and SS2, and the made-up values and

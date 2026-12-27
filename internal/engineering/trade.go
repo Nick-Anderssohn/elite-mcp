@@ -152,6 +152,12 @@ type TradeResult struct {
 	// receives most first. OptionsLeftOut counts the options past the limit.
 	Options        []TradeOption
 	OptionsLeftOut int
+	// RuledOutByPlan counts the materials that are no option with what
+	// Reserved keeps of them and would be one, for the same count and the same
+	// room, if it kept nothing. They are neither in Options nor in
+	// OptionsLeftOut. It is 0 when the trade was not worked out: when NoTrade
+	// is any reason but NoTradeNothingToPayWith.
+	RuledOutByPlan int
 	// NoTrade is why there is no option. It is empty when Options is not.
 	NoTrade NoTradeReason
 }
@@ -165,7 +171,8 @@ type TradeResult struct {
 // keeps of it, and when that cannot pay for the batches it takes the most it
 // can pay for. A source that cannot pay for one batch, or whose one batch
 // would pass the room, is no option. No option spends a material below what
-// Reserved keeps of it.
+// Reserved keeps of it. A source that is no option only because of what
+// Reserved keeps is counted in RuledOutByPlan.
 //
 // Trade changes none of its arguments, and gives the same result for the same
 // arguments.
@@ -198,8 +205,13 @@ func Trade(req TradeRequest) TradeResult {
 	}
 	var options []TradeOption
 	for _, source := range gamedata.AllMaterials() {
-		if o, ok := tradeOption(source, target, res.CountPlanned, res.Room, held[source.Symbol], kept[source.Symbol]); ok {
+		optionKeeping := func(keep int) (TradeOption, bool) {
+			return tradeOption(source, target, res.CountPlanned, res.Room, held[source.Symbol], keep)
+		}
+		if o, ok := optionKeeping(kept[source.Symbol]); ok {
 			options = append(options, o)
+		} else if _, ok := optionKeeping(0); ok {
+			res.RuledOutByPlan++
 		}
 	}
 	if len(options) == 0 {

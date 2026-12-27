@@ -2,6 +2,7 @@ package statetools
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
@@ -88,6 +89,13 @@ type planEntryInput struct {
 	Engineer string `json:"engineer,omitempty" jsonschema:"The engineer to use, by name, matched loosely. Left out, the highest-ranked unlocked engineer who offers the kind of module to target_grade is assumed."`
 	// Label is a name for the entry in the answer; empty for none.
 	Label string `json:"label,omitempty" jsonschema:"A name for the entry in the answer, at most 40 characters. Left out, the entry is named by its place and its module."`
+}
+
+// namesFittedModule says whether an entry of a typed plan names a module
+// fitted to a ship: the plan's figures are then of that ship. A plan whose
+// entries all name a kind of module uses no ship.
+func namesFittedModule(entries []planEntryInput) bool {
+	return slices.ContainsFunc(entries, func(e planEntryInput) bool { return e.FittedModule != "" })
 }
 
 // planField names a property of a typed entry, as the tool's schema names it.

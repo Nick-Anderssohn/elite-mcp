@@ -30,6 +30,10 @@
   "not_known": [],
   "powerplay_total": 6,
   "room_t": 22,
+  "ship": {
+    "id": 36,
+    "type": "Type-6 Transporter"
+  },
   "stolen_total": 0,
   "used_t": 10,
   "warnings": []

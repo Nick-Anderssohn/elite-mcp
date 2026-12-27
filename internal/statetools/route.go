@@ -22,7 +22,7 @@ const plottedRouteDescription = "Reports the route the player plotted in Elite D
 	"It is the route the game plotted, not a route the server plans; plan_route plans one. " +
 	"The star class of a stop is that of its arrival star, the star the jump to it arrives at; the system's other stars are not listed. " +
 	"A route can be from an earlier session, so the answer says when it was plotted, in plotted_at. " +
-	"Jumps left are counted from the system the player is in. When that system is not on the route, the route was plotted from elsewhere: " +
+	"Jumps left are counted from the system the player is in, which player_system names. When that system is not on the route, the route was plotted from elsewhere: " +
 	"on_route is false, no jumps left are given, and stops lists the whole route. " +
 	"stops is one page of the stops ahead, limit at a time; stops_total, page and next_page page through them. " +
 	envelopeSentences + "\n" +
@@ -40,11 +40,12 @@ type plottedRouteOutput struct {
 	HasRoute           *bool        `json:"has_route,omitempty" jsonschema:"Whether a route is plotted: false when none is, or the player cleared it. Absent when the route is not known."`
 	PlottedAt          string       `json:"plotted_at,omitempty" jsonschema:"When the game wrote the route, in UTC, RFC 3339. It writes NavRoute.json when the player plots a route in the galaxy map, so a route can be from an earlier session."`
 	Destination        *stopOutput  `json:"destination,omitempty" jsonschema:"The route's last stop."`
-	OnRoute            *bool        `json:"on_route,omitempty" jsonschema:"Whether the system the player is in is a stop of the route. False when the route was plotted from elsewhere."`
+	PlayerSystem       string       `json:"player_system,omitempty" jsonschema:"The system the player is in, as the journal last gave it, which jumps_left, distance_left_ly and scoopable_stops_left are counted from when it is on the route. Given when a route is plotted; absent and listed in not_known when the system is not known."`
+	OnRoute            *bool        `json:"on_route,omitempty" jsonschema:"Whether the system the player is in is a stop of the route. False when the route was plotted from elsewhere. Absent when that system is not known."`
 	JumpsLeft          *int         `json:"jumps_left,omitempty" jsonschema:"How many jumps are left from the player's system to the destination. Present only when on_route."`
 	DistanceLeftLY     *float64     `json:"distance_left_ly,omitempty" jsonschema:"The sum of the lengths of the jumps left, in light years. Present only when on_route."`
-	ScoopableStopsLeft *int         `json:"scoopable_stops_left,omitempty" jsonschema:"How many of the stops ahead have a star a ship can scoop fuel from: of the stops after the player's system, or of the whole route when the player is not on it."`
-	Stops              []stopOutput `json:"stops" jsonschema:"One page of the stops ahead, in the route's order: the stops after the player's system, or the whole route when the player is not on it. Empty when there is no route."`
+	ScoopableStopsLeft *int         `json:"scoopable_stops_left,omitempty" jsonschema:"How many of the stops ahead have a star a ship can scoop fuel from: of the stops after the player's system, or of the whole route when the player is not on it or their system is not known."`
+	Stops              []stopOutput `json:"stops" jsonschema:"One page of the stops ahead, in the route's order: the stops after the player's system, or the whole route when the player is not on it or their system is not known. Empty when there is no route."`
 	StopsTotal         int          `json:"stops_total" jsonschema:"How many stops ahead there are, on every page."`
 	Page               int          `json:"page" jsonschema:"This page, from 0."`
 	NextPage           *int         `json:"next_page,omitempty" jsonschema:"The page to ask for next. Absent when there are no more stops."`
@@ -60,12 +61,17 @@ type stopOutput struct {
 	JumpLY    *float64 `json:"jump_ly,omitempty" jsonschema:"The length of the jump to this stop from the one before it, in light years. Absent for the route's first stop."`
 }
 
-// routePart is the route when it is not known.
-var routePart = part{
-	name:       "route",
-	how:        "The game writes NavRoute.json when the player plots a route in the galaxy map.",
-	notWritten: "The game's NavRoute.json could not be used for now, or a login is still arriving; the warnings say which.",
-}
+// The parts of plotted_route that can be not known, and how each is worded:
+// the route, and the system the player is in, a part of its own name with the
+// place's words.
+var (
+	routePart = part{
+		name:       "route",
+		how:        "The game writes NavRoute.json when the player plots a route in the galaxy map.",
+		notWritten: "The game's NavRoute.json could not be used for now, or a login is still arriving; the warnings say which.",
+	}
+	playerSystemPart = part{name: "player_system", how: placePart.how, arriving: placePart.arriving}
+)
 
 // plottedRouteDef returns the tool's Def. The page's limits and default come
 // from commander; the default page is the first. The tool reads files on
@@ -114,7 +120,13 @@ func routeOutput(v commander.RouteView, in plottedRouteInput) plottedRouteOutput
 		out.HasRoute = ptr(true)
 		out.PlottedAt = timestamp(r.PlottedAt)
 		out.Destination = ptr(stopOut(r.Destination))
-		out.OnRoute = ptr(r.OnRoute)
+		if p := r.PlayerSystem; p.Known == commander.KnownYes {
+			out.PlayerSystem, out.OnRoute = p.System, ptr(r.OnRoute)
+		} else {
+			// Nobody knows whether the player is on the route, so on_route is
+			// left out too: false would say it was plotted from elsewhere.
+			missing = append(missing, playerSystemPart.missing(p.Known))
+		}
 		if r.OnRoute {
 			out.JumpsLeft = ptr(r.JumpsLeft)
 			out.DistanceLeftLY = ptr(round2(r.DistanceLeftLY))

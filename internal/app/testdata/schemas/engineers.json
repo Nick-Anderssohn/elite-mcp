@@ -16,7 +16,7 @@
         ]
       },
       "offers": {
-        "description": "A kind of module, such as frame shift drive or shield booster, matched loosely: only the engineers who work on it, each with the highest grade they offer on it. The word must name one kind: one several kinds share, such as limpet controller, is refused with the kinds it names.",
+        "description": "A kind of module, such as frame shift drive or shield booster, matched loosely: only the engineers who work on it, each with the highest grade they offer on it. The word must name one kind: one several kinds share, such as limpet controller, is refused with the kinds it names. offers_read_as says which kind it was read as.",
         "type": "string"
       },
       "status": {
@@ -213,6 +213,10 @@
           "null",
           "array"
         ]
+      },
+      "offers_read_as": {
+        "description": "With offers: the kind of module offers was read as, by its English name. If that is not what the user meant, call again with the kind's full name.",
+        "type": "string"
       },
       "progress_as_of": {
         "description": "When the game last wrote the full list of the player's progress with the engineers, in UTC, RFC 3339. It writes one at every login.",

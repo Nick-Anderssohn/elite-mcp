@@ -1,6 +1,6 @@
 {
   "name": "exobiology_log",
-  "description": "Lists the player's exobiology in Elite Dangerous: each body the player sampled, or mapped and found genera on, newest first, with its genera, each species sampled there, how far its sampling got, and whether it was sold and for how much; and the count and base value of the analysed species not yet sold. With bodies it checks a list of body names: each body named, mapped or not, with its genera, its species and which genera have no species analysed there, or no record. It reads the game's journal files on this PC, every one inside its look-back of 180 days, and changes nothing; it calls no outside service. counts_from says from when the log counts. A species takes three samples: the journal writes Log for the first, Sample for the second and third, and Analyse once the analysis is done, which can be minutes after the third. progress is logged, sampled_once or sampled_twice for one, two or three samples taken, analysed, or dropped: logging another species before finishing drops the unfinished one, and no journal line marks it; by the server's own rule a Log on another body drops it too. Mapping a body with the Detailed Surface Scanner gives its genera; the full spectrum scan gives only a count of biological signals, so a body that was not mapped has no genera here. Organic data is sold at Vista Genomics. A sale line names the species sold and no body or system, and one sale need not cover all unsold data: the server matches each item to the oldest unsold analysis of that species, so where one species was analysed on several bodies, which one was sold is the server's own guess. unmatched_sales counts the sale items matched to no unsold analysis, such as data analysed before the journal files read begin, or before a death the server took to lose it. The server takes a death to lose all unsold data, analysed or not finished, as Frontier's guide says of a lost ship and players report of other deaths: that is the server's assumption, and such species leave the log. Unsold data survives logging out, boarding and changing ships. base_value_cr is a species' value with no bonus, from a table bundled with the server, copied from EDDI; value_unsure, given for a value the sources dispute, says why, and a species the table lacks has none. A sale line can record a bonus on top of the value, which when not zero has been 4 times the value; what earns the bonus is not settled, so unsold counts base values only. system keeps the bodies of one system, and unsold_only the analysed species not sold and the bodies that hold one. bodies takes up to 25 names, without system or unsold_only; system and the names of bodies are matched ignoring case and extra spaces, and no_record lists each name the journal files record no sample or mapping of. A body no journal line named shows its body_id and, when a line named it, its system, and no name finds it. No journal line gives where a sample was taken. body_records is one page of the bodies, limit at a time, at most 8, each with at most 12 genera in each of its two genus lists and 10 species, and a count of any left out of each list; total, page and next_page page through them. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"bodies\": [\"Mars\", \"Titan\"]}",
+  "description": "Lists the player's exobiology in Elite Dangerous: each body the player sampled, or mapped and found genera on, newest first, with its genera, each species sampled there, how far its sampling got, and whether it was sold and for how much; and the count and base value of the analysed species not yet sold. With bodies it checks a list of body names: each body named, mapped or not, with its genera, its species and which genera have no species analysed there, or no record. It reads the game's journal files on this PC, every one inside its look-back of 180 days, and changes nothing; it calls no outside service. counts_from says from when the log counts. A species takes three samples: the journal writes Log for the first, Sample for the second and third, and Analyse once the analysis is done, which can be minutes after the third. progress is logged, sampled_once or sampled_twice for one, two or three samples taken, analysed, or dropped: logging another species before finishing drops the unfinished one, and no journal line marks it; by the server's own rule a Log on another body drops it too. Mapping a body with the Detailed Surface Scanner gives its genera; the full spectrum scan gives only a count of biological signals, so a body that was not mapped has no genera here. Organic data is sold at Vista Genomics. A sale line names the species sold and no body or system, and one sale need not cover all unsold data: the server matches each item to the oldest unsold analysis of that species, so where one species was analysed on several bodies, which one was sold is the server's own guess. unmatched_sales counts the sale items matched to no unsold analysis, such as data analysed before the journal files read begin, or before a death the server took to lose it. The server takes a death to lose all unsold data, analysed or not finished, as Frontier's guide says of a lost ship and players report of other deaths: that is the server's assumption, and such species leave the log; removed_by_deaths counts the analysed ones. Unsold data survives logging out, boarding and changing ships. base_value_cr is a species' value with no bonus, from a table bundled with the server, copied from EDDI; value_unsure, given for a value the sources dispute, says why, and a species the table lacks has none. A sale line can record a bonus on top of the value, which when not zero has been 4 times the value; what earns the bonus is not settled, so unsold counts base values only. system keeps the bodies of one system, and unsold_only the analysed species not sold and the bodies that hold one. bodies takes up to 25 names, without system or unsold_only; system and the names of bodies are matched ignoring case and extra spaces, and no_record lists each name the journal files record no sample or mapping of. A body no journal line named shows its body_id and, when a line named it, its system, and no name finds it. No journal line gives where a sample was taken. body_records is one page of the bodies, limit at a time, at most 8, each with at most 12 genera in each of its two genus lists and 10 species, and a count of any left out of each list; total, page and next_page page through them. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"bodies\": [\"Mars\", \"Titan\"]}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -273,6 +273,47 @@
         "type": [
           "null",
           "integer"
+        ]
+      },
+      "removed_by_deaths": {
+        "additionalProperties": false,
+        "description": "What the server took out of the log for a death, by its own assumption that a death loses unsold data: the analysed species not yet sold, on the bodies that system and bodies keep, on every page and whatever unsold_only. One that was sold later after all is counted in unmatched_sales too. Samples of a species not yet analysed are taken out as well and not counted. Absent when no death took out an analysed species on those bodies, and when the log is not known.",
+        "properties": {
+          "base_value_cr": {
+            "description": "Their base values added up, of those with one, in credits, with no bonus.",
+            "type": "integer"
+          },
+          "last_death_at": {
+            "description": "The time of the last death that took one of them out, in UTC, RFC 3339.",
+            "type": "string"
+          },
+          "species": {
+            "description": "How many analysed species were taken out.",
+            "type": "integer"
+          },
+          "values_not_known": {
+            "description": "How many of them have no base value, the table lacking their species. Present only above 0.",
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "values_unsure": {
+            "description": "How many of the values added are ones the sources dispute. Present only above 0.",
+            "type": [
+              "null",
+              "integer"
+            ]
+          }
+        },
+        "required": [
+          "species",
+          "base_value_cr",
+          "last_death_at"
+        ],
+        "type": [
+          "null",
+          "object"
         ]
       },
       "total": {

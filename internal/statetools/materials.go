@@ -41,9 +41,9 @@ var materialsDescription = "Reports the materials the player holds in Elite Dang
 // materialsInput is the tool's arguments.
 type materialsInput struct {
 	Names     []string `json:"names,omitempty" jsonschema:"Materials to list, each by its English name (Arsenic) or the game's symbol (arsenic), matched loosely. A material named is listed even when the player holds none. Left out, every material the player holds at least one of is listed."`
-	Category  string   `json:"category,omitempty" jsonschema:"Only materials of this category."`
-	Grade     int      `json:"grade,omitempty" jsonschema:"Only materials of this grade."`
-	AtCapOnly bool     `json:"at_cap_only,omitempty" jsonschema:"Only materials the player can hold no more of."`
+	Category  string   `json:"category,omitempty" jsonschema:"Only materials of this category. One the server's table lacks is left out; left_out_not_known counts it unless another filter rules it out."`
+	Grade     int      `json:"grade,omitempty" jsonschema:"Only materials of this grade, as the server's table gives it, a grade in doubt too. One the table lacks is left out; left_out_not_known counts it unless another filter rules it out."`
+	AtCapOnly bool     `json:"at_cap_only,omitempty" jsonschema:"Only materials the player can hold no more of. One the player holds whose cap the server does not know is left out; left_out_not_known counts it unless another filter rules it out."`
 }
 
 // materialsOutput is the tool's answer. A part that is not known is left out
@@ -53,6 +53,7 @@ type materialsOutput struct {
 	ChangesSinceList *int             `json:"changes_since_list,omitempty" jsonschema:"How many journal lines after that list the counts include: collections, discards, trades, engineering rolls and the like."`
 	Materials        []materialOutput `json:"materials" jsonschema:"The materials listed, one row each: by category in the order raw, manufactured, encoded, then by grade, then by name, those the server's table does not know last; or in the order of names. Empty when none passes the filters, or when the materials are not known."`
 	TotalKinds       int              `json:"total_kinds" jsonschema:"How many rows materials holds."`
+	LeftOutNotKnown  *int             `json:"left_out_not_known,omitempty" jsonschema:"How many materials were left out because the server does not know what category, grade or at_cap_only asks about, and nothing it knows of them rules them out: they may be what was asked for. It does not know the cap of a material whose grade is in doubt, or the category, grade and cap of one its table lacks. Present only above 0; a call without those three lists them."`
 	envelope
 }
 
@@ -225,14 +226,11 @@ func materialsOut(v commander.MaterialsView, in materialsInput, named []string) 
 				}
 			}
 		}
-		var shown []commander.MaterialHolding
-		for _, h := range candidates {
-			if keeps(h, in) {
-				shown = append(shown, h)
-				out.Materials = append(out.Materials, materialRow(h))
-			}
+		shown, leftOutNotKnown := sift(candidates, func(i int) verdict { return judgeMaterial(candidates[i], in) })
+		for _, h := range shown {
+			out.Materials = append(out.Materials, materialRow(h))
 		}
-		out.TotalKinds = len(shown)
+		out.TotalKinds, out.LeftOutNotKnown = len(shown), aboveZero(leftOutNotKnown)
 		// A copy, so that the view's own list is never changed.
 		meta.Warnings = append(slices.Clone(meta.Warnings), commander.MaterialWarnings(shown)...)
 	} else {
@@ -243,20 +241,22 @@ func materialsOut(v commander.MaterialsView, in materialsInput, named []string) 
 	return out
 }
 
-// keeps says whether a material passes the filters of in. A material the
-// table does not know has no category or grade, so a filter on either leaves
-// it out.
-func keeps(h commander.MaterialHolding, in materialsInput) bool {
-	if in.Category != "" && (!h.InTable || string(h.Material.Category) != in.Category) {
-		return false
+// judgeMaterial is what the filters of in say of a material together. A
+// material the table does not know has no category or grade, so a filter on
+// either cannot tell; a grade in doubt is the table's grade all the same.
+func judgeMaterial(h commander.MaterialHolding, in materialsInput) verdict {
+	var verdicts []verdict
+	if in.Category != "" {
+		verdicts = append(verdicts, matches(h.InTable, string(h.Material.Category) == in.Category))
 	}
-	if in.Grade != 0 && (!h.InTable || h.Material.Grade != in.Grade) {
-		return false
+	if in.Grade != 0 {
+		verdicts = append(verdicts, matches(h.InTable, h.Material.Grade == in.Grade))
 	}
-	if in.AtCapOnly && !h.AtCap {
-		return false
+	if in.AtCapOnly {
+		// One the player holds none of is at no cap, whatever its cap is.
+		verdicts = append(verdicts, matches(h.Cap.Given || h.Count <= 0, h.AtCap))
 	}
-	return true
+	return judgedBy(verdicts...)
 }
 
 // materialRow maps one material to its row.

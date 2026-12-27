@@ -73,6 +73,7 @@ func startFailure(err error) *search.RouteStartError {
 	var status *upstream.StatusError
 	if errors.As(err, &status) {
 		start.Problem, start.Status = search.StartRefused, status.Code
+		start.RetryLater = status.Code == statusTooManyRequests
 	}
 	return start
 }

@@ -325,17 +325,13 @@ func busyText(e *search.RouteBusyError) string {
 		"Try again in a few seconds."
 }
 
-// statusLimited is the HTTP status by which the source says it is limiting
-// requests.
-const statusLimited = 429
-
 // startText is the text of a start that gave no plot. Only a lost answer
 // leaves open whether a plot runs.
 func startText(e *search.RouteStartError) string {
 	switch {
 	case e.Problem == search.StartNeverLeft:
 		return sourceName + " could not be reached, and nothing is being plotted. Try again shortly."
-	case e.Problem == search.StartRefused && e.Status == statusLimited:
+	case e.Problem == search.StartRefused && e.RetryLater:
 		return fmt.Sprintf("%s is limiting requests (HTTP status %d), and nothing is being plotted. Try again shortly.", sourceName, e.Status)
 	case e.Problem == search.StartRefused:
 		return fmt.Sprintf("%s refused to plot this route, with HTTP status %d, and nothing is being plotted. "+

@@ -841,7 +841,7 @@ func TestRouteErrorWording(t *testing.T) {
 		{"the_start_lost", &search.RouteStartError{Problem: search.StartLost}, []string{"may be plotting it", "Make the same call again, which gives the same plot"}, []string{nothing}},
 		{"the_start_never_left", &search.RouteStartError{Problem: search.StartNeverLeft}, []string{"could not be reached", nothing}, nil},
 		{"the_start_refused", &search.RouteStartError{Problem: search.StartRefused, Status: 400}, []string{"HTTP status 400", nothing}, []string{"format"}},
-		{"the_start_limited", &search.RouteStartError{Problem: search.StartRefused, Status: 429}, []string{"429", "limiting requests", nothing, "shortly"}, []string{"format"}},
+		{"the_start_limited", &search.RouteStartError{Problem: search.StartRefused, Status: 429, RetryLater: true}, []string{"429", "limiting requests", nothing, "shortly"}, []string{"format"}},
 		{"no_such_plot", ofAPlot(search.ErrNoSuchPlot), []string{plotID, "Check the id", "ask for the route again"}, nil},
 		{"no_answer_on_a_plot", ofAPlot(&search.SourceUnavailableError{RetryLater: true}), []string{plotID, "stays good", "shortly"}, nil},
 		{"too_large_an_answer", ofAPlot(&search.SourceUnavailableError{}), []string{plotID, "too large"}, []string{"shortly"}},

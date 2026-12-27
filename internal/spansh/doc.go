@@ -396,10 +396,11 @@
 // A start is sent once. The answer, 202, holds the id of the job in `job`. What
 // a failed start means is `upstream.MayHaveTaken`'s to say, and `startFailure`
 // makes a `*search.RouteStartError` of it: it never left; it was refused, with
-// the status of any 4xx, a 429 among them; or, for everything else, its answer
-// was lost and Spansh may be plotting. An answer with no `job`, or with one that
-// is not a `search.ValidPlotID`, is a lost one. No failed start is a contract
-// error, so none says that Spansh's format changed.
+// the status of any 4xx, a 429 among them, which alone sets `RetryLater`; or,
+// for everything else, its answer was lost and Spansh may be plotting. An answer
+// with no `job`, or with one that is not a `search.ValidPlotID`, is a lost one.
+// No failed start is a contract error, so none says that Spansh's format
+// changed.
 //
 // The question is `GET /api/results/<id>`, the id one escaped part of the path,
 // and only a `search.ValidPlotID` is ever asked after. It is retried as every

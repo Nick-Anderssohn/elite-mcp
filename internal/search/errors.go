@@ -310,8 +310,11 @@ func AllRouteStartProblems() []RouteStartProblem {
 // same request may be made again, and any other is refused for a while.
 type RouteStartError struct {
 	Problem RouteStartProblem
-	Status  int   // the HTTP status of a StartRefused, and 0 otherwise
-	Err     error // the cause, if any
+	Status  int // the HTTP status of a StartRefused, and 0 otherwise
+	// RetryLater says of a StartRefused that the source is limiting requests,
+	// so that the same start may succeed later.
+	RetryLater bool
+	Err        error // the cause, if any
 }
 
 func (e *RouteStartError) Error() string {

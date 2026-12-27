@@ -187,13 +187,14 @@ func TestRouteStartFailures(t *testing.T) {
 		answer spanshtest.Answer
 		want   search.RouteStartProblem
 		status int
+		later  bool
 	}{
-		"400":                  {spanshtest.Answer{Status: 400}, search.StartRefused, 400},
-		"429":                  {spanshtest.Answer{Status: 429}, search.StartRefused, 429},
-		"503":                  {spanshtest.Answer{Status: 503}, search.StartLost, 0},
-		"no_job":               {file(202, "route_starts/without_job.json"), search.StartLost, 0},
-		"a_job_with_a_slash":   {file(202, "route_starts/job_with_slash.json"), search.StartLost, 0},
-		"an_answer_of_no_body": {spanshtest.Answer{Status: 202}, search.StartLost, 0},
+		"400":                  {spanshtest.Answer{Status: 400}, search.StartRefused, 400, false},
+		"429":                  {spanshtest.Answer{Status: 429}, search.StartRefused, 429, true},
+		"503":                  {spanshtest.Answer{Status: 503}, search.StartLost, 0, false},
+		"no_job":               {file(202, "route_starts/without_job.json"), search.StartLost, 0, false},
+		"a_job_with_a_slash":   {file(202, "route_starts/job_with_slash.json"), search.StartLost, 0, false},
+		"an_answer_of_no_body": {spanshtest.Answer{Status: 202}, search.StartLost, 0, false},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -203,6 +204,9 @@ func TestRouteStartFailures(t *testing.T) {
 			start := asStart(t, err)
 			if id != "" || start.Problem != c.want || start.Status != c.status {
 				t.Errorf("id %q, problem %q, status %d; want none, %q and %d", id, start.Problem, start.Status, c.want, c.status)
+			}
+			if start.RetryLater != c.later {
+				t.Errorf("RetryLater = %t, want %t", start.RetryLater, c.later)
 			}
 			if n := r.srv.Requests(); n != 1 {
 				t.Errorf("%d requests sent, want 1", n)

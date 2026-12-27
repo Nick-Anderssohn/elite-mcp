@@ -275,7 +275,21 @@ func TestCompleteRouteShip(t *testing.T) {
 		{name: "S32 a maximum fuel of the drive's own", named: &drive5ASCO, ship: shipS(ownMaxFuel),
 			want: completeS(63.712, 58.690, func(r *search.RouteShip) { r.MaxFuelPerJump = ofShip(5.72) })},
 
-		// Cases beyond the numbered ones.
+		// Cases beyond the numbered ones. The first four hold a typed figure
+		// before the one it competes with, of the ship or of a drive.
+		{name: "optimal mass alone", typed: search.TypedFigures{OptimalMass: ptr(1000.0)}, ship: shipS(),
+			want: completeS(38.971, 36.251, func(r *search.RouteShip) { r.OptimalMass = typed(1000) })},
+		{name: "neutron factor alone", typed: search.TypedFigures{NeutronFactor: ptr(6.0)}, ship: shipS(),
+			want: completeS(61.747, 56.851, func(r *search.RouteShip) { r.NeutronFactor = typed(6) })},
+		{name: "a drive named, its constants typed as others", typed: typedF(func(f *search.TypedFigures) {
+			f.FuelPower, f.FuelMultiplier, f.NeutronFactor = ptr(2.6), ptr(0.012), ptr(6.0)
+		}), named: &drive5ASCO, want: completeF(30, 28.975, func(r *search.RouteShip) {
+			// The drive keeps its name, and gives the maximum fuel.
+			r.Drive, r.OptimalMass = "5A SCO", workedOut(886.224)
+			r.FuelPower, r.FuelMultiplier, r.NeutronFactor = typed(2.6), typed(0.012), typed(6)
+		})},
+		{name: "own drive named, another fuel power typed", typed: search.TypedFigures{FuelPower: ptr(2.6)}, named: &drive5ASCO, ship: shipS(),
+			faults: missing(search.ReasonAnotherDrive, either)},
 		{name: "the own drive rests on one source", ship: shipS(func(s *search.PlayerShip) {
 			drive := drive5ASCO
 			drive.MaxFuelOneSource = true

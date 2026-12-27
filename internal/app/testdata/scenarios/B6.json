@@ -148,6 +148,7 @@
               "mineral": "Grandidierite"
             }
           ],
+          "hotspots_omitted": 1,
           "name": "Barnard's Star 6 B Ring",
           "type": "icy"
         }
@@ -296,6 +297,7 @@
               "mineral": "Low Temperature Diamonds"
             }
           ],
+          "hotspots_omitted": 1,
           "name": "WISE 1506+7027 2 A Ring",
           "type": "icy"
         }

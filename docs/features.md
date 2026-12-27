@@ -48,7 +48,7 @@ Every field that a row of `find_stations`, `find_commodity_markets`, `find_ships
 | `find_systems` | `conflict_progress.percent` | Spansh cannot: a search by conflict progress gives the same answer as one without. |
 | `find_commodity_markets` | `home_rare_goods_omitted` | The server's own: a count of what the row leaves out. |
 | `find_ships_and_modules` | `modules_omitted` | The server's own: a count of what the row leaves out. |
-| `find_bodies` | `rings_omitted` | The server's own: a count of what the row leaves out. |
+| `find_bodies` | `rings_omitted`, `rings.hotspots_omitted` | The server's own: a count of what the row leaves out. |
 | `find_systems` | `factions_omitted`, `powers_omitted`, `conflict_progress_omitted` | The server's own: a count of what the row leaves out. |
 | `find_stations`, `find_commodity_markets`, `find_ships_and_modules`, `find_systems` | `sort_value` | The sort's own: what the row was sorted by, shown only because the search sorted by it. |
 

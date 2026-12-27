@@ -516,6 +516,18 @@
 // as an error. An empty answer of a search by genus suggests allowing more
 // genera or leaving them out.
 //
+// A body row shows `rings` only when the call gives `ring_types` or
+// `ring_hotspots`, and what a ring lists is the service's to say
+// (`search.Ring.HotspotsOmitted`): with `ring_hotspots` the hotspots of the
+// minerals asked for alone, and with `ring_types` alone its most numerous kinds,
+// at most `search.MaxRingHotspots`, in the service's order, with
+// `hotspots_omitted`, how many more kinds Spansh lists, absent for none. Spansh
+// does not tell a ring with no hotspots from one nobody reported any for, so the
+// texts never let "not listed" be read as "none there": that of `hotspots` says
+// what its absence means in each of the two cases, and that of `signals` that
+// Spansh can list kinds the row does not. `TestRingHotspots` holds the ring and
+// the texts.
+//
 // # A star's class
 //
 // `find_stars` takes `spectral_class` and `luminosity_class`, lists of at most

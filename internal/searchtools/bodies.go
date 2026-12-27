@@ -67,7 +67,7 @@ type findBodiesInput struct {
 	Signals      []signalArg       `json:"signals,omitempty" jsonschema:"Kinds of surface signal the body must have; it must have every one."`
 	Genera       []search.Genus    `json:"genera,omitempty" jsonschema:"Genera of organic life; several mean any: the body must have one of them. Each is a genus's English name as exobiology_log gives it, in lower case with _ for a space, for example bacterium for Bacterium and brain_trees for Brain Trees; the server sends Spansh its own name for each. Radicoida is not among them: Spansh's list of genera has no name for it. A search by genus finds only bodies whose genera players have reported to Spansh, and never a body with no genera reported."`
 	RingHotspots []hotspotArg      `json:"ring_hotspots,omitempty" jsonschema:"Minerals the body's rings must have hotspots of; it must have every one. Each mineral's min_count must be met in one ring."`
-	RingTypes    []search.RingType `json:"ring_types,omitempty" jsonschema:"Types of ring; the body must have a ring of one of them."`
+	RingTypes    []search.RingType `json:"ring_types,omitempty" jsonschema:"Types of ring; the body must have a ring of one of them. Without ring_hotspots, each ring a row lists shows its hotspots, the most numerous kinds first."`
 	MaxGravityG  float64           `json:"max_gravity_g,omitempty" jsonschema:"Greatest surface gravity, in g. No limit when absent."`
 	MaxArrivalLS float64           `json:"max_arrival_ls,omitempty" jsonschema:"Greatest distance of the body from the arrival star, in light seconds. No limit when absent."`
 	Volcanism    []string          `json:"volcanism,omitempty" jsonschema:"Kinds of volcanism; the body must have one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example Major Water Geysers or No volcanism."`
@@ -139,9 +139,9 @@ type bodyRow struct {
 	Volcanism    string         `json:"volcanism,omitempty" jsonschema:"Spansh's name for the body's volcanism, for example Minor Water Geysers or No volcanism. Absent when Spansh has none recorded."`
 	Atmosphere   string         `json:"atmosphere,omitempty" jsonschema:"Spansh's name for the body's atmosphere, for example Thin Ammonia or No atmosphere. Absent when Spansh gives none."`
 	Materials    []shareOut     `json:"materials,omitempty" jsonschema:"The body's share of each material asked for, in alphabetical order. Absent when no material was asked for."`
-	Signals      []signalOut    `json:"signals,omitempty" jsonschema:"The body's surface signals of each kind. Absent when it has none."`
+	Signals      []signalOut    `json:"signals,omitempty" jsonschema:"The body's surface signals of each kind the input's signals can name. Absent when Spansh lists none of those kinds; it can still list others."`
 	Genera       []search.Genus `json:"genera,omitempty" jsonschema:"The body's genera of organic life that Spansh lists, each by its name in the input's genera. Present only when the search asked for genera or for biological signals, and Spansh lists a genus this server knows for the body."`
-	Rings        []ringOut      `json:"rings,omitempty" jsonschema:"The body's rings that answer the search, each with only the hotspots of the minerals asked for. Absent when neither ring types nor hotspots were asked for."`
+	Rings        []ringOut      `json:"rings,omitempty" jsonschema:"The body's rings that answer the search. Absent when neither ring types nor hotspots were asked for."`
 	RingsOmitted int            `json:"rings_omitted,omitempty" jsonschema:"How many more of the body's rings answer the search, left out to keep the answer short. Absent when none was left out."`
 	UpdatedAt    string         `json:"updated_at" jsonschema:"When the body's data was last reported, in UTC (RFC 3339)."`
 	AgeDays      *int64         `json:"age_days,omitempty" jsonschema:"Whole days since updated_at. Absent when updated_at lies more than five minutes in the future: the age is then unknown."`
@@ -164,11 +164,14 @@ type signalOut struct {
 	Count int               `json:"count"`
 }
 
-// ringOut is one of a body's rings.
+// ringOut is one of a body's rings. What it lists of its hotspots depends on
+// whether the call named minerals, and is the service's to say
+// (search.Ring.HotspotsOmitted); the texts say both cases.
 type ringOut struct {
-	Name     string            `json:"name"`
-	Type     search.RingType   `json:"type,omitempty" jsonschema:"The type of ring, as the input's ring_types name it. Absent when Spansh names a type this server does not know."`
-	Hotspots []hotspotCountOut `json:"hotspots,omitempty" jsonschema:"The ring's hotspots of the minerals asked for. Absent when it has none."`
+	Name            string            `json:"name"`
+	Type            search.RingType   `json:"type,omitempty" jsonschema:"The type of ring, as the input's ring_types name it. Absent when Spansh names a type this server does not know."`
+	Hotspots        []hotspotCountOut `json:"hotspots,omitempty" jsonschema:"With ring_hotspots: the ring's hotspots of the minerals asked for and of no other; absent when Spansh lists none of those for the ring, which can have others. Without ring_hotspots: the ring's hotspots, at most 4 kinds, the most numerous first; absent when Spansh lists none at all for the ring, which does not mean that the ring has none."`
+	HotspotsOmitted int               `json:"hotspots_omitted,omitempty" jsonschema:"How many more kinds of hotspot Spansh lists for the ring, left out to keep the answer short. Absent when none was left out. Not given with ring_hotspots, when the ring can have kinds that hotspots does not list."`
 }
 
 // hotspotCountOut is how many hotspots of one mineral a ring has.
@@ -391,7 +394,7 @@ func bodyRowOf(b search.Body, materials, rings bool, minimums []float64, maxGrav
 	row.Genera = slices.Clone(b.Genera)
 	if rings {
 		for _, r := range b.Rings {
-			ring := ringOut{Name: r.Name, Type: r.Type}
+			ring := ringOut{Name: r.Name, Type: r.Type, HotspotsOmitted: r.HotspotsOmitted}
 			for _, h := range r.Hotspots {
 				ring.Hotspots = append(ring.Hotspots, hotspotCountOut{Mineral: h.Mineral, Count: h.Count})
 			}

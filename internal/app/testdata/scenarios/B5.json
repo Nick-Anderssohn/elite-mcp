@@ -28,6 +28,7 @@
               "mineral": "Low Temperature Diamonds"
             }
           ],
+          "hotspots_omitted": 2,
           "name": "Lopu Maris 2 B Ring",
           "type": "icy"
         }
@@ -100,6 +101,7 @@
               "mineral": "Bromellite"
             }
           ],
+          "hotspots_omitted": 1,
           "name": "Lopu Maris 4 A Ring",
           "type": "icy"
         }
@@ -145,6 +147,7 @@
               "mineral": "Bromellite"
             }
           ],
+          "hotspots_omitted": 2,
           "name": "LP 525-39 A 1 B Ring",
           "type": "icy"
         }
@@ -216,6 +219,7 @@
               "mineral": "Void Opal"
             }
           ],
+          "hotspots_omitted": 1,
           "name": "LP 525-39 A 4 B Ring",
           "type": "icy"
         }
@@ -362,6 +366,7 @@
               "mineral": "Low Temperature Diamonds"
             }
           ],
+          "hotspots_omitted": 1,
           "name": "LP 658-33 4 B Ring",
           "type": "icy"
         }

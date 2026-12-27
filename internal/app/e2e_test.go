@@ -752,6 +752,26 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"ships_carrier_access_without_carriers", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "carrier_docking_access": []string{"all"}})},
 		{"stations_carrier_access_unknown_word", "", map[string]any{"reference_system": "Sol", "include_fleet_carriers": true, "carrier_docking_access": []string{"Squadron Friends"}}},
 		{"stations_carrier_access_not_a_list", "", map[string]any{"reference_system": "Sol", "include_fleet_carriers": true, "carrier_docking_access": "all"}},
+		// The order and the visit limits of the station searches: the schema
+		// refuses an order of another search, one that needs a commodity in a
+		// tool that takes none, and an end below 0; the tool the two a rare
+		// goods search has no figure for; and the domain the rest.
+		{"stations_sort_by_without_sort_direction", "", map[string]any{"reference_system": "Sol", "sort_by": "visits_6h"}},
+		{"stations_sort_by_price", "", map[string]any{"reference_system": "Sol", "sort_by": "price"}},
+		{"stations_sort_by_of_systems", "", map[string]any{"reference_system": "Sol", "sort_by": "population", "sort_direction": "descending"}},
+		{"stations_sort_by_economy_share_without_sort_name", "", map[string]any{"reference_system": "Sol", "sort_by": "economy_share", "sort_direction": "descending"}},
+		{"stations_sort_name_without_sort_by", "", map[string]any{"reference_system": "Sol", "sort_name": "Refinery"}},
+		{"stations_visits_without_an_end", "", map[string]any{"reference_system": "Sol", "visits": []any{map[string]any{"figure": "visits_6h"}}}},
+		{"stations_visits_unknown_figure", "", map[string]any{"reference_system": "Sol", "visits": []any{map[string]any{"figure": "visits_1h", "min": 1}}}},
+		{"market_sort_by_quantity_without_sort_direction", "find_commodity_markets", market(map[string]any{"sort_by": "quantity"})},
+		{"market_rare_goods_by_quantity", "find_commodity_markets", rareGoods(map[string]any{"sort_by": "quantity", "sort_direction": "descending"})},
+		{"market_visits_least_above_most", "find_commodity_markets", market(map[string]any{"visits": []any{map[string]any{"figure": "visits_6h", "min": 20, "max": 5}}})},
+		{"rare_goods_visits_below_0", "find_commodity_markets", rareGoods(map[string]any{"visits": []any{map[string]any{"figure": "visits_6h", "min": -1}}})},
+		{"ships_sort_name_beside_another_order", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "sort_by": "name", "sort_direction": "ascending", "sort_name": "Refinery"})},
+		{"ships_visits_figure_twice", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"},
+			"visits": []any{map[string]any{"figure": "visits_6h", "min": 5}, map[string]any{"figure": "visits_6h", "max": 20}}})},
+		{"ships_visits_fraction_of_a_count", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "visits": []any{map[string]any{"figure": "visits_6h", "max": 1.5}}})},
+		{"station_market_sort_by", marketTool, stationMarket(map[string]any{"sort_by": "distance"})},
 		{"station_market_carrier_access", marketTool, stationMarket(map[string]any{"include_fleet_carriers": true, "carrier_docking_access": []string{"all"}})},
 		{"system_factions_system_not_a_string", "system_factions", map[string]any{"system": 5}},
 		{"system_factions_unknown_property", "system_factions", map[string]any{"system": "Sol", "limit": 5}},

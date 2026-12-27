@@ -80,7 +80,12 @@
 // the schema texts of `plan_route` to `gamedata`'s tables.
 //
 // A call for a route waits for its plot through `Options.Clock`'s Sleep, by
-// `search.WithWait`, so no in-process test waits.
+// `search.WithWait`, so no in-process test waits. The end-to-end tests in
+// `route_e2e_test.go` ask on the recorded set of the scenario RT1, and none on a
+// plot of its own: they hold that what a route for the player's ship sends
+// names nothing of the ship, that one start is sent however a route is
+// collected or a second one asked for, that no log line holds anything of a
+// call, and what the journals leave unknown of a ship.
 //
 // The HTTP caller sends `buildinfo.UserAgent`, which `TestSearchSendsUserAgent`
 // holds for every request of a search.

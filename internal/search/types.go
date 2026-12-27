@@ -217,6 +217,18 @@ const (
 	// of the game but the Mk II one.
 	DefaultNeutronFactor = 4
 
+	// DefaultRouteStops is how many stops of a route a page holds when a query
+	// gives no limit, and MaxRouteStops the most it may ask for.
+	DefaultRouteStops = 25
+	MaxRouteStops     = 100
+	// DefaultRouteStyle is the style of a route when a query gives none.
+	DefaultRouteStyle = StyleBeam
+	// MaxPlotIDChars is the most characters of a plot's id (ValidPlotID).
+	MaxPlotIDChars = 100
+	// MaxRouteReasonChars is the most characters kept of a source's word for
+	// why it found no route (NoRouteError).
+	MaxRouteReasonChars = 200
+
 	// MaxUnmappedValues and MaxUnmappedValueChars bound a page's notes of the
 	// values a source's list holds that its mapping lacks (UnmappedNote), so
 	// that an answer stays small however many such values a list gains.

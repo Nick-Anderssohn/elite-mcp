@@ -400,13 +400,59 @@ func CompleteRouteShip(typed TypedFigures, named *Drive, ship *PlayerShip) (Rout
 		}
 		r.OptimalMass = SourcedFigure{tonnes, OriginTypedRange}
 	}
-	var okMax, okFull bool
-	r.MaxRange, okMax = jumprange.Max(r.jumpShip())
-	r.FullTankRange, okFull = jumprange.FullTank(r.jumpShip(), float64(r.Cargo.Tonnes))
-	if !okMax || !okFull {
+	if !r.workOutRanges() {
 		return RouteShip{}, errUnusableShip
 	}
 	return r, nil
+}
+
+// workOutRanges fills in the two ranges from the figures, and reports whether
+// the figures give them.
+func (r *RouteShip) workOutRanges() bool {
+	var okMax, okFull bool
+	r.MaxRange, okMax = jumprange.Max(r.jumpShip())
+	r.FullTankRange, okFull = jumprange.FullTank(r.jumpShip(), float64(r.Cargo.Tonnes))
+	return okMax && okFull
+}
+
+// longestJump is the longest jump the ship can make with its cargo and no
+// boost, which is with fuel for that one jump alone in the tank; ok is false
+// when the figures give none. A route's least number of jumps rests on it: on
+// a full tank a ship jumps less far than later on the way.
+func (r RouteShip) longestJump() (ly float64, ok bool) {
+	fuel := min(r.MaxFuelPerJump.Value, r.MainTank.Value)
+	return jumprange.Range(r.jumpShip(), float64(r.Cargo.Tonnes), fuel)
+}
+
+// figures are the ship's figures without their origins.
+func (r RouteShip) figures() RouteFigures {
+	return RouteFigures{
+		UnladenMass:    r.UnladenMass.Value,
+		MainTank:       r.MainTank.Value,
+		OptimalMass:    r.OptimalMass.Value,
+		MaxFuelPerJump: r.MaxFuelPerJump.Value,
+		FuelPower:      r.FuelPower.Value,
+		FuelMultiplier: r.FuelMultiplier.Value,
+		BoosterBonus:   r.BoosterBonus.Value,
+		NeutronFactor:  r.NeutronFactor.Value,
+		Cargo:          r.Cargo.Tonnes,
+	}
+}
+
+// ship is the ship of the figures, with no origin and no range: figures turned
+// round.
+func (f RouteFigures) ship() RouteShip {
+	return RouteShip{
+		UnladenMass:    SourcedFigure{Value: f.UnladenMass},
+		MainTank:       SourcedFigure{Value: f.MainTank},
+		OptimalMass:    SourcedFigure{Value: f.OptimalMass},
+		MaxFuelPerJump: SourcedFigure{Value: f.MaxFuelPerJump},
+		FuelPower:      SourcedFigure{Value: f.FuelPower},
+		FuelMultiplier: SourcedFigure{Value: f.FuelMultiplier},
+		BoosterBonus:   SourcedFigure{Value: f.BoosterBonus},
+		NeutronFactor:  SourcedFigure{Value: f.NeutronFactor},
+		Cargo:          SourcedCargo{Tonnes: f.Cargo},
+	}
 }
 
 // errUnusableShip reports values of a drive or a ship that give no range. No

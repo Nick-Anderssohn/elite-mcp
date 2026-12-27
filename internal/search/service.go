@@ -130,16 +130,33 @@ type Source interface {
 	// Names returns every name in the source's list for v, in the source's
 	// own spelling. The caller may change the slice.
 	Names(ctx context.Context, v OpenVocabulary) ([]string, error)
+	// StartRoute asks the source to plot a route, and returns the plot's id.
+	// It sends the request once: it must never send it again by itself, since
+	// a request without an answer may be one the source is plotting. An error
+	// is a *RouteStartError that says which of its problems it is; Service
+	// takes any other, and an id that is not a ValidPlotID, for StartLost.
+	StartRoute(ctx context.Context, r RouteRequest) (id string, err error)
+	// RoutePlot asks after the plot of id, which is a ValidPlotID, once, and
+	// does not wait for it to end. It decides PlotNoRoute before it reads any
+	// stop, and gives a finished route with every stop and its whole echo. An
+	// id the source does not know is PlotNotKnown, and no error.
+	RoutePlot(ctx context.Context, id string) (RoutePlot, error)
 }
 
 // Service runs searches through a Source. Every search takes the same steps,
-// so no caller can skip one and no source has to remember them.
+// so no caller can skip one and no source has to remember them. It is safe for
+// concurrent use, and keeps nothing between calls but which routes are being
+// plotted.
 type Service struct {
 	src Source
 	now func() time.Time // the clock a freshness window is cut from
 	// writeOutModule writes out the abbreviations in a typed module name, or
 	// is nil when the service was given none (see WithModuleAbbreviations).
 	writeOutModule func(name string) (written string, changed bool)
+	// wait is how a call waits before it asks after a plot again (see
+	// WithWait), and plots the record of the plots that run.
+	wait  func(ctx context.Context, d time.Duration) error
+	plots routePlots
 }
 
 // Option sets something of a Service that NewService's two arguments do not.
@@ -155,13 +172,24 @@ func WithModuleAbbreviations(write func(name string) (written string, changed bo
 	return func(s *Service) { s.writeOutModule = write }
 }
 
+// WithWait gives the service the function a call waits by before it asks after
+// a plot again: for d, or until ctx ends, whose error it then returns. A nil
+// wait, and a service without this option, waits on the real clock.
+func WithWait(wait func(ctx context.Context, d time.Duration) error) Option {
+	return func(s *Service) {
+		if wait != nil {
+			s.wait = wait
+		}
+	}
+}
+
 // NewService returns a Service over src. A nil now means time.Now. opts are
 // applied in order.
 func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 	if now == nil {
 		now = time.Now
 	}
-	s := &Service{src: src, now: now}
+	s := &Service{src: src, now: now, wait: realWait}
 	for _, opt := range opts {
 		opt(s)
 	}

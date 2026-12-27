@@ -339,6 +339,16 @@ func (s *querySource) Stars(_ context.Context, q search.StarQuery) (search.StarP
 	return search.StarPage{}, nil
 }
 
+// StartRoute takes no route: no test plots one through a querySource.
+func (s *querySource) StartRoute(context.Context, search.RouteRequest) (string, error) {
+	return "", &search.RouteStartError{Problem: search.StartNeverLeft}
+}
+
+// RoutePlot knows no plot.
+func (s *querySource) RoutePlot(context.Context, string) (search.RoutePlot, error) {
+	return search.RoutePlot{State: search.PlotNotKnown}, nil
+}
+
 // recordedSource is a querySource whose names are the recorded lists.
 func recordedSource(t testing.TB) *querySource {
 	t.Helper()

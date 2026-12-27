@@ -1,6 +1,7 @@
 package search
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -56,14 +57,19 @@ const (
 	ProblemLeastAboveMost Problem = "least_above_most"
 	// ProblemNeedsOther: a field narrows what another asks for, and the query
 	// does not ask for it. It is reported for StationQuery.MaxShipPrice
-	// without Ships and for StationQuery.RareGood without HomeRareGoods; Other
-	// is the field that is missing.
+	// without Ships, for StationQuery.RareGood without HomeRareGoods, for
+	// RouteQuery.InjectionGrade without Injections and for
+	// RouteQuery.AlreadySupercharged without UseNeutronStars; Other is the
+	// field that is missing.
 	ProblemNeedsOther Problem = "needs_other"
 	// ProblemOnlyAlone: a value of a list can only be given alone, and the
 	// list holds others. It is reported for AllegianceIndependent in
 	// StationQuery.Allegiances, which a source cannot ask for beside another;
 	// Value is that value.
 	ProblemOnlyAlone Problem = "only_alone"
+	// ProblemNotAnID: a text cannot be an id of the kind asked for. It is
+	// reported for RoutePlotQuery.PlotID (see ValidPlotID).
+	ProblemNotAnID Problem = "not_an_id"
 )
 
 // InvalidQueryError reports that the query itself is wrong.
@@ -255,3 +261,149 @@ func (e *SourceValueMissingError) Error() string { return e.SourceContractError.
 
 // Unwrap returns the embedded SourceContractError.
 func (e *SourceValueMissingError) Unwrap() error { return &e.SourceContractError }
+
+// The errors of a route. Their Error methods leave out the plot's id, the
+// systems and the figures, which must not reach a log; the fields hold them.
+
+// MinFuelError reports a least fuel to keep that is not below what the main
+// tank of the ship holds, so that no fuel is left to jump with. Nothing was
+// sent.
+type MinFuelError struct {
+	MinFuelLeft int     // as asked, in tonnes
+	MainTank    float64 // of the ship, in tonnes
+}
+
+func (e *MinFuelError) Error() string {
+	return "the least fuel to keep is not below what the main tank holds"
+}
+
+// SameSystemError reports a route that starts and ends in the same system. No
+// plot was started.
+type SameSystemError struct {
+	Name string // the system's canonical name
+}
+
+func (e *SameSystemError) Error() string { return "the route starts and ends in the same system" }
+
+// RouteStartProblem says why a start gave no plot. It is a closed set.
+type RouteStartProblem string
+
+// The problems, in the order AllRouteStartProblems returns them.
+const (
+	// StartNeverLeft: the request never reached the source, so nothing is
+	// being plotted.
+	StartNeverLeft RouteStartProblem = "never_left"
+	// StartRefused: the source refused it, so nothing is being plotted.
+	StartRefused RouteStartProblem = "refused"
+	// StartLost: it was sent, and no usable answer came, so the source may be
+	// plotting it.
+	StartLost RouteStartProblem = "lost"
+)
+
+// AllRouteStartProblems returns every RouteStartProblem in a fixed order. Each
+// call returns a new slice.
+func AllRouteStartProblems() []RouteStartProblem {
+	return []RouteStartProblem{StartNeverLeft, StartRefused, StartLost}
+}
+
+// RouteStartError reports that a start gave no plot. After a StartLost the
+// same request may be made again, and any other is refused for a while.
+type RouteStartError struct {
+	Problem RouteStartProblem
+	Status  int   // the HTTP status of a StartRefused, and 0 otherwise
+	Err     error // the cause, if any
+}
+
+func (e *RouteStartError) Error() string {
+	text := "no plot was started: " + string(e.Problem)
+	if e.Status != 0 {
+		text += fmt.Sprintf(" with HTTP status %d", e.Status)
+	}
+	if e.Err != nil {
+		text += ": " + e.Err.Error()
+	}
+	return text
+}
+
+func (e *RouteStartError) Unwrap() error { return e.Err }
+
+// asStartError returns the *RouteStartError in err, and whether there is one.
+func asStartError(err error) (*RouteStartError, bool) {
+	var e *RouteStartError
+	ok := errors.As(err, &e)
+	return e, ok
+}
+
+// RouteBusyReason says what holds a new route back. It is a closed set.
+type RouteBusyReason string
+
+// The reasons, in the order AllRouteBusyReasons returns them.
+const (
+	// BusyRunning: another route is being plotted. The source was asked, and
+	// did not say that it has ended.
+	BusyRunning RouteBusyReason = "running"
+	// BusyStarting: a start has no answer yet. It can be the same route's,
+	// when the call's time ended before that answer came.
+	BusyStarting RouteBusyReason = "starting"
+	// BusyLost: the answer to the start of another route was lost a short
+	// while ago, and the source may be plotting it.
+	BusyLost RouteBusyReason = "lost"
+)
+
+// AllRouteBusyReasons returns every RouteBusyReason in a fixed order. Each
+// call returns a new slice.
+func AllRouteBusyReasons() []RouteBusyReason {
+	return []RouteBusyReason{BusyRunning, BusyStarting, BusyLost}
+}
+
+// RouteBusyError reports that a route was not started because one plot is
+// asked for at a time.
+type RouteBusyError struct {
+	Reason RouteBusyReason
+	PlotID string // of the route in the way, for BusyRunning
+	// From and To name the systems of the route in the way. Each is empty when
+	// it is not known, which it can be for BusyRunning alone.
+	From, To string
+}
+
+func (e *RouteBusyError) Error() string {
+	return "no plot was started: another is in the way (" + string(e.Reason) + ")"
+}
+
+// PlotError is every error of a call about a plot the source has given an id
+// for. Err says what is wrong: ErrNoSuchPlot; a *NoRouteError; a
+// *SourceUnavailableError, when the source did not answer; a
+// *SourceContractError, when its answer cannot be read or fails the check; or
+// another error of the source's.
+type PlotError struct {
+	PlotID string
+	Err    error
+}
+
+func (e *PlotError) Error() string { return "a plotted route: " + e.Err.Error() }
+
+func (e *PlotError) Unwrap() error { return e.Err }
+
+// ErrNoSuchPlot reports that the source knows no plot of the id. It comes
+// inside a *PlotError.
+var ErrNoSuchPlot = errors.New("the source knows no such plot")
+
+// NoRouteError reports that a plot ended without a route. It comes inside a
+// *PlotError. Nothing of a partial route is in it.
+type NoRouteError struct {
+	// From and To name the two systems asked for. Each is empty when the
+	// source's echo does not name it.
+	From, To string
+	// Reason is the source's own word for why, at most MaxRouteReasonChars
+	// characters of it. It can be empty.
+	Reason string
+}
+
+func (e *NoRouteError) Error() string { return "the source found no route" }
+
+// unanswered reports whether err says that the source did not answer, and may
+// answer later.
+func unanswered(err error) bool {
+	var e *SourceUnavailableError
+	return errors.As(err, &e) && e.RetryLater
+}

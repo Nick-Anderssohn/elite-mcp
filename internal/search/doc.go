@@ -8,8 +8,10 @@
 // between two systems, closed vocabularies, every limit and default,
 // validation, the check that results satisfy the query, typed errors, and the
 // `Source` interface a data source implements. Matches names through `match`.
-// It also owns the rules of the ship a route is plotted for (see "The ship of a
-// route"), whose ranges and optimal masses it asks `jumprange` for.
+// It also owns what a route request is, the check of a plotted route and the
+// record of the plots that run (see "Route plots"), and the rules of the ship a
+// route is plotted for (see "The ship of a route"), whose ranges and optimal
+// masses it asks `jumprange` for.
 //
 // # Reading typed names
 //
@@ -655,6 +657,77 @@
 // without one would name a figure missing, which is the same code. It refuses
 // the first stage itself, so that such a call is refused before anything is
 // read. `TestNeedAgreesWithTheRefusal` walks every set of typed figures.
+//
+// # Route plots
+//
+// A source plots a route as a job: `Source.StartRoute` starts it and gives an
+// id, and `Source.RoutePlot` says, asked by that id, whether it has ended.
+// `Service.PlanRoute` answers a `RouteQuery`, a new route, and
+// `Service.CollectRoute` a `RoutePlotQuery`, the route of an earlier call by its
+// id, or a page of it. Both give a `Route`, whose status is `RouteComplete` or
+// `RouteStillPlotting`: a plot often takes longer than a call may, so the second
+// is an ordinary answer.
+//
+// A new route must say whether it may use neutron stars; nothing here picks for
+// the player. `RouteQuery.Normalize` refuses everything the query alone shows to
+// be wrong, the typed figures of the ship included, so an edge can refuse such a
+// call before it reads anything. `PlanRoute` then completes the ship (see "The
+// ship of a route"), refuses a least fuel that is not below its tank, resolves
+// both systems as a distance does, refuses the same system twice, and only then
+// may start a plot. What is sent is a `RouteRequest`, two systems, the settings
+// and the figures without their origins: it has no field that names the player
+// or their ship.
+//
+// One plot at a time: a source is a free service, and `routePlots`, in memory
+// only, holds which plots count as running. A plot does from when the service
+// started it, or asked after it by id and was told that it runs, until an answer
+// says that it ended, with a route or without, or that there is no such plot;
+// and at the longest for ten minutes from when it was first known, or last
+// started. A start without an answer yet counts, and one whose answer was lost
+// counts for five minutes. While one counts, a call for
+//
+//   - the same route (same systems, settings and figures, by the comparison an
+//     echo is checked with) starts nothing: it waits for that plot, or shares the
+//     outcome of that start. After a lost answer it may start again, since a
+//     source gives the same request the same plot;
+//   - another route asks the source once whether the plot has ended, and starts
+//     its own only when it has. Otherwise it is refused with a
+//     `*RouteBusyError`, which holds the id of the plot in the way. Nothing can
+//     be asked about a start without an id, so that refuses at once.
+//
+// `CollectRoute` is never held up by a start. No start is ever sent twice by the
+// service itself: a `*RouteStartError` says whether the request never left
+// (`StartNeverLeft`), was refused (`StartRefused`), neither of which holds
+// anything back, or lost its answer (`StartLost`), which is what every error and
+// every id that says nothing else is taken for.
+//
+// A call waits for its plot by asking after it, at most 25 times, 2 s apart,
+// through the function given to `WithWait`, and stops asking after three
+// questions in a row without an answer. The number bounds it on a clock that
+// does not wait. Every request and wait ends 2 s before the call's deadline, so
+// that a call always answers. Once the source has given an id nothing loses it:
+// the answer holds it, and any error is a `*PlotError` around the cause, which
+// holds it too. A source that stays silent after a start gives
+// `RouteStillPlotting`; one that never answered a `CollectRoute` is an error.
+//
+// A plot that has ended is checked before anything of it is given. Whether it
+// found a route is read first: a plot without one is a `*NoRouteError`, and
+// nothing of a partial route is counted or kept. A route must have the echo of
+// its request, figures within one part in 100,000, start and end at its two
+// systems, and, asked for without neutron stars, have no boosted jump; anything
+// else is a `*SourceContractError`. For `CollectRoute` the request is the echo.
+// A boosted jump is one that leaves a stop marked `Supercharge`, and the first
+// one of a route that began supercharged, which a source does not mark.
+//
+// `Route.MinJumps` is `MinJumps` of the straight line and the longest jump the
+// ship can make with its cargo and no boost, which is with fuel for one jump
+// alone in the tank. It is never worked out from the range on a full tank, which
+// the ship exceeds as the tank empties, so it is a lower bound of every route of
+// that ship without boosts and injections.
+//
+// The `Error` texts of these errors leave out the plot's id, the systems and the
+// figures, since none of them may reach a log; the fields hold them for the edge
+// to word.
 //
 // # Imports
 //

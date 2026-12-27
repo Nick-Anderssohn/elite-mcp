@@ -973,6 +973,28 @@ func All() []Scenario {
 			),
 		},
 		{
+			// Sorted by the share of one material, the highest first, with no
+			// materials filter: a row shows the share in sort_value alone.
+			// Spansh sorts a share by a rounded value, so a row may stand
+			// before one whose share is higher by up to 0.0001.
+			ID:       "B9",
+			Question: "Which landable bodies within 50 ly of Sol have the highest share of Polonium?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"landable":         true,
+				"sort_by":          "material_percent",
+				"sort_name":        "Polonium",
+				"sort_direction":   "descending",
+			},
+			WantRows: true,
+			Check: eachBody(fallingThenWithout("sort_value", 0.0001),
+				fieldIs("landable", true),
+				atMost("distance_ly", 50),
+			),
+		},
+		{
 			ID:       "Y1",
 			Question: "Which systems within 30 ly of Sol have a faction in Boom?",
 			Tool:     "find_systems",
@@ -1347,6 +1369,23 @@ func All() []Scenario {
 				fieldIs("scoopable", true),
 				fieldIs("main_star", true),
 				atMost("distance_ly", 15),
+			),
+		},
+		{
+			// Sorted by mass, which no property of a row shows but
+			// sort_value.
+			ID:       "T4",
+			Question: "Which are the most massive stars within 100 ly of Sol?",
+			Tool:     "find_stars",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  100,
+				"sort_by":          "solar_masses",
+				"sort_direction":   "descending",
+			},
+			WantRows: true,
+			Check: eachStar(fallingThenWithout("sort_value", 0),
+				atMost("distance_ly", 100),
 			),
 		},
 		{

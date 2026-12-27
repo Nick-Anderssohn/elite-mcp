@@ -162,6 +162,40 @@ func falling(field string) order {
 	return inOrder(field, "falling", func(a, b float64) bool { return a >= b })
 }
 
+// fallingThenWithout requires the rows in falling order of the numeric field,
+// and every row without the field to stand after all rows that have it. The
+// first row must have it: with none, the rows would stand in no order at all.
+// A row may be above one before it by up to allowance, held against the lowest
+// of those before it, so that rows cannot climb step by step.
+func fallingThenWithout(field string, allowance float64) order {
+	return func(rows []map[string]any) error {
+		lowest, without := math.Inf(1), -1
+		for i, row := range rows {
+			if _, ok := row[field]; !ok {
+				if i == 0 {
+					return fmt.Errorf("row 0 has no %s", field)
+				}
+				if without < 0 {
+					without = i
+				}
+				continue
+			}
+			v, err := number(row, field)
+			if err != nil {
+				return fmt.Errorf("row %d: %w", i, err)
+			}
+			if without >= 0 {
+				return fmt.Errorf("row %d has a %s and row %d before it has none", i, field, without)
+			}
+			if v > lowest+allowance {
+				return fmt.Errorf("row %d has a %s of %v, above the %v of a row before it", i, field, v, lowest)
+			}
+			lowest = min(lowest, v)
+		}
+		return nil
+	}
+}
+
 // inOrder requires ok to hold for the field of every row and the next.
 func inOrder(field, name string, ok func(a, b float64) bool) order {
 	return func(rows []map[string]any) error {

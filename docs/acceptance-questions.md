@@ -70,6 +70,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | B6 | Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls? | A ring type with the system's controlling Power |
 | B7 | Which bodies within 50 ly of Sol have Bacterium or Fungoida? | Genera by the names exobiology_log gives, sent under Spansh's own names; two genera meaning either; each row's genera |
 | B8 | What is known of the body Shinrarta Dezhra A 1? | One body by its full name, looked up and matched ignoring case |
+| B9 | Which landable bodies within 50 ly of Sol have the highest share of Polonium? | A sort by the share of a named material, the highest first, with no filter on it; the share each row was sorted by |
 
 ## `find_systems`
 
@@ -100,6 +101,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | T1 | Where is the nearest neutron star to Sol that is the main star of its system? | A kind; the main star only |
 | T2 | Which white dwarfs are within 100 ly of Achenar? | A kind that is many subtypes; a distance limit |
 | T3 | Which systems within 15 ly of Barnard's Star have a main star I can scoop fuel from? | The scoopable kinds; the main star only |
+| T4 | Which are the most massive stars within 100 ly of Sol? | A sort by a figure no other property of a row shows, the highest first; what each row was sorted by |
 
 ## `system_factions`
 

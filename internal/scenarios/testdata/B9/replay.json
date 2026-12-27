@@ -1,0 +1,44 @@
+{
+  "recorded_at": "2026-12-27T16:24:58Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev on 2026-12-27, one request, public names only, by sending the search the program builds for scenario B9, the landable bodies within 50 ly of Sol by their share of Polonium, the highest first, then by distance, then trimmed by hand. The body search, sent at 16:24:58 UTC, found 8193 bodies and keeps the first three rows of its page of ten, in the order Spansh gave them, each with every key Spansh sent but the stations it embeds, which are removed, as is the key search_reference of the answer. No body name in these rows was chosen by a player. requests/bodies.json is the body the program sends. A body search has no freshness window, so nothing reads its times against the clock. recorded_at is when the body search was sent. responses/sortable_fields.json is a copy of the list in internal/spansh/testdata/replay/responses/sortable_fields/bodies.json, recorded between 15:54:54 and 15:55:06 UTC the same day, whole and as sent. responses/materials.json is a copy of scenario B1's list of materials. responses/system_lookup.json is a copy of scenario S12's system lookup for Sol. Neither of those two changes from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [
+        {
+          "file": "responses/system_lookup.json"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/sortable_fields",
+      "answers": [
+        {
+          "file": "responses/sortable_fields.json"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/materials",
+      "answers": [
+        {
+          "file": "responses/materials.json"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies.json",
+      "answers": [
+        {
+          "file": "responses/bodies.json"
+        }
+      ]
+    }
+  ]
+}

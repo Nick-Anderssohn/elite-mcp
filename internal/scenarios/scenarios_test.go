@@ -514,6 +514,10 @@ func TestChecks(t *testing.T) {
 	b6 := map[string]any{"name": "A", "distance_ly": 0.0, "system_power_state": "stronghold", "system_controlling_power": "Jerome Archer",
 		"rings": []any{icyRing}}
 	b7 := map[string]any{"name": "A", "distance_ly": 6.57, "genera": []any{"bacterium", "fungoida", "osseus"}}
+	// A body and a star of a sorted search: no property of either shows what
+	// it was sorted by but sort_value.
+	b9 := map[string]any{"name": "A", "landable": true, "distance_ly": 19.34, "sort_value": 1.067168}
+	t4 := map[string]any{"name": "A", "kind": "b", "distance_ly": 39.79, "sort_value": 12.285156}
 	y4 := map[string]any{"name": "Achenar", "distance_ly": 0.0, "security": "high", "controlling_power": "A. Lavigny-Duval"}
 	y5 := map[string]any{"name": "A", "distance_ly": 99.99, "security": "medium_criminal", "government": "Anarchy"}
 
@@ -2516,6 +2520,20 @@ func TestChecks(t *testing.T) {
 		{"B8", "twice", bodies(b8, b8), false},
 		{"B8", "another_system", bodies(row(b8, map[string]any{"system": "Sol"})), false},
 
+		// A share may rise by up to 0.0001 over the lowest before it, and a
+		// row without one stands after all that have one.
+		{"B9", "right", bodies(row(b9, map[string]any{"sort_value": 1.089019, "distance_ly": 50.0}), b9, row(b9, map[string]any{"sort_value": 0.688}), row(b9, map[string]any{"sort_value": nil})), true},
+		{"B9", "equal_shares", bodies(b9, b9), true},
+		{"B9", "rises_within_the_rounding", bodies(b9, row(b9, map[string]any{"sort_value": 1.067238})), true},
+		{"B9", "empty", bodies(), true},
+		{"B9", "rising_order", bodies(b9, row(b9, map[string]any{"sort_value": 1.067468})), false},
+		{"B9", "climbs_step_by_step", bodies(b9, row(b9, map[string]any{"sort_value": 1.067238}), row(b9, map[string]any{"sort_value": 1.067308})), false},
+		{"B9", "no_sort_value_before_one", bodies(b9, row(b9, map[string]any{"sort_value": nil}), row(b9, map[string]any{"sort_value": 0.688})), false},
+		{"B9", "no_sort_value_on_any_row", bodies(row(b9, map[string]any{"sort_value": nil})), false},
+		{"B9", "sort_value_as_text", bodies(row(b9, map[string]any{"sort_value": "1.067168"})), false},
+		{"B9", "not_landable", bodies(row(b9, map[string]any{"landable": false})), false},
+		{"B9", "too_far", bodies(row(b9, map[string]any{"distance_ly": 50.01})), false},
+
 		{"Y1", "right", systems(y1, row(y1, map[string]any{"distance_ly": 30.0})), true},
 		{"Y1", "empty", systems(), true},
 		{"Y1", "main_state_only", systems(row(y1, map[string]any{"factions": []any{faction("Boom")}})), true},
@@ -2736,6 +2754,18 @@ func TestChecks(t *testing.T) {
 		{"T3", "no_scoopable", stars(row(t3, map[string]any{"kind": nil, "scoopable": nil})), false},
 		{"T3", "not_the_main_star", stars(row(t3, map[string]any{"main_star": false})), false},
 		{"T3", "too_far", stars(row(t3, map[string]any{"distance_ly": 15.01})), false},
+
+		// A mass has no allowance.
+		{"T4", "right", stars(row(t4, map[string]any{"sort_value": 12.410156, "distance_ly": 100.0}), t4, row(t4, map[string]any{"sort_value": 4.15625}), row(t4, map[string]any{"sort_value": nil})), true},
+		{"T4", "equal_masses", stars(t4, t4), true},
+		{"T4", "empty", stars(), true},
+		{"T4", "rising_order", stars(t4, row(t4, map[string]any{"sort_value": 12.410156})), false},
+		{"T4", "rises_by_a_hair", stars(t4, row(t4, map[string]any{"sort_value": 12.285157})), false},
+		{"T4", "no_sort_value_before_one", stars(t4, row(t4, map[string]any{"sort_value": nil}), row(t4, map[string]any{"sort_value": 4.15625})), false},
+		{"T4", "no_sort_value_on_any_row", stars(row(t4, map[string]any{"sort_value": nil})), false},
+		{"T4", "sort_value_as_text", stars(row(t4, map[string]any{"sort_value": "12.285156"})), false},
+		{"T4", "rows_under_bodies", bodies(t4), false},
+		{"T4", "too_far", stars(row(t4, map[string]any{"distance_ly": 100.01})), false},
 
 		{"SF1", "right", sf1, true},
 		{"SF1", "one_faction", row(sf1, map[string]any{"factions": []any{solGaia}}), true},

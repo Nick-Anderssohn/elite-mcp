@@ -1,0 +1,776 @@
+{
+  "count": 8193,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "arg_of_periapsis": 322.326281,
+      "ascending_node": -8.865336,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.544866,
+      "body_id": 13,
+      "distance": 28.9806980484425,
+      "distance_to_arrival": 1678.549712,
+      "earth_masses": 0.408597,
+      "estimated_mapping_value": 139101,
+      "estimated_scan_value": 32100,
+      "gravity": 1.20685438972163,
+      "id": "468378494892509547",
+      "id64": 468378494892509547,
+      "is_landable": true,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": true,
+      "landmark_value": 0,
+      "landmarks": [
+        {
+          "id": 1400102,
+          "latitude": 16.62126,
+          "longitude": 67.153061,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 16.660614,
+          "longitude": 67.164375,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 16.73875,
+          "longitude": 67.24575,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 18.121576,
+          "longitude": 66.432144,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 30.582951,
+          "longitude": 120.10907,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 30.591879,
+          "longitude": 120.028313,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 34.879375,
+          "longitude": 118.782318,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 34.913624,
+          "longitude": 118.818275,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 65.44458,
+          "longitude": 45.65443,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 16.697168,
+          "longitude": 67.218964,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 17.099802,
+          "longitude": 68.003769,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 18.082838,
+          "longitude": 66.328552,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 18.127081,
+          "longitude": 66.430504,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 28.848227,
+          "longitude": 103.431465,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 30.587008,
+          "longitude": 120.034348,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 30.58787,
+          "longitude": 120.077515,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 34.866196,
+          "longitude": 118.786858,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 34.907104,
+          "longitude": 118.812477,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 65.495193,
+          "longitude": 45.902981,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        }
+      ],
+      "materials": [
+        {
+          "name": "Arsenic",
+          "share": 1.780341
+        },
+        {
+          "name": "Chromium",
+          "share": 16.866842
+        },
+        {
+          "name": "Iron",
+          "share": 37.504108
+        },
+        {
+          "name": "Mercury",
+          "share": 1.637743
+        },
+        {
+          "name": "Nickel",
+          "share": 28.366533
+        },
+        {
+          "name": "Niobium",
+          "share": 2.563205
+        },
+        {
+          "name": "Polonium",
+          "share": 1.089019
+        },
+        {
+          "name": "Zinc",
+          "share": 10.192212
+        }
+      ],
+      "mean_anomaly": 76.125519,
+      "name": "Xi Ursae Majoris B 1",
+      "orbital_eccentricity": 5.8e-05,
+      "orbital_inclination": 0.054997,
+      "orbital_period": 1.7182073659375,
+      "orbital_synchronicity": 8.81856481016463e-06,
+      "parents": [
+        {
+          "id64": 72061727683905899,
+          "subtype": "G (White-Yellow) Star",
+          "type": "Star"
+        },
+        {
+          "id64": 4133645977963,
+          "type": "Null"
+        }
+      ],
+      "radius": 3709.426,
+      "rotational_period": 1.71821618450231,
+      "semi_major_axis": 0.0270922891745895,
+      "signal_count": 31,
+      "signals": [
+        {
+          "count": 25,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        },
+        {
+          "count": 4,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-25T22:45:27Z",
+      "solid_composition": [
+        {
+          "name": "Ice",
+          "share": 0.0
+        },
+        {
+          "name": "Metal",
+          "share": 100.0
+        },
+        {
+          "name": "Rock",
+          "share": 0.0
+        }
+      ],
+      "subtype": "Metal-rich body",
+      "surface_pressure": 0.0,
+      "surface_temperature": 1417.318848,
+      "synthesis_recipes": [
+        {
+          "level": "Basic",
+          "name": "Life Support"
+        },
+        {
+          "level": "Basic",
+          "name": "Limpets"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Repair"
+        }
+      ],
+      "system_controlling_power": "Edmund Mahon",
+      "system_id64": 4133645977963,
+      "system_name": "Xi Ursae Majoris",
+      "system_power_state": "Stronghold",
+      "system_region": "Inner Orion Spur",
+      "system_x": 2.65625,
+      "system_y": 27.09375,
+      "system_z": -9.9375,
+      "terraforming_state": "Not terraformable",
+      "type": "Planet",
+      "updated_at": "2026-12-25T21:55:26Z",
+      "volcanism_type": "Minor Metallic Magma"
+    },
+    {
+      "arg_of_periapsis": 98.096393,
+      "ascending_node": -45.005783,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 2.291643,
+      "body_id": 13,
+      "distance": 19.3374131381372,
+      "distance_to_arrival": 98.939455,
+      "earth_masses": 0.161215,
+      "estimated_mapping_value": 131518,
+      "estimated_scan_value": 30350,
+      "gravity": 0.846409197511981,
+      "id": "468376227149777259",
+      "id64": 468376227149777259,
+      "is_landable": true,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": false,
+      "materials": [
+        {
+          "name": "Iron",
+          "share": 37.412609
+        },
+        {
+          "name": "Manganese",
+          "share": 15.451026
+        },
+        {
+          "name": "Molybdenum",
+          "share": 2.443022
+        },
+        {
+          "name": "Nickel",
+          "share": 28.297329
+        },
+        {
+          "name": "Niobium",
+          "share": 2.556952
+        },
+        {
+          "name": "Polonium",
+          "share": 1.067168
+        },
+        {
+          "name": "Selenium",
+          "share": 2.604551
+        },
+        {
+          "name": "Zinc",
+          "share": 10.167347
+        }
+      ],
+      "mean_anomaly": 126.96788,
+      "name": "36 Ophiuchi B 1",
+      "orbital_eccentricity": 5.3e-05,
+      "orbital_inclination": -0.060026,
+      "orbital_period": 33.0257057039815,
+      "orbital_synchronicity": 66.0516173045139,
+      "parents": [
+        {
+          "id64": 108088256960137579,
+          "subtype": "G (White-Yellow) Star",
+          "type": "Star"
+        },
+        {
+          "id64": 36030662922209643,
+          "type": "Null"
+        },
+        {
+          "id64": 1865903245675,
+          "type": "Null"
+        }
+      ],
+      "radius": 2782.26925,
+      "rotational_period": -33.0259116005324,
+      "semi_major_axis": 0.198267289839304,
+      "signal_count": 23,
+      "signals": [
+        {
+          "count": 21,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-16T15:30:50Z",
+      "solid_composition": [
+        {
+          "name": "Ice",
+          "share": 0.0
+        },
+        {
+          "name": "Metal",
+          "share": 100.0
+        },
+        {
+          "name": "Rock",
+          "share": 0.0
+        }
+      ],
+      "subtype": "Metal-rich body",
+      "surface_pressure": 0.0,
+      "surface_temperature": 1111.392456,
+      "synthesis_recipes": [
+        {
+          "level": "Basic",
+          "name": "Life Support"
+        },
+        {
+          "level": "Basic",
+          "name": "Limpets"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Repair"
+        }
+      ],
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 1865903245675,
+      "system_name": "36 Ophiuchi",
+      "system_power_state": "Exploited",
+      "system_region": "Inner Orion Spur",
+      "system_x": 0.4375,
+      "system_y": 2.09375,
+      "system_z": 19.21875,
+      "terraforming_state": "Not terraformable",
+      "type": "Planet",
+      "updated_at": "2026-12-23T23:22:13Z"
+    },
+    {
+      "arg_of_periapsis": 4.949055,
+      "ascending_node": 0.0,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": -0.275897,
+      "body_id": 5,
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 4625.526736,
+      "earth_masses": 0.674523,
+      "estimated_mapping_value": 143812,
+      "estimated_scan_value": 33187,
+      "gravity": 1.47252513510758,
+      "id": "180145163803298155",
+      "id64": 180145163803298155,
+      "is_landable": true,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": true,
+      "landmark_value": 0,
+      "landmarks": [
+        {
+          "id": 1400414,
+          "latitude": -13.036003,
+          "longitude": 80.604256,
+          "subtype": "Silicate Vapour Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400414,
+          "latitude": 25.820547,
+          "longitude": 163.832306,
+          "subtype": "Silicate Vapour Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": -26.0,
+          "longitude": -102.0,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": -22.049866,
+          "longitude": 119.049759,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": -19.20669,
+          "longitude": 116.081375,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": -18.654257,
+          "longitude": 158.537537,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": -13.053626,
+          "longitude": 80.630501,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": -5.85965,
+          "longitude": -44.93218,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": -2.337656,
+          "longitude": 135.515091,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 2.654965,
+          "longitude": 88.851501,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 19.55809,
+          "longitude": -107.74907,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 25.780767,
+          "longitude": 163.910553,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 32.0,
+          "longitude": 171.0,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 33.68498,
+          "longitude": -174.68475,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400102,
+          "latitude": 40.0,
+          "longitude": -27.0,
+          "subtype": "Sulphur Dioxide Fumarole",
+          "type": "Fumarole",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": -18.64834,
+          "longitude": 158.528534,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 2.656167,
+          "longitude": 88.850677,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 25.0,
+          "longitude": -63.0,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 25.780846,
+          "longitude": 163.910522,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 25.818954,
+          "longitude": 163.831848,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 58.0,
+          "longitude": -29.0,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        },
+        {
+          "id": 1400402,
+          "latitude": 63.0,
+          "longitude": -29.0,
+          "subtype": "Sulphur Dioxide Gas Vent",
+          "type": "Gas Vent",
+          "value": 0
+        }
+      ],
+      "materials": [
+        {
+          "name": "Chromium",
+          "share": 15.833184
+        },
+        {
+          "name": "Iron",
+          "share": 35.205727
+        },
+        {
+          "name": "Manganese",
+          "share": 14.539605
+        },
+        {
+          "name": "Nickel",
+          "share": 26.628136
+        },
+        {
+          "name": "Polonium",
+          "share": 1.018313
+        },
+        {
+          "name": "Selenium",
+          "share": 2.487571
+        },
+        {
+          "name": "Tin",
+          "share": 2.354314
+        },
+        {
+          "name": "Tungsten",
+          "share": 1.933148
+        }
+      ],
+      "mean_anomaly": 346.514075,
+      "name": "Alpha Centauri B 1",
+      "orbital_eccentricity": 0.0,
+      "orbital_inclination": 0.052105,
+      "orbital_period": 3.23569988487269,
+      "orbital_synchronicity": 0.14498028069444,
+      "parents": [
+        {
+          "id64": 108087569765370219,
+          "subtype": "K (Yellow-Orange) Star",
+          "type": "Star"
+        },
+        {
+          "id64": 36029975727442283,
+          "type": "Null"
+        },
+        {
+          "id64": 1178708478315,
+          "type": "Null"
+        }
+      ],
+      "radius": 4314.73,
+      "rotational_period": 3.38068016556713,
+      "semi_major_axis": 0.0418506303973275,
+      "signal_count": 18,
+      "signals": [
+        {
+          "count": 16,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        }
+      ],
+      "signals_updated_at": "2026-12-16T17:21:52Z",
+      "solid_composition": [
+        {
+          "name": "Ice",
+          "share": 0.0
+        },
+        {
+          "name": "Metal",
+          "share": 100.0
+        },
+        {
+          "name": "Rock",
+          "share": 0.0
+        }
+      ],
+      "subtype": "Metal-rich body",
+      "surface_pressure": 0.0,
+      "surface_temperature": 1080.859863,
+      "synthesis_recipes": [
+        {
+          "level": "Basic",
+          "name": "Life Support"
+        },
+        {
+          "level": "Basic",
+          "name": "Limpets"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Repair"
+        }
+      ],
+      "system_controlling_power": "Aisling Duval",
+      "system_id64": 1178708478315,
+      "system_name": "Alpha Centauri",
+      "system_power_state": "Stronghold",
+      "system_region": "Inner Orion Spur",
+      "system_x": 3.03125,
+      "system_y": -0.09375,
+      "system_z": 3.15625,
+      "terraforming_state": "Not terraformable",
+      "type": "Planet",
+      "updated_at": "2026-12-27T11:27:48Z",
+      "volcanism_type": "Rocky Magma"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 50,
+        "min": 0
+      },
+      "is_landable": {
+        "value": true
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "materials": [
+          {
+            "direction": "desc",
+            "name": "Polonium"
+          }
+        ]
+      },
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "size": 10
+}

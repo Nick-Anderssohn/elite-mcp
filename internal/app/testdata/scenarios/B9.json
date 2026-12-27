@@ -1,0 +1,82 @@
+{
+  "bodies": [
+    {
+      "age_days": 1,
+      "arrival_ls": 1679,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 28.98,
+      "gravity_g": 1.21,
+      "landable": true,
+      "name": "Xi Ursae Majoris B 1",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        },
+        {
+          "count": 4,
+          "kind": "human"
+        }
+      ],
+      "sort_value": 1.089019,
+      "subtype": "Metal-rich body",
+      "system": "Xi Ursae Majoris",
+      "system_controlling_power": "Edmund Mahon",
+      "system_power_state": "stronghold",
+      "type": "Planet",
+      "updated_at": "2026-12-25T21:55:26Z",
+      "volcanism": "Minor Metallic Magma"
+    },
+    {
+      "age_days": 3,
+      "arrival_ls": 99,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 19.34,
+      "gravity_g": 0.85,
+      "landable": true,
+      "name": "36 Ophiuchi B 1",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "human"
+        }
+      ],
+      "sort_value": 1.067168,
+      "subtype": "Metal-rich body",
+      "system": "36 Ophiuchi",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "exploited",
+      "type": "Planet",
+      "updated_at": "2026-12-23T23:22:13Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 4626,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 4.38,
+      "gravity_g": 1.47,
+      "landable": true,
+      "name": "Alpha Centauri B 1",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        }
+      ],
+      "sort_value": 1.018313,
+      "subtype": "Metal-rich body",
+      "system": "Alpha Centauri",
+      "system_controlling_power": "Aisling Duval",
+      "system_power_state": "stronghold",
+      "type": "Planet",
+      "updated_at": "2026-12-27T11:27:48Z",
+      "volcanism": "Rocky Magma"
+    }
+  ],
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "total": 8193,
+  "total_is_capped": false
+}

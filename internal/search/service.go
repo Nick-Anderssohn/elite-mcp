@@ -95,8 +95,14 @@ type Source interface {
 	// PledgeRole filters nothing. Service never hands it an absent faction. A
 	// query with an UpdatedAfter carries its window
 	// (SystemQuery.UpdatedWindow), as a station query does. It returns the
-	// rows, nearest first, with Total and TotalIsCapped; Service fills in
-	// Reference, Page, Limit, RolePower and each row's PledgeRole. Its
+	// rows in the order of the query's Sort, with Total and TotalIsCapped;
+	// Service fills in Reference, Page, Limit, RolePower, NoSortValueFound and
+	// each row's PledgeRole. Sorted by any order but distance, rows of one value
+	// stand nearest first, rows the source has no value for stand last, and each
+	// row holds what it was sorted by in SortValue, read from the very field the
+	// source sorted by; sorted by distance, no row holds any. A source that may
+	// skip an order it does not know without an error asks for none its own list
+	// lacks, and returns a *SourceOrderMissingError instead. Its
 	// conditions on one faction (SystemQuery.AsksOfOneFaction) are asked of one
 	// and the same faction, one of SearchedConditionFactions when that names
 	// any; SystemQuery.MatchesFaction is the rule. A limit of a control figure
@@ -464,7 +470,9 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 // keep their meaning, so a page can then hold fewer rows than Limit, or
 // none, while Spansh's answer goes on; Absent says how many rows the page
 // looked at and left out, and Total is the source's count, before any was
-// left out.
+// left out. The order is verified on the whole page too, and whether the source
+// has a value to sort by for anything found is judged on it (see
+// SystemPage.NoSortValueFound); what is then kept is in order still.
 //
 // A window of UpdatedAfter that holds no whole second makes no search, as in
 // Stations: the page is empty and still gives RolePower, and Absent, 0 and 0,
@@ -511,6 +519,9 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 	if err := VerifySystems(sent, p); err != nil {
 		return SystemPage{}, err
 	}
+	// Judged from the source's whole page: with the rows an absent faction
+	// leaves out gone, a first page could look as if nothing had a value.
+	p.NoSortValueFound = n.Sort.By != SystemOrderDistance && noSortValueFound(n.Page, p.Systems, SystemInfo.sortValue)
 	// Rows are left out, and trimmed, only after the whole of every row
 	// passed verification.
 	if len(n.FactionsAbsent) > 0 {
@@ -610,6 +621,7 @@ func (s *Service) SystemFactions(ctx context.Context, name string) (SystemFactio
 	if err != nil {
 		return SystemFactions{}, err
 	}
+	// It names no order, so this one row is asked for nearest first.
 	q, err := SystemQuery{ReferenceSystem: sys.Name, ReferenceSystemOnly: true, Limit: 1}.Normalize()
 	if err != nil {
 		return SystemFactions{}, err

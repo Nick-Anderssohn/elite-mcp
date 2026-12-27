@@ -1202,8 +1202,8 @@ type BodyPage struct {
 
 // SystemQuery is a search for star systems near a system. A zero number or
 // an empty value means "no limit" or "the default"; Normalize fills in the
-// defaults. Several values in one list mean any of them. Systems are always
-// sorted by distance, nearest first.
+// defaults. Several values in one list mean any of them. Systems are sorted by
+// Sort: nearest first when it is left empty.
 type SystemQuery struct {
 	ReferenceSystem string
 	MaxDistanceLY   float64      // 0 means no limit
@@ -1326,7 +1326,14 @@ type SystemQuery struct {
 	// ReferenceSystemOnly asks only for the reference system's own row.
 	// verifyInReference holds the rule.
 	ReferenceSystemOnly bool
-	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
+	// Sort is the order of the rows, of AllSystemOrders. An empty By means by
+	// distance, and by distance an empty Direction means ascending, nearest
+	// first; every other order needs a Direction (see Normalize). Rows of one
+	// value stand nearest first. A source gives each row's SortValue for every
+	// order but distance, and has none for some rows, which stand last in both
+	// directions.
+	Sort        SortOrder[SystemOrder]
+	Limit, Page int // Limit 0 means DefaultLimit; Page is 0-based
 
 	// updated is the window of UpdatedAfter. Only Service sets it (see
 	// StationQuery). Read it through UpdatedWindow.
@@ -1549,7 +1556,16 @@ type SystemInfo struct {
 	MatchingStation  *SystemStation
 	MatchingStations int
 	UpdatedAt        time.Time
+	// SortValue is what the source sorted the row by, for a query sorted by
+	// any order but distance and for no other. A source reads it from the
+	// field it sorted by, so it is no value where the source gives none, also
+	// where the row's own field then holds a 0, as the three control figures of
+	// a system no Power controls do.
+	SortValue SortValue
 }
+
+// sortValue returns s's SortValue, for the rules every sorted search shares.
+func (s SystemInfo) sortValue() SortValue { return s.SortValue }
 
 // SystemStation is a station a system row embeds: fewer facts than a row of a
 // station search holds.
@@ -1663,6 +1679,13 @@ type SystemPage struct {
 	// holds the Scanned - Dropped rows it kept. A page that follows this one
 	// starts after the rows the source returned, not after the rows kept.
 	Absent *AbsentScan
+	// NoSortValueFound says that the source has no value to sort by for any
+	// system of the whole search, not of this page alone, so the rows are in no
+	// order of it. Service sets it, whatever the source set, from the first page
+	// as the source returned it, before any row was left out; it is false for a
+	// later page, which cannot tell, for a page with no row and for a query
+	// sorted by distance.
+	NoSortValueFound bool
 	// Unmapped are the source's notes of the values its lists for the
 	// filters the search sent hold that its mapping lacks, of the
 	// allegiance, the security, the Powerplay state, the government and the

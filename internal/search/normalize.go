@@ -467,12 +467,14 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 //
 // Defaults: the surrounding spaces of the reference system, of the station's
 // name and of every faction state, Power and faction name, RolePower among
-// them, are removed; a Limit of 0 is DefaultLimit. A value given twice is
-// asked for once, at its first place. A blank ControllingFaction or StationName
-// means any, and a blank RolePower none. FactionSpellings and StationSpellings
-// are kept, copied, as given: only Service fills them in. The limits given by
-// a pointer are copied, and none has a default. UpdatedAfter is kept as given:
-// only Service turns it into a window.
+// them, are removed; a Limit of 0 is DefaultLimit; a Sort with no By is by
+// distance, and by distance with no Direction ascending, nearest first. A value
+// given twice is asked for once, at its first place. A blank
+// ControllingFaction or StationName means any, and a blank RolePower none.
+// FactionSpellings and StationSpellings are kept, copied, as given: only
+// Service fills them in. The limits given by a pointer are copied, and none
+// has a default. UpdatedAfter is kept as given: only Service turns it into a
+// window.
 //
 // Rejected: a role and what it cannot be given with (see checkRole); an empty
 // reference system, faction state, Power name in ControllingPowers or Powers,
@@ -490,8 +492,10 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 // outside -MaxControlFigure to MaxControlFigure, or of the reinforcement or the
 // undermining outside 0 to MaxControlFigure; a NaN or infinite one; a least
 // above the most of its pair (ProblemLeastAboveMost, for the least, with the
-// most in Other); a negative page; a limit outside 0 to MaxLimit. An empty
-// StationService is none.
+// most in Other); a Sort by an order outside AllSystemOrders or in a direction
+// outside AllSortDirections, and one by any order but distance with no direction
+// (ProblemNeedsDirection, for Sort.By, with Sort.Direction in Other); a negative
+// page; a limit outside 0 to MaxLimit. An empty StationService is none.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q SystemQuery) Normalize() (SystemQuery, error) {
@@ -566,6 +570,9 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 	n.FactionSpellings = q.FactionSpellings.clone()
 	n.RolePower = strings.TrimSpace(q.RolePower)
 	if err := n.checkRole(); err != nil {
+		return SystemQuery{}, err
+	}
+	if n.Sort, err = q.Sort.normalize("Sort", systemOrderRules()); err != nil {
 		return SystemQuery{}, err
 	}
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {

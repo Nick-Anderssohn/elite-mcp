@@ -67,6 +67,11 @@ const (
 	// StationQuery.Allegiances, which a source cannot ask for beside another;
 	// Value is that value.
 	ProblemOnlyAlone Problem = "only_alone"
+	// ProblemNeedsDirection: a search was asked for by an order that has no
+	// direction of its own, and the query gives none. It is reported for
+	// SystemQuery.Sort, as Sort.By; Value is the order, and Other the field of
+	// the direction, Sort.Direction.
+	ProblemNeedsDirection Problem = "needs_direction"
 	// ProblemNotAnID: a text cannot be an id of the kind asked for. It is
 	// reported for RoutePlotQuery.PlotID (see ValidPlotID).
 	ProblemNotAnID Problem = "not_an_id"
@@ -78,8 +83,8 @@ type InvalidQueryError struct {
 	Problem Problem // what is wrong with it
 	Value   string  // the offending value, as text
 	// Other is the second field the problem is about, by its Go name, for a
-	// problem that names one (ProblemWrongSide, ProblemLeastAboveMost and
-	// ProblemNeedsOther), and empty for any other.
+	// problem that names one (ProblemWrongSide, ProblemLeastAboveMost,
+	// ProblemNeedsOther and ProblemNeedsDirection), and empty for any other.
 	Other string
 }
 
@@ -212,7 +217,8 @@ func (e *SourceUnavailableError) Unwrap() error { return e.Err }
 // SourceContractError reports that the source broke an assumption: a row
 // does not satisfy the query, rows are out of order, a mapped value is
 // missing from the source's own list (a *SourceValueMissingError, which
-// wraps one), a response does not decode, or the source rejected a request
+// wraps one), the field of an order is missing from the source's list of
+// sortable fields (a *SourceOrderMissingError, which wraps one), a response does not decode, or the source rejected a request
 // built for it.
 type SourceContractError struct {
 	// Source is the source's name. It is empty when VerifyStations,
@@ -261,6 +267,30 @@ func (e *SourceValueMissingError) Error() string { return e.SourceContractError.
 
 // Unwrap returns the embedded SourceContractError.
 func (e *SourceValueMissingError) Unwrap() error { return &e.SourceContractError }
+
+// SourceOrderMissingError reports that the source's own list of the fields a
+// kind of search can be sorted by no longer holds the field an order stands
+// for: the source has most likely renamed it, and the mapping is out of date.
+// No search was made, since a source may skip a sort key it does not know and
+// say nothing. It is one type for every kind of search, and apart from
+// SourceValueMissingError because the field can still be filtered on: only the
+// order is lost. It is a breach of the source's contract, and Unwrap gives the
+// embedded SourceContractError, so errors.As finds one in it.
+type SourceOrderMissingError struct {
+	// SourceContractError holds the source's name in Source and, in Detail,
+	// what was broken, in the adapter's words, for the log.
+	SourceContractError
+	// List is the source's word for the list, with the kind of search it is
+	// of, such as "systems sortable_fields".
+	List  string
+	Order string // the order, as a caller writes it, such as "power_undermining"
+	Field string // the source's field for it, which the list no longer holds
+}
+
+func (e *SourceOrderMissingError) Error() string { return e.SourceContractError.Error() }
+
+// Unwrap returns the embedded SourceContractError.
+func (e *SourceOrderMissingError) Unwrap() error { return &e.SourceContractError }
 
 // The errors of a route. Their Error methods leave out the plot's id, the
 // systems and the figures, which must not reach a log; the fields hold them.

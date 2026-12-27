@@ -230,6 +230,66 @@
 // Of each pair, a faction's influence among them, a least above its most is
 // refused (`ProblemLeastAboveMost`, for the least, its `Other` the most).
 //
+// # Sort orders
+//
+// Each kind of search owns the closed list of what it can be sorted by, the
+// names it gives them, and how a source reads its rows' values: there is no one
+// list of every order with marks for where each applies, so an order added to
+// one search touches no other. A system search's is `SystemOrder`
+// (`AllSystemOrders`: `distance` and 25 more). A station search keeps the older
+// `StationSort`, and a body and a star search have no order but nearest first.
+//
+// What sorted searches share is in `sort.go`: the shape of an order,
+// `SortOrder`, which order and which `SortDirection`; the rule for its default
+// and its refusals; the value a row was sorted by, `SortValue`; the order check,
+// `verifySorted`; and the rule that says whether anything found has a value,
+// `noSortValueFound`.
+//
+// The rule for defaults: a query that names no order has its search's own,
+// distance for a system search. An order either has a direction of its own when
+// the query gives none, as distance has, ascending, which is nearest first, or
+// needs one, and is refused without it (`ProblemNeedsDirection`, for `Sort.By`,
+// with `Sort.Direction` in `Other`), since a guessed one would answer "the
+// highest" with the lowest. An order outside the search's list and a direction
+// outside `AllSortDirections` are `ProblemNotInSet`. `Normalize` applies it, so
+// a refusal comes before the source is asked anything.
+//
+// A `SortValue` is a number in the unit the order's name gives, a time, one
+// word of the source's exactly as it writes it, or none. A source gives it with
+// each row of a search by any order but distance, read from the very field it
+// sorted by: a row's own field would not do, since it holds the domain's word
+// for the source's, and a 0 for a figure the source does not give, as the three
+// control figures of a system no Power controls. A 0 is a value; an empty word
+// is none.
+//
+// `VerifySystems` checks the order. By distance, rows stand nearest or farthest
+// first, within the tolerance of every distance. By any other order, rows with
+// a value stand in the direction asked for, numbers by size, times by time and
+// words by their bytes, capitals before small letters; rows with none stand
+// after every row with one, in both directions, in any order among themselves;
+// rows of one value, equal exactly and with no tolerance, stand nearest first;
+// and values of two kinds on a page are a breach. The page is checked as the
+// source returned it, before absent factions leave rows out, so a row out of
+// order refuses the page also when it would have been left out.
+//
+// `SystemPage.NoSortValueFound` says that the source has no value to sort by for
+// any system of the whole search. `Service` judges it from the first page as the
+// source returned it, before any row is left out: rows without a value stand
+// last, so a first row without one means that no row has any. A later page, a
+// page with no row and an order by distance say nothing of it.
+//
+// A source that may skip a sort key it does not know, without an error, asks
+// for no field its own list of sortable fields lacks, and returns a
+// `*SourceOrderMissingError`: the list, the order as a caller writes it, the
+// field, and the `SourceContractError` it is, which `Unwrap` returns. It is one
+// type for every kind of search, and no `*SourceValueMissingError`, since the
+// field can still be filtered on.
+//
+// `Service` makes two system searches of its own, `Service.SystemFactions`' and
+// the one that looks for a faction the lookup does not offer
+// (`Service.factionListed`). Each builds a query of its own that names no order,
+// so both stay nearest first whatever order the caller asked for.
+//
 // # Values a source no longer lists
 //
 // A string a source maps a value to that the source's own list no longer holds

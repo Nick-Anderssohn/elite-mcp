@@ -25,17 +25,17 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 220 calls.
+// and lookups it caches are fetched once. The suite makes about 230 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
 // for 4; the search of TestLiveCarrierDockingAccess and the first of
-// TestLiveSortedSystems, by a number, ask for 25; and the
-// search for every faction of Sol, the search that looks for a faction's name
-// as typed when the name lookup does not offer it, and the two station market
-// searches of TestLiveStationMarket ask for 1. Later cycles add their live
-// tests here and use liveClient, liveUserAgent and liveBaseURL rather than
-// their own.
+// TestLiveSortedSystems, by a number, ask for 25, and so do the seven of
+// TestLiveSortedBodies, six for bodies and one for stars; and the search for
+// every faction of Sol, the search that looks for a faction's name as typed
+// when the name lookup does not offer it, and the two station market searches
+// of TestLiveStationMarket ask for 1. Later cycles add their live tests here
+// and use liveClient, liveUserAgent and liveBaseURL rather than their own.
 //
 // If Spansh answers differently from the verified research, a live test
 // fails. Do not change a filter shape, a verification rule or a golden file
@@ -384,7 +384,10 @@ func TestLiveShipAndModuleSearches(t *testing.T) {
 // under any name among them, is seen here before the genera text's sentence
 // on Radicoida turns false. The type list must hold every body type's name,
 // and one it holds that the mapping lacks is logged; the two class lists must
-// hold the classes the recorded search asks for.
+// hold the classes the recorded search asks for. The list of the gases of an
+// atmosphere must hold Carbon dioxide, which a recorded search is sorted by, and
+// that of the parts of a solid body exactly Ice, Metal and Rock, the names a
+// model is given for that order.
 func TestLiveBodyLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	check := func(field listField, want []string) []string {
@@ -414,6 +417,13 @@ func TestLiveBodyLists(t *testing.T) {
 	}
 	check(fieldSpectralClass, []string{"M4", "M5"})
 	check(fieldLuminosityClass, []string{"V", "Va"})
+	check(fieldAtmosphereComposition, []string{"Carbon dioxide"})
+	solids := []string{"Ice", "Metal", "Rock"}
+	for _, v := range check(fieldSolidComposition, solids) {
+		if !slices.Contains(solids, v) {
+			t.Errorf("solid_composition: %q is new, and the text of sort_name gives three names", v)
+		}
+	}
 	powers, err := c.Names(ctx, search.VocabPower)
 	if err != nil {
 		t.Fatalf("%s: %v", search.VocabPower, err)
@@ -1545,6 +1555,70 @@ func TestLiveSortedStations(t *testing.T) {
 				}
 			}
 			t.Logf("%d of %d (capped %t); %d rows have a value for %s", len(page.Stations), page.Total, page.TotalIsCapped, valued, c.query.Sort.By)
+		})
+	}
+}
+
+// TestLiveSortedBodies runs seven searches from Sol within 100 ly by an order,
+// one of each kind of value, with a page of 25, against the real Spansh through
+// search.Service: bodies by a figure of their rings, by an angle, by a word, by a
+// time, by a count of a named entry and, deep in the list, by a share, which
+// Spansh orders rounded; and stars by a count in their rings. Each must pass the
+// service's own check of the order and have rows, the first with a value. It
+// logs how many rows have a value, and the first and last of them.
+func TestLiveSortedBodies(t *testing.T) {
+	skipUnlessLive(t)
+	bodies := func(by search.BodyOrder, d search.SortDirection, name string) func(context.Context, *search.Service) ([]search.SortValue, error) {
+		q := bodiesFromSol(100, 25, bodiesBy(by, d, name))
+		if by == search.BodyOrderMaterialPercent {
+			q.Landable, q.Page = landable(true), 80
+		}
+		return func(ctx context.Context, svc *search.Service) ([]search.SortValue, error) {
+			page, err := svc.Bodies(ctx, q)
+			var values []search.SortValue
+			for _, b := range page.Bodies {
+				values = append(values, b.SortValue)
+			}
+			return values, err
+		}
+	}
+	for _, c := range []struct {
+		name string
+		run  func(context.Context, *search.Service) ([]search.SortValue, error)
+	}{
+		{"bodies_by_ring_inner_radius_km", bodies(search.BodyOrderRingInnerRadius, search.SortAscending, "")},
+		{"bodies_by_axis_tilt_deg", bodies(search.BodyOrderAxisTilt, search.SortAscending, "")},
+		{"bodies_by_volcanism", bodies(search.BodyOrderVolcanism, search.SortAscending, "")},
+		{"bodies_by_signals_updated_at", bodies(search.BodyOrderSignalsUpdatedAt, search.SortDescending, "")},
+		{"bodies_by_signals_of_kind", bodies(search.BodyOrderSignalsOfKind, search.SortDescending, miningLocation)},
+		{"landable_bodies_by_material_percent_page_80", bodies(search.BodyOrderMaterialPercent, search.SortDescending, "Iron")},
+		{"stars_by_ring_hotspots", func(ctx context.Context, svc *search.Service) ([]search.SortValue, error) {
+			q := painiteStars()
+			q.Limit = 25
+			page, err := svc.Stars(ctx, q)
+			var values []search.SortValue
+			for _, s := range page.Stars {
+				values = append(values, s.SortValue)
+			}
+			return values, err
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, svc, ctx := liveClient(t)
+			values, err := c.run(ctx, svc)
+			if err != nil {
+				t.Fatalf("the search: %v", err)
+			}
+			if len(values) == 0 {
+				t.Fatal("no rows")
+			}
+			if values[0].IsNone() {
+				t.Error("the first row has no value to sort by")
+			}
+			valued := slices.DeleteFunc(slices.Clone(values), search.SortValue.IsNone)
+			if len(valued) > 0 {
+				t.Logf("%d rows, %d with a value, from %s to %s", len(values), len(valued), valued[0], valued[len(valued)-1])
+			}
 		})
 	}
 }

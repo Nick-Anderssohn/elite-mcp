@@ -90,12 +90,12 @@ func verifyName(spellings []string, name string) string {
 	return ""
 }
 
-// VerifyBodies reports whether every row satisfies the query and the rows
-// are in order of distance. q must be normalised, with its open names in the
-// source's spelling, its body name resolved and, with an UpdatedAfter, its
-// window of it. It checks each row as the source returned it, before
-// Service trims it. A breach is a *SourceContractError naming the first row
-// that broke the query; it proves the source ignored part of the request.
+// VerifyBodies reports whether every row satisfies the query and the rows are
+// in the order the query asks for (see verifyOrder). q must be normalised, with
+// its open names in the source's spelling, its body name resolved and, with an
+// UpdatedAfter, its window of it. It checks each row as the source returned it,
+// before Service trims it. A breach is a *SourceContractError naming the first
+// row that broke the query; it proves the source ignored part of the request.
 func VerifyBodies(q BodyQuery, p BodyPage) error {
 	if err := requireRecordWindow(q.UpdatedAfter, q.updated); err != nil {
 		return err
@@ -108,7 +108,7 @@ func VerifyBodies(q BodyQuery, p BodyPage) error {
 			return breach("row %d (body %d, %q): %s", i, b.ID, b.Name, why)
 		}
 	}
-	return verifyDistanceOrder(p.Bodies, SortAscending, func(b Body) float64 { return b.DistanceLY })
+	return verifyOrder(p.Bodies, q.Sort, bodyOrderRules(), func(b Body) float64 { return b.DistanceLY }, Body.sortValue)
 }
 
 // verifyBody returns why b does not satisfy q, or "" when it does.
@@ -235,21 +235,7 @@ func VerifySystems(q SystemQuery, p SystemPage) error {
 			return breach("row %d (system %d, %q): %s", i, s.ID, s.Name, why)
 		}
 	}
-	return verifySystemOrder(q, p.Systems)
-}
-
-// verifySystemOrder reports whether rows are in the order q asks for.
-func verifySystemOrder(q SystemQuery, rows []SystemInfo) error {
-	distance := func(s SystemInfo) float64 { return s.DistanceLY }
-	if q.Sort.By == SystemOrderDistance {
-		return verifyDistanceOrder(rows, q.Sort.Direction, distance)
-	}
-	if !slices.Contains(AllSystemOrders(), q.Sort.By) {
-		// Normalize admits no such order, so this is a bug in the caller, not
-		// a breach by the source.
-		return fmt.Errorf("search: no order check for the order %q; was the query normalised?", q.Sort.By)
-	}
-	return verifySorted(rows, string(q.Sort.By), q.Sort.Direction, distance, SystemInfo.sortValue)
+	return verifyOrder(p.Systems, q.Sort, systemOrderRules(), func(s SystemInfo) float64 { return s.DistanceLY }, SystemInfo.sortValue)
 }
 
 // verifySystem returns why s does not satisfy q, or "" when it does.
@@ -426,12 +412,13 @@ func spellingsText(spellings []string) string {
 	return fmt.Sprintf("one of %q", spellings)
 }
 
-// VerifyStars reports whether every row satisfies the query and the rows are
-// in order of distance. q must be normalised, with its classes in the source's
-// spelling, its star name resolved and, with an UpdatedAfter, its window of
-// it. A breach is a *SourceContractError naming the first row that broke the
-// query; it proves the source ignored part of the request. That every row is a
-// star at all is the source's to check: a Star has no type to check here.
+// VerifyStars reports whether every row satisfies the query and the rows are in
+// the order the query asks for (see verifyOrder). q must be normalised, with
+// its classes in the source's spelling, its star name resolved and, with an
+// UpdatedAfter, its window of it. A breach is a *SourceContractError naming the
+// first row that broke the query; it proves the source ignored part of the
+// request. That every row is a star at all is the source's to check: a Star has
+// no type to check here.
 func VerifyStars(q StarQuery, p StarPage) error {
 	if err := requireRecordWindow(q.UpdatedAfter, q.updated); err != nil {
 		return err
@@ -444,7 +431,7 @@ func VerifyStars(q StarQuery, p StarPage) error {
 			return breach("row %d (star %d, %q): %s", i, s.ID, s.Name, why)
 		}
 	}
-	return verifyDistanceOrder(p.Stars, SortAscending, func(s Star) float64 { return s.DistanceLY })
+	return verifyOrder(p.Stars, q.Sort, starOrderRules(), func(s Star) float64 { return s.DistanceLY }, Star.sortValue)
 }
 
 // verifyStar returns why s does not satisfy q, or "" when it does.
@@ -810,7 +797,7 @@ func verifyStationOrder(q StationQuery, rows []Station) error {
 			}
 		}
 	}
-	return verifySorted(rows, string(q.Sort.By), q.Sort.Direction, distance, Station.sortValue)
+	return verifySorted(rows, string(q.Sort.By), q.Sort.Direction, 0, distance, Station.sortValue)
 }
 
 // verifyPriceOrder reports whether rows are in the direction d of the price a

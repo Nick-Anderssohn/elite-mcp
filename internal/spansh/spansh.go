@@ -107,6 +107,9 @@ var (
 
 	fieldSpectralClass   = listField{dir: bodyFieldValuesPath, name: "spectral_class"}   // the stars' spectral classes, such as M5
 	fieldLuminosityClass = listField{dir: bodyFieldValuesPath, name: "luminosity_class"} // the stars' luminosity classes, such as Va
+
+	fieldAtmosphereComposition = listField{dir: bodyFieldValuesPath, name: "atmosphere_composition"} // the gases of an atmosphere
+	fieldSolidComposition      = listField{dir: bodyFieldValuesPath, name: "solid_composition"}      // the parts of a solid body
 )
 
 // The value lists a system search needs. A value of Spansh's security list
@@ -145,7 +148,7 @@ var listFields = []listField{
 	fieldStationAllegiance, fieldEconomies,
 	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype, fieldBodyType,
 	fieldVolcanism, fieldAtmosphere, fieldSystemPowerState, fieldSystemControllingPower, fieldGenuses,
-	fieldSpectralClass, fieldLuminosityClass,
+	fieldSpectralClass, fieldLuminosityClass, fieldAtmosphereComposition, fieldSolidComposition,
 	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldPower, fieldFactionStates,
 	fieldFactionGovernment, fieldFactionAllegiance,
 	fieldStationTypes, fieldStationServices, fieldSystemGovernment, fieldPrimaryEconomy,
@@ -252,8 +255,9 @@ func (c *Client) FindBodies(ctx context.Context, name string) ([]search.NamedBod
 	return decodeBodyNames(raw)
 }
 
-// Names returns Spansh's list for the open vocabulary v, fetching it on first
-// use and keeping it for the life of the process. Each call returns a new
+// Names returns Spansh's list for the open vocabulary v, less the names of
+// another list where the first mixes two kinds (vocabWithout), fetching each on
+// first use and keeping it for the life of the process. Each call returns a new
 // slice, so a caller cannot change the kept list.
 func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, error) {
 	field, ok := vocabFields[v]
@@ -264,7 +268,20 @@ func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, 
 	if err != nil {
 		return nil, err
 	}
-	return slices.Clone(names), nil
+	names = slices.Clone(names)
+	without, ok := vocabWithout[v]
+	if !ok {
+		return names, nil
+	}
+	others, err := c.list(ctx, without)
+	if err != nil {
+		return nil, err
+	}
+	names = slices.DeleteFunc(names, func(name string) bool { return slices.Contains(others, name) })
+	if len(names) == 0 {
+		return nil, contractError(fmt.Sprintf("Spansh's %s list holds nothing its %s list lacks", field, without), nil)
+	}
+	return names, nil
 }
 
 // Stations runs a station search. q must be normalised, with its reference
@@ -346,6 +363,13 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 // filter of the system's Powerplay state when the search sent it and its list,
 // as the client already holds it, has values the mapping lacks (see
 // noteUnmapped).
+//
+// The rows are in the order of the query's Sort. As for a system search, for any
+// order but distance the field Spansh sorts by must be in its list of the
+// bodies' sortable fields, which a star search shares, and one the list lacks is
+// a *search.SourceOrderMissingError with no search sent. Each row then holds
+// what it was sorted by, read from the key Spansh sorted by; no other search
+// reads one for it.
 func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPage, error) {
 	body, notes, err := c.bodySearch(ctx, q)
 	if err != nil {
@@ -355,9 +379,16 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 	if err := c.http.PostJSON(ctx, c.base+bodySearchPath, body, &raw); err != nil {
 		return search.BodyPage{}, failure("the body search", err)
 	}
+	values, err := decodeBodySortValues(raw, q.Sort)
+	if err != nil {
+		return search.BodyPage{}, err
+	}
 	page, err := decodeBodies(raw, q.ReadsGenera())
 	if err != nil {
 		return search.BodyPage{}, err
+	}
+	for i, v := range values {
+		page.Bodies[i].SortValue = v
 	}
 	page.Unmapped = notes
 	return page, nil
@@ -450,7 +481,9 @@ func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.Syst
 // *search.SourceValueMissingError, a contract error, and no search is sent.
 // Each row's kind is the domain's value for its subtype, empty for a subtype
 // the mapping lacks. A row that is not a star proves Spansh ignored the type
-// filter, and fails the whole answer with a *search.SourceContractError.
+// filter, and fails the whole answer with a *search.SourceContractError. The
+// order of the query's Sort is sent, and what each row was sorted by read, as
+// for a body search.
 func (c *Client) Stars(ctx context.Context, q search.StarQuery) (search.StarPage, error) {
 	body, err := c.starSearch(ctx, q)
 	if err != nil {
@@ -460,7 +493,18 @@ func (c *Client) Stars(ctx context.Context, q search.StarQuery) (search.StarPage
 	if err := c.http.PostJSON(ctx, c.base+bodySearchPath, body, &raw); err != nil {
 		return search.StarPage{}, failure("the star search", err)
 	}
-	return decodeStars(raw)
+	values, err := decodeBodySortValues(raw, recordSort(q.Sort))
+	if err != nil {
+		return search.StarPage{}, err
+	}
+	page, err := decodeStars(raw)
+	if err != nil {
+		return search.StarPage{}, err
+	}
+	for i, v := range values {
+		page.Stars[i].SortValue = v
+	}
+	return page, nil
 }
 
 // starSearch builds the request for q. This is the one place the star filter
@@ -505,9 +549,13 @@ func (c *Client) starSearch(ctx context.Context, q search.StarQuery) (starSearch
 		f.DistanceToArrival = between(0, q.MaxArrivalLS)
 	}
 	f.SystemName = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
+	sort, err := c.bodySortKeys(ctx, recordSort(q.Sort))
+	if err != nil {
+		return starSearch{}, err
+	}
 	return starSearch{
 		Filters:         f,
-		Sort:            []sortKey{nearestFirst},
+		Sort:            sort,
 		Size:            q.Limit,
 		Page:            q.Page,
 		ReferenceSystem: q.ReferenceSystem,
@@ -903,9 +951,13 @@ func (c *Client) bodySearch(ctx context.Context, q search.BodyQuery) (bodySearch
 		f.SystemControllingPower = anyOf(q.SystemControllingPowers...)
 	}
 	f.SystemName = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
+	sort, err := c.bodySortKeys(ctx, q.Sort)
+	if err != nil {
+		return bodySearch{}, nil, err
+	}
 	return bodySearch{
 		Filters:         f,
-		Sort:            []sortKey{nearestFirst},
+		Sort:            sort,
 		Size:            q.Limit,
 		Page:            q.Page,
 		ReferenceSystem: q.ReferenceSystem,
@@ -1067,10 +1119,8 @@ func (c *Client) stationSortKeys(ctx context.Context, q search.StationQuery) ([]
 	if err != nil {
 		return nil, err
 	}
-	if v := q.Sort.By.NameVocabulary(); v != "" {
-		if err := c.resolved(ctx, vocabFields[v], q.Sort.Name); err != nil {
-			return nil, err
-		}
+	if err := c.sortNameListed(ctx, q.Sort.By.NameVocabulary(), q.Sort.Name); err != nil {
+		return nil, err
 	}
 	if q.Sort.By == search.SortPrice {
 		direction, ok := sortDirections[q.Sort.Direction]

@@ -436,8 +436,9 @@ type bodiesResponse struct {
 // value: a star has no is_landable, gravity or materials, a body that cannot
 // be landed on has no materials, and a body whose volcanism was not recorded,
 // about half of them, has no volcanism_type. Every body, star or not, has an
-// atmosphere. A star has belts in place of rings;
-// belts are not read. is_main_star, which is not read here, is null on every
+// atmosphere. A star can have belts, and a few have rings. Belts are not read
+// here, nor is any key that only an order reads (see decodeBodySortValues).
+// is_main_star, which is not read here, is null on every
 // planet and on many stars; starRow reads it.
 type bodyRow struct {
 	ID64              uint64      `json:"id64"` // above 2^53 for most bodies
@@ -597,7 +598,8 @@ type starsResponse struct {
 
 // starRow is one star in a star search's answer: a body search's row, of
 // which only the fields search.Star holds are declared. Mass, radius,
-// temperature, age and belts are not decoded.
+// temperature, age, rings and belts are not decoded; a search sorted by one
+// reads it apart (see decodeBodySortValues).
 //
 // Unlike the other rows, a star row can hold null: is_main_star is null in
 // about a third of star records, and false in some others, for a star that

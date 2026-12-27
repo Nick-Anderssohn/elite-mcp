@@ -329,7 +329,7 @@ var rowFilterSearches = []rowFilterSearch{
 				"Each is matched against Spansh's luminosity classes, " + classRead,
 		},
 		says: []string{"star_name finds one star by its name, and spectral_class and luminosity_class narrow the search to a star's exact class, as a row gives it. " +
-			"Rings and ring hotspots are not searched here"},
+			"find_stars has no filter on rings or ring hotspots, and no row shows them: find_bodies filters on them"},
 	},
 	{
 		tool: findSystems,

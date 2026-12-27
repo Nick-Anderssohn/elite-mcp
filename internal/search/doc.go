@@ -15,7 +15,7 @@
 //
 // # Reading typed names
 //
-// A typed name of each of the fourteen open vocabularies with a list is read
+// A typed name of each of the seventeen open vocabularies with a list is read
 // as typed alone: `resolveName` finds a name of the source's list only as
 // `match.Match` does, equal once case, spaces and punctuation are set aside,
 // and a final `s` dropped or an abbreviation written out finds none. A name
@@ -239,15 +239,19 @@
 // hold the same name. That is meant, and is no repetition to remove. A system
 // search's is `SystemOrder` (`AllSystemOrders`: `distance` and 25 more), a
 // station search's `StationSort` (`AllStationSorts`: `distance`, `price`,
-// `quantity` and 42 more), and a body and a star search have no order but
-// nearest first.
+// `quantity` and 42 more), a body search's `BodyOrder` (`AllBodyOrders`:
+// `distance` and 50 more), and a star search's `StarOrder` (`AllStarOrders`:
+// `distance` and 34 more). A star is a body, and the last two give one name to
+// one thing, so a source can share its names and its reading between them; but
+// each list is written out, so an order added for bodies is not offered for
+// stars, which have no gravity, surface, materials or surface signals.
 //
 // What sorted searches share is in `sort.go`, and it is no more than this: the
 // shape of an order, `SortOrder`, which order, which `SortDirection` and, for an
 // order that takes one, which name; the rule for its default and its refusals;
-// the value a row was sorted by, `SortValue`; the order check, `verifySorted`;
-// and the rule that says whether anything found has a value,
-// `noSortValueFound`.
+// the value a row was sorted by, `SortValue`; the order check, `verifySorted`,
+// which `verifyOrder` runs for a search whose own order is by distance; and the
+// rule that says whether anything found has a value, `noSortValueFound`.
 //
 // The rule for defaults: a query that names no order has its search's own,
 // distance, but price for a station search with a market part. An order either
@@ -261,12 +265,19 @@
 // comes before the source is asked anything.
 //
 // An order says itself whether it takes a name, and of which open vocabulary:
-// `StationSort.NameVocabulary`, which gives none for an order that takes none.
-// `economy_share`, a station's share of one economy, takes one of
-// `VocabEconomy`; no system order takes any. Without a name, a blank one
-// included, such an order is refused (`ProblemNeedsName`), and so is a name
-// beside any other order, or with no order given (`ProblemTakesNoName`); both
-// are for `Sort.By`, with the order as the value and `Sort.Name` in `Other`.
+// the `NameVocabulary` of `StationSort`, `BodyOrder` and `StarOrder`, which
+// gives none for an order that takes none. `economy_share`, a station's share of
+// one economy, takes one of `VocabEconomy`; no system order takes any. Five
+// orders of a body search take one: `material_percent` of `VocabMaterial`,
+// `ring_hotspots` of `VocabRingHotspot`, the two lists the filters read too,
+// `atmosphere_percent` of `VocabAtmosphereGas`, `solid_percent` of
+// `VocabSolidPart` and `signals_of_kind` of `VocabSurfaceSignal`, which holds
+// every kind of surface signal the source has, also those `BodySignal` lacks,
+// and no mineral of a hotspot. Of those a star search has `ring_hotspots` alone.
+// Without a name, a blank one included, such an order is refused
+// (`ProblemNeedsName`), and so is a name beside any other order, or with no order
+// given (`ProblemTakesNoName`); both are for `Sort.By`, with the order as the
+// value and `Sort.Name` in `Other`.
 // `resolveSortName` resolves the name through the call's `nameResolver`, after
 // the other names, so one refusal holds every unknown name of the call.
 //
@@ -304,10 +315,28 @@
 // asks for no second key. By quantity the value a source gives must be the
 // quantity of the row's offer on the query's side.
 //
-// `SystemPage.NoSortValueFound` and `StationPage.NoSortValueFound` say that the
-// source has no value to sort by for anything of the whole search. `Service`
-// judges it from the first page as the source returned it, before any row is
-// left out, since a page can lose exactly the rows that had a value, as fleet
+// `VerifyBodies` and `VerifyStars` check a page as `VerifySystems` does. Three
+// orders of a body search, and no other order of any search, have an allowance:
+// `material_percent`, `atmosphere_percent` and `solid_percent`. The source orders
+// a share rounded to four decimals and then by distance, while a row shows up to
+// six, so a row may stand before one whose share is better by up to
+// `shareAllowance`, 0.0001 of a percentage point, and rows of equal share in any
+// order of distance. Each row is held against the furthest of those before it,
+// not the last alone, so that rows cannot drift the wrong way within the
+// allowance. Rows with no value stand last here too. The tolerance of a filter's
+// limit is wider and is not used: it would let real disorder through.
+//
+// Where a body has several rings, belts or entries of one name, its value is the
+// lowest of theirs when ascending and the highest when descending, whichever
+// rings the query asked about. The value is the source's own record's and never
+// the row's: `Service` cuts a row's materials and rings to what the query asked
+// about, so the material or the ring a row was sorted by is not on it unless a
+// filter names it.
+//
+// The `NoSortValueFound` of `SystemPage`, `StationPage`, `BodyPage` and
+// `StarPage` says that the source has no value to sort by for anything of the
+// whole search. `Service` judges it from the first page as the source returned
+// it, before any row is left out, since a page can lose exactly the rows that had a value, as fleet
 // carriers sorted by their own name: rows without a value stand last, so a first
 // row without one means that no row has any. A later page, a page with no row
 // and an order by distance or price say nothing of it.
@@ -325,6 +354,20 @@
 // so both stay nearest first whatever order the caller asked for. So does the
 // station search of `Service.StationMarket`, which takes no order and no visit
 // limit.
+//
+// # The hotspots of a ring
+//
+// A body's row keeps the rings that answer the query, at most `MaxRings`
+// (`BodyQuery.keptRings`), and what a kept ring lists depends on what the query
+// asked. With hotspot filters, with or without ring types, a ring lists the
+// minerals asked for alone, in the source's order, and `Ring.HotspotsOmitted` is
+// 0, though the ring can have others. With ring types and no hotspot filter the
+// request leaves open what the rings hold, so each lists its hotspots: at most
+// `MaxRingHotspots`, 4, kinds, the most numerous first and those of one count in
+// the source's order, with `HotspotsOmitted` how many more kinds the source
+// lists. Which rings answer is then decided by the type alone. With neither, a
+// row keeps no ring, whatever the search sorts by. The source's own rows are
+// never changed.
 //
 // # Visits
 //

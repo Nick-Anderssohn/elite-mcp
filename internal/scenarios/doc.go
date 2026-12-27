@@ -238,6 +238,18 @@
 // the figure, and 0 is a figure like any other. Its set is recorded, trimmed
 // and completed with a copied list as `Y17`'s is.
 //
+// The checks of `B9`, the bodies with the highest share of Polonium, and `T4`,
+// the most massive stars, assert the filters, a `sort_value` that is a number
+// and never rises from row to row, and that a row without one stands after every
+// row with one (`fallingThenWithout`); the first row of an answer has one. In
+// `B9` a row may be above one before it by up to 0.0001, since Spansh orders a
+// share by a rounded value; `T4`'s masses have no such allowance. They assert no
+// count, name or figure. Neither question asks for what a row shows elsewhere:
+// `B9` has no `materials` filter, and no row of a star has a mass, so
+// `sort_value` alone holds what the rows were sorted by. The two sets are
+// recorded and trimmed as the sets above are, each with a copy of `spansh`'s
+// list of the fields bodies, and so stars, can be sorted by.
+//
 // # What a row was matched on
 //
 // `M6` and `P4` join a station filter with an offer, and a row then shows what

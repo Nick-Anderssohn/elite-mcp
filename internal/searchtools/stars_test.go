@@ -58,6 +58,17 @@ func TestFindStarsBuildsQuery(t *testing.T) {
 				t.Errorf("MaxArrivalLS = %v, want 1000.5", q.MaxArrivalLS)
 			}
 		}},
+		{"sort", map[string]any{"sort_by": "ring_hotspots", "sort_direction": "descending", "sort_name": " painite"}, func(t *testing.T, q search.StarQuery) {
+			// The tool passes the caller's name on; the service resolves it.
+			if want := (search.SortOrder[search.StarOrder]{By: search.StarOrderRingHotspots, Direction: search.SortDescending, Name: " painite"}); q.Sort != want {
+				t.Errorf("Sort = %+v, want %+v", q.Sort, want)
+			}
+		}},
+		{"sort_direction_alone", map[string]any{"sort_direction": "descending"}, func(t *testing.T, q search.StarQuery) {
+			if want := (search.SortOrder[search.StarOrder]{Direction: search.SortDescending}); q.Sort != want {
+				t.Errorf("Sort = %+v, want %+v", q.Sort, want)
+			}
+		}},
 		{"limit", map[string]any{"limit": search.MaxLimit}, func(t *testing.T, q search.StarQuery) {
 			if q.Limit != search.MaxLimit {
 				t.Errorf("Limit = %d, want %d", q.Limit, search.MaxLimit)
@@ -396,6 +407,8 @@ func TestStarsErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", Kinds: []search.StarKind{"x"}},
 		{ReferenceSystem: "Sol", SpectralClasses: []string{" "}},
 		{ReferenceSystem: "Sol", LuminosityClasses: make([]string, search.MaxStarClasses+1)},
+		{ReferenceSystem: "Sol", Sort: search.SortOrder[search.StarOrder]{By: "gravity_g"}},
+		{ReferenceSystem: "Sol", Sort: search.SortOrder[search.StarOrder]{By: search.StarOrderAge, Direction: "x"}},
 		{ReferenceSystem: "Sol", Limit: search.MaxLimit + 1},
 		{ReferenceSystem: "Sol", Page: -1},
 	} {
@@ -436,6 +449,12 @@ func testStarsSchemaComesFromDomain(t *testing.T) {
 	if m := props["main_star_only"]; m.Type != "boolean" || m.Default != n.MainStarOnly {
 		t.Errorf("main_star_only = %+v, want a boolean with the default %t", m, n.MainStarOnly)
 	}
+	if by := props["sort_by"]; by.Type != "string" || !reflect.DeepEqual(by.Enum, anyStrings(search.AllStarOrders())) || by.Default != nil {
+		t.Errorf("sort_by = %+v, want a string of the enum %v with no default", by, search.AllStarOrders())
+	}
+	if n := props["sort_name"]; n.Type != "string" || n.Enum != nil || n.Default != nil {
+		t.Errorf("sort_name = %+v, want a free string with no default", n)
+	}
 	if n := props["star_name"]; n.Type != "string" || n.Enum != nil || n.Default != nil {
 		t.Errorf("star_name = %+v, want a free string with no default", n)
 	}
@@ -457,13 +476,13 @@ func testStarsSchemaComesFromDomain(t *testing.T) {
 	// The shared properties are built by the same code as find_stations'
 	// own, so their schemas are the same.
 	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
-	shared := []string{"reference_system", "max_distance_ly", "reference_system_only", "limit", "page"}
+	shared := []string{"reference_system", "max_distance_ly", "reference_system_only", "limit", "page", "sort_direction"}
 	for _, name := range shared {
 		if !reflect.DeepEqual(props[name], stations[name]) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
 		}
 	}
-	wantProps := append(shared, "kinds", "main_star_only", "max_arrival_ls", "updated_after", "star_name", "spectral_class", "luminosity_class")
+	wantProps := append(shared, "kinds", "main_star_only", "max_arrival_ls", "updated_after", "star_name", "spectral_class", "luminosity_class", "sort_by", "sort_name")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -504,7 +523,9 @@ func testStarsDescriptionRules(t *testing.T) {
 		"carbon holds MS-type and S-type stars as well as C, CJ and CN stars", "a row's subtype tells them apart",
 		"main_star_only keeps only the star a ship arrives at", "tens of thousands of light seconds", // what main_star_only means and why
 		"star_name finds one star by its name", "a star's exact class, as a row gives it", // the filters by name and class
-		"rings and ring hotspots are not searched here", "find_bodies searches them", "include stars", // where rings are searched
+		"find_stars has no filter on rings or ring hotspots, and no row shows them", "find_bodies filters on them", "include stars", // where rings are searched
+		"sort_by can still order stars by their rings",                                                                    // what is left of them here
+		"nearest first or by sort_by, such as the hottest by surface_temperature_k or the most massive by solar_masses: ", // the order
 		"only stars that players have scanned", "no one has scanned",
 		"several kinds mean a star of any of them",
 		"reported by players", "updated_at", "age_days",
@@ -513,6 +534,9 @@ func testStarsDescriptionRules(t *testing.T) {
 		if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) {
 			t.Errorf("description does not say %q", want)
 		}
+	}
+	if old := "Rings and ring hotspots are not searched here"; strings.Contains(d, old) {
+		t.Errorf("description still says %q, and sort_by orders by them: %q", old, d)
 	}
 	// Two examples, one call per line, each accepted by the tool: one for a
 	// kind and one for scoopable main stars.
@@ -565,8 +589,8 @@ func TestFindStarsDescriptionJoinsScoopableKindsWithOr(t *testing.T) {
 // testStarsLargestAnswerFitsBudget is TestLargestAnswerFitsBudget for
 // find_stars. It builds the true maximum the domain's bounds allow: the most
 // rows; in every row a known kind, so that scoopable is present, both
-// classes and every name longer than any in the game; and every number at
-// its widest.
+// classes and every name longer than any in the game, what the row was sorted by
+// among them; and every number at its widest.
 func testStarsLargestAnswerFitsBudget(t *testing.T) {
 	long := strings.Repeat("W", 60)
 	p := search.StarPage{
@@ -578,13 +602,14 @@ func testStarsLargestAnswerFitsBudget(t *testing.T) {
 			ID: math.MaxUint64, Name: long, SystemName: long,
 			Kind: search.StarHerbigAeBe, Subtype: long, SpectralClass: long, LuminosityClass: long,
 			MainStar: true, DistanceLY: 12345.67 + float64(i), ArrivalLS: 99999999,
-			UpdatedAt: fixedNow.Add(-99999 * time.Hour),
+			UpdatedAt: fixedNow.Add(-99999 * time.Hour), SortValue: search.SortWord(long),
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{starPage: p}, fixedNow)
 	text, got := mcptest.Answer(t, callTool(t, cs, findStars, map[string]any{
 		"reference_system": long, "kinds": strs(search.AllStarKinds()), "main_star_only": true,
 		"max_arrival_ls": 99999999, "limit": search.MaxLimit,
+		"sort_by": "system_controlling_power", "sort_direction": "descending",
 	}))
 	rows, _ := got["stars"].([]any)
 	if len(rows) != search.MaxLimit {
@@ -595,6 +620,9 @@ func testStarsLargestAnswerFitsBudget(t *testing.T) {
 		if _, ok := row[key]; !ok {
 			t.Fatalf("a row has no %s: %v", key, row)
 		}
+	}
+	if row["sort_value"] != long {
+		t.Fatalf("a row's sort_value is %v, want a long name", row["sort_value"])
 	}
 	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
 	if len(text) > toolkit.ResultBudgetChars {

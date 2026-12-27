@@ -69,6 +69,29 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		}
 		namesMapped(t, search.AllSystemOrders(), fields, recordedSortableFields(t, sortableSystems))
 	})
+	t.Run("BodyOrder", func(t *testing.T) {
+		fields := map[search.BodyOrder]string{}
+		for by, field := range bodySortFields {
+			fields[by] = field.name
+			if (field.read == nil) != (by == search.BodyOrderDistance) {
+				t.Errorf("%s has a way to read its value: %t; every order but distance has one", by, field.read != nil)
+			}
+		}
+		namesMapped(t, search.AllBodyOrders(), fields, recordedSortableFields(t, sortableBodies))
+	})
+	t.Run("StarOrder", func(t *testing.T) {
+		// A star's order is sent as the body's of the same name, so it must be
+		// one, and take a name of the same vocabulary.
+		for _, by := range search.AllStarOrders() {
+			body := recordSort(search.SortOrder[search.StarOrder]{By: by}).By
+			if _, ok := bodySortFields[body]; !ok {
+				t.Errorf("%s has no field", by)
+			}
+			if got, want := body.NameVocabulary(), by.NameVocabulary(); got != want {
+				t.Errorf("%s takes a name of %q and is checked against %q", by, want, got)
+			}
+		}
+	})
 	t.Run("SortDirection", func(t *testing.T) {
 		namesMapped(t, search.AllSortDirections(), sortDirections, []string{"asc", "desc"})
 	})
@@ -270,6 +293,14 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 			search.VocabSpectralClass:       fieldSpectralClass,
 			search.VocabLuminosityClass:     fieldLuminosityClass,
 			search.VocabEconomy:             fieldEconomies,
+			// The kinds of surface signal come from signals too, less the
+			// minerals of ring_signals.
+			search.VocabAtmosphereGas: fieldAtmosphereComposition,
+			search.VocabSolidPart:     fieldSolidComposition,
+			search.VocabSurfaceSignal: fieldSignals,
+		}
+		if others := (map[search.OpenVocabulary]listField{search.VocabSurfaceSignal: fieldRingSignals}); !maps.Equal(vocabWithout, others) {
+			t.Errorf("the lists whose names a vocabulary leaves out are %v, want %v", vocabWithout, others)
 		}
 		for v, field := range want {
 			if got := vocabFields[v]; got != field {

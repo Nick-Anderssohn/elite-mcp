@@ -1,0 +1,183 @@
+{
+  "count": 10000,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "age": 2.0,
+      "arg_of_periapsis": 184.339743,
+      "ascending_node": -170.138038,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.0,
+      "belts": [
+        {
+          "inner_radius": 95608000.0,
+          "mass": 974940000000000.0,
+          "name": "BD+08 1303 A A Belt",
+          "outer_radius": 5586800000.0,
+          "type": "Metallic"
+        }
+      ],
+      "body_id": 1,
+      "distance": 67.857919697151,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 1424,
+      "estimated_scan_value": 1424,
+      "id": "36028798793679453",
+      "id64": 36028798793679453,
+      "is_main_star": true,
+      "is_rotational_period_tidally_locked": false,
+      "luminosity_class": "III",
+      "mean_anomaly": 245.700066,
+      "name": "BD+08 1303 A",
+      "orbital_eccentricity": 0.001242,
+      "orbital_inclination": -26.015863,
+      "orbital_period": 180.206268473912,
+      "orbital_synchronicity": 180.176067272349,
+      "parents": [
+        {
+          "id64": 1774715485,
+          "type": "Null"
+        }
+      ],
+      "rotational_period": 0.0302012015625,
+      "semi_major_axis": 0.556607848862554,
+      "solar_masses": 12.410156,
+      "solar_radius": 0.0848998993529835,
+      "spectral_class": "B9",
+      "subtype": "B (Blue-White) Star",
+      "surface_temperature": 9253.0,
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 1774715485,
+      "system_name": "BD+08 1303",
+      "system_power_state": "Exploited",
+      "system_region": "Inner Orion Spur",
+      "system_x": 25.53125,
+      "system_y": -1.875,
+      "system_z": -62.84375,
+      "type": "Star",
+      "updated_at": "2026-12-17T15:24:09Z"
+    },
+    {
+      "age": 640.0,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.0,
+      "body_id": 0,
+      "distance": 39.786159359286,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 1422,
+      "estimated_scan_value": 1422,
+      "id": "4995940957",
+      "id64": 4995940957,
+      "is_main_star": true,
+      "luminosity_class": "V",
+      "name": "Glesting",
+      "rotational_period": 1.62305591365741,
+      "solar_masses": 12.285156,
+      "solar_radius": 4.91467254061826,
+      "spectral_class": "B4",
+      "subtype": "B (Blue-White) Star",
+      "surface_temperature": 27704.0,
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 4995940957,
+      "system_name": "Glesting",
+      "system_power_state": "Exploited",
+      "system_region": "Inner Orion Spur",
+      "system_x": -13.15625,
+      "system_y": 17.5625,
+      "system_z": -33.1875,
+      "type": "Star",
+      "updated_at": "2026-12-25T07:56:35Z"
+    },
+    {
+      "age": 2.0,
+      "arg_of_periapsis": 229.23638,
+      "ascending_node": 70.340973,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.0,
+      "body_id": 2,
+      "distance": 69.3828472476267,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 1415,
+      "estimated_scan_value": 1415,
+      "id": "72057599570739805",
+      "id64": 72057599570739805,
+      "is_main_star": true,
+      "luminosity_class": "V",
+      "mean_anomaly": 125.741567,
+      "name": "WD 1207-032 A",
+      "orbital_eccentricity": 0.346821,
+      "orbital_inclination": 39.358172,
+      "orbital_period": 3.20002850559028,
+      "orbital_synchronicity": 1.32223970195602,
+      "parents": [
+        {
+          "id64": 36028802551775837,
+          "type": "Null"
+        },
+        {
+          "id64": 5532811869,
+          "type": "Null"
+        }
+      ],
+      "rotational_period": 1.87778880363426,
+      "semi_major_axis": 0.0347569192980471,
+      "solar_masses": 11.882813,
+      "solar_radius": 4.69345062832495,
+      "spectral_class": "B4",
+      "subtype": "B (Blue-White) Star",
+      "surface_temperature": 27648.0,
+      "system_id64": 5532811869,
+      "system_name": "WD 1207-032",
+      "system_power_state": "Unoccupied",
+      "system_region": "Inner Orion Spur",
+      "system_x": 36.09375,
+      "system_y": 58.65625,
+      "system_z": 8.40625,
+      "type": "Star",
+      "updated_at": "2026-12-25T07:18:41Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "type": {
+        "value": [
+          "Star"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "solar_masses": {
+          "direction": "desc"
+        }
+      },
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "size": 10
+}

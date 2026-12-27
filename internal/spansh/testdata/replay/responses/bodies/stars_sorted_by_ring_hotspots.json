@@ -1,0 +1,338 @@
+{
+  "count": 10000,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "age": 7720.0,
+      "arg_of_periapsis": 57.318425,
+      "ascending_node": 52.001768,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.937968,
+      "body_id": 6,
+      "distance": 52.9143249153762,
+      "distance_to_arrival": 1943.615851,
+      "estimated_mapping_value": 1200,
+      "estimated_scan_value": 1200,
+      "id": "216173965477909210",
+      "id64": 216173965477909210,
+      "is_main_star": false,
+      "is_rotational_period_tidally_locked": false,
+      "luminosity_class": "V",
+      "mean_anomaly": 259.951014,
+      "name": "Xihe 1",
+      "orbital_eccentricity": 0.193624,
+      "orbital_inclination": 2.928667,
+      "orbital_period": 119.569249175208,
+      "orbital_synchronicity": 118.398068300439,
+      "parents": [
+        {
+          "id64": 180145168458945242,
+          "type": "Null"
+        },
+        {
+          "id64": 1183364125402,
+          "subtype": "K (Yellow-Orange) Star",
+          "type": "Star"
+        }
+      ],
+      "rings": [
+        {
+          "inner_radius": 101890000.0,
+          "mass": 769710000000.0,
+          "name": "Xihe 1 A Ring",
+          "outer_radius": 191790000.0,
+          "signal_count": 17,
+          "signals": [
+            {
+              "count": 4,
+              "name": "Monazite"
+            },
+            {
+              "count": 7,
+              "name": "Painite"
+            },
+            {
+              "count": 3,
+              "name": "Platinum"
+            },
+            {
+              "count": 1,
+              "name": "Rhodplumsite"
+            },
+            {
+              "count": 2,
+              "name": "Serendibite"
+            }
+          ],
+          "signals_updated_at": "2026-12-14T13:08:47Z",
+          "type": "Metal Rich"
+        },
+        {
+          "inner_radius": 191890000.0,
+          "mass": 9741600000000.0,
+          "name": "Xihe 1 B Ring",
+          "outer_radius": 609040000.0,
+          "type": "Rocky"
+        }
+      ],
+      "rotational_period": 1.17118087476852,
+      "semi_major_axis": 0.0452359128266718,
+      "solar_masses": 0.015625,
+      "solar_radius": 0.0791931099928109,
+      "spectral_class": "Y4",
+      "subtype": "Y (Brown dwarf) Star",
+      "surface_temperature": 390.0,
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 1183364125402,
+      "system_name": "Xihe",
+      "system_power_state": "Fortified",
+      "system_region": "Inner Orion Spur",
+      "system_x": -19.8125,
+      "system_y": -35.375,
+      "system_z": 34.0,
+      "type": "Star",
+      "updated_at": "2026-12-25T03:19:55Z"
+    },
+    {
+      "age": 7432.0,
+      "arg_of_periapsis": 98.468221,
+      "ascending_node": -101.426445,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": -1.525145,
+      "body_id": 22,
+      "distance": 89.2952550706083,
+      "distance_to_arrival": 3371.61256,
+      "estimated_mapping_value": 1200,
+      "estimated_scan_value": 1200,
+      "id": "792633751069772139",
+      "id64": 792633751069772139,
+      "is_main_star": false,
+      "is_rotational_period_tidally_locked": false,
+      "luminosity_class": "V",
+      "mean_anomaly": 145.557703,
+      "name": "Tetrian 8",
+      "orbital_eccentricity": 0.004255,
+      "orbital_inclination": 2.738727,
+      "orbital_period": 5406.2709764198,
+      "orbital_synchronicity": 5406.10267160545,
+      "parents": [
+        {
+          "id64": 216652564843,
+          "subtype": "G (White-Yellow) Star",
+          "type": "Star"
+        }
+      ],
+      "rings": [
+        {
+          "inner_radius": 93472000.0,
+          "mass": 584180000000.0,
+          "name": "Tetrian 8 A Ring",
+          "outer_radius": 182000000.0,
+          "signal_count": 10,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Monazite"
+            },
+            {
+              "count": 4,
+              "name": "Painite"
+            },
+            {
+              "count": 1,
+              "name": "Platinum"
+            },
+            {
+              "count": 2,
+              "name": "Rhodplumsite"
+            },
+            {
+              "count": 2,
+              "name": "Serendibite"
+            }
+          ],
+          "signals_updated_at": "2026-12-19T18:05:48Z",
+          "type": "Metallic"
+        },
+        {
+          "inner_radius": 182100000.0,
+          "mass": 9865000000000.0,
+          "name": "Tetrian 8 B Ring",
+          "outer_radius": 641180000.0,
+          "signal_count": 23,
+          "signals": [
+            {
+              "count": 3,
+              "name": "Monazite"
+            },
+            {
+              "count": 6,
+              "name": "Painite"
+            },
+            {
+              "count": 5,
+              "name": "Platinum"
+            },
+            {
+              "count": 5,
+              "name": "Rhodplumsite"
+            },
+            {
+              "count": 4,
+              "name": "Serendibite"
+            }
+          ],
+          "signals_updated_at": "2026-12-19T18:05:40Z",
+          "type": "Metal Rich"
+        }
+      ],
+      "rotational_period": 0.168304814351852,
+      "semi_major_axis": 6.73300861681017,
+      "solar_masses": 0.015625,
+      "solar_radius": 0.081451410496046,
+      "spectral_class": "Y4",
+      "subtype": "Y (Brown dwarf) Star",
+      "surface_temperature": 413.0,
+      "system_controlling_power": "A. Lavigny-Duval",
+      "system_id64": 216652564843,
+      "system_name": "Tetrian",
+      "system_power_state": "Fortified",
+      "system_region": "Inner Orion Spur",
+      "system_x": 63.125,
+      "system_y": -50.28125,
+      "system_z": 38.21875,
+      "type": "Star",
+      "updated_at": "2026-12-01T15:32:45Z"
+    },
+    {
+      "age": 10212.0,
+      "arg_of_periapsis": 322.67931,
+      "ascending_node": -108.93898,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.500549,
+      "body_id": 20,
+      "distance": 78.7207845112236,
+      "distance_to_arrival": 3294.371252,
+      "estimated_mapping_value": 1200,
+      "estimated_scan_value": 1200,
+      "id": "720576299109683914",
+      "id64": 720576299109683914,
+      "is_main_star": null,
+      "luminosity_class": "V",
+      "mean_anomaly": 237.561038,
+      "name": "FT Ceti 4",
+      "orbital_eccentricity": 0.074072,
+      "orbital_inclination": 2.125446,
+      "orbital_period": 172.186166875891,
+      "orbital_synchronicity": 171.368188324166,
+      "parents": [
+        {
+          "id64": 684547502090719946,
+          "type": "Null"
+        },
+        {
+          "id64": 648518705071755978,
+          "type": "Null"
+        },
+        {
+          "id64": 358730404554,
+          "subtype": "K (Yellow-Orange) Star",
+          "type": "Star"
+        }
+      ],
+      "rings": [
+        {
+          "inner_radius": 111790000.0,
+          "mass": 6230000000000.0,
+          "name": "FT Ceti 4 A Ring",
+          "outer_radius": 562050000.0,
+          "signal_count": 13,
+          "signals": [
+            {
+              "count": 3,
+              "name": "Monazite"
+            },
+            {
+              "count": 5,
+              "name": "Painite"
+            },
+            {
+              "count": 3,
+              "name": "Platinum"
+            },
+            {
+              "count": 2,
+              "name": "Rhodplumsite"
+            }
+          ],
+          "signals_updated_at": "2025-04-18T03:18:24Z",
+          "type": "Metal Rich"
+        }
+      ],
+      "rotational_period": 0.817978551724537,
+      "semi_major_axis": 5.15589599614803e-05,
+      "solar_masses": 0.011719,
+      "solar_radius": 0.0610351574406902,
+      "spectral_class": "Y4",
+      "subtype": "Y (Brown dwarf) Star",
+      "surface_temperature": 384.0,
+      "system_controlling_power": "Li Yong-Rui",
+      "system_id64": 358730404554,
+      "system_name": "FT Ceti",
+      "system_power_state": "Exploited",
+      "system_region": "Inner Orion Spur",
+      "system_x": -4.4375,
+      "system_y": -64.21875,
+      "system_z": -45.3125,
+      "type": "Star",
+      "updated_at": "2026-12-19T16:09:20Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "type": {
+        "value": [
+          "Star"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "ring_signal": [
+          {
+            "direction": "desc",
+            "name": "Painite"
+          }
+        ]
+      },
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "FBB6A78E-020D-11F2-85B9-B649B028B149",
+  "size": 3
+}

@@ -69,9 +69,9 @@ const (
 	// Value is that value.
 	ProblemOnlyAlone Problem = "only_alone"
 	// ProblemNeedsDirection: a search was asked for by an order that has no
-	// direction of its own, and the query gives none. It is reported for
-	// SystemQuery.Sort and StationQuery.Sort, as Sort.By; Value is the order,
-	// and Other the field of the direction, Sort.Direction.
+	// direction of its own, and the query gives none. It is reported for a
+	// query's Sort, as Sort.By; Value is the order, and Other the field of the
+	// direction, Sort.Direction.
 	ProblemNeedsDirection Problem = "needs_direction"
 	// ProblemNeedsName: a search was asked for by an order that takes a name,
 	// and the query gives none, or a blank one. It is reported for a query's

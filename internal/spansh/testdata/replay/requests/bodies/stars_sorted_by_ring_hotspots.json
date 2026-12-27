@@ -1,0 +1,31 @@
+{
+  "filters": {
+    "type": {
+      "value": [
+        "Star"
+      ]
+    },
+    "distance": {
+      "min": 0,
+      "max": 100
+    }
+  },
+  "sort": [
+    {
+      "ring_signal": [
+        {
+          "name": "Painite",
+          "direction": "desc"
+        }
+      ]
+    },
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

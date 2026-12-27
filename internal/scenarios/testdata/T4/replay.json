@@ -1,0 +1,44 @@
+{
+  "recorded_at": "2026-12-27T16:25:04Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev on 2026-12-27, one request, public names only, by sending the search the program builds for scenario T4, the stars within 100 ly of Sol by their mass, the highest first, then by distance, then trimmed by hand. The star search, sent at 16:25:04 UTC, found 10000 stars or more and keeps the first three rows of its page of ten, in the order Spansh gave them, each with every key Spansh sent; none embeds a station. The key search_reference of the answer is removed. Star and system names are the game's own. requests/stars.json is the body the program sends: a star search is a body search, sent to the body search's path. A star search has no freshness window, so nothing reads its times against the clock. recorded_at is when the star search was sent. responses/sortable_fields.json is a copy of the list in internal/spansh/testdata/replay/responses/sortable_fields/bodies.json, recorded between 15:54:54 and 15:55:06 UTC the same day, whole and as sent. responses/type.json is a copy of scenario T1's list of body types. responses/system_lookup.json is a copy of scenario S12's system lookup for Sol. Neither of those two changes from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [
+        {
+          "file": "responses/system_lookup.json"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/sortable_fields",
+      "answers": [
+        {
+          "file": "responses/sortable_fields.json"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/type",
+      "answers": [
+        {
+          "file": "responses/type.json"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/stars.json",
+      "answers": [
+        {
+          "file": "responses/stars.json"
+        }
+      ]
+    }
+  ]
+}

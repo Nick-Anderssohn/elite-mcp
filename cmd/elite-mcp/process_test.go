@@ -500,6 +500,36 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// A sorted body search and a sorted star search each ask for the one
+		// list of the bodies' sortable fields, beside the system lookup, one
+		// list of names, the materials for the name the order takes or the
+		// types that hold Star, and the one search. The sets are served a year
+		// earlier for the same reason as B1's.
+		for _, c := range []struct{ name, id, list string }{
+			{"find_bodies_sorted_answers_B9", "B9", "/api/bodies/field_values/materials"},
+			{"find_stars_sorted_answers_T4", "T4", "/api/bodies/field_values/type"},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				sc := scenarioByID(t, c.id)
+				srv := replayScenario(t, sc, asIfRecordedEarlier)
+				proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+				cs := proc.Connect(p)
+				got, _ := callScenario(t, proc, cs, sc)
+				checkAnswer(t, sc, got)
+				for _, path := range []string{"/api/bodies/sortable_fields", c.list, "/api/bodies/search"} {
+					if n := srv.RequestsTo(path); n != 1 {
+						t.Errorf("%d requests for %s reached the replay server, want 1", n, path)
+					}
+				}
+				if n := srv.Requests(); n != 4 {
+					t.Errorf("%d requests reached the replay server, want the system lookup, the two lists and the one search", n)
+				}
+				if err := proc.Stop(); err != nil {
+					t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+				}
+			})
+		}
+
 		// The factions of one system take the system lookup and one system
 		// search kept inside it, and no faction lookup: the call names no
 		// faction. A system search has no freshness window; the set is served

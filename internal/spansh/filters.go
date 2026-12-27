@@ -613,9 +613,8 @@ func byEntry(field, direction, entry string) sortKey {
 }
 
 // nearestFirst is the sort by distance from the reference system, nearest
-// first: the one sort of a body search and a star search, and the second key of
-// a search by any order but distance and price, which puts rows of one value
-// nearest first (see sortKeys).
+// first: the second key of a search by any order but distance and price, which
+// puts rows of one value nearest first (see sortKeys).
 var nearestFirst = byField(distanceField, "asc")
 
 func (k sortKey) MarshalJSON() ([]byte, error) {

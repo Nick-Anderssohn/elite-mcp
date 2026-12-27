@@ -54,7 +54,22 @@ func sortedKinds() []sortedKind {
 			{"find_commodity_markets", stationToolOrders(true)},
 			{"find_ships_and_modules", stationToolOrders(false)},
 		}},
+		{sortableBodies, []sortedTool{
+			{"find_bodies", bodyToolOrders(search.AllBodyOrders())},
+			{"find_stars", bodyToolOrders(search.AllStarOrders())},
+		}},
 	}
+}
+
+// bodyToolOrders returns the orders of a tool over body records, by its own
+// list, with the field of each. One with no field has the empty name, which no
+// list holds.
+func bodyToolOrders[O ~string](all []O) map[string][]string {
+	orders := map[string][]string{}
+	for _, by := range all {
+		orders[string(by)] = []string{bodySortFields[search.BodyOrder(by)].name}
+	}
+	return orders
 }
 
 // stationToolOrders returns the orders of a station tool with their fields: of
@@ -258,6 +273,38 @@ func TestEverySortableFieldIsCovered(t *testing.T) {
 			var want []string
 			for _, field := range c.uncovered {
 				want = append(want, fmt.Sprintf("%s neither sorts by %q nor has a reason", c.tool, field))
+			}
+			if !slices.EqualFunc(got, want, strings.HasPrefix) {
+				t.Errorf("the check finds %q, want problems that start %q", got, want)
+			}
+		})
+	}
+
+	// The two tools over body records share one list: what neither covers is
+	// found for both, and what only a star search lacks for that one alone.
+	bodyKind := sortedKinds()[2]
+	if bodyKind.list != sortableBodies || len(bodyKind.tools) != 2 {
+		t.Fatalf("the third kind is %s with %d tools, want the bodies' with 2", bodyKind.list, len(bodyKind.tools))
+	}
+	bodyReasons := slices.DeleteFunc(readSortReasons(t), func(r sortReason) bool { return r.tool != "find_bodies" && r.tool != "find_stars" })
+	for _, c := range []struct {
+		name, added, reason string // a field added to the list, and one whose reasons are left out
+		tools               []string
+	}{
+		{"a_new_field_of_the_bodies", "example_field", "", []string{"find_bodies", "find_stars"}},
+		{"a_reason_of_both_body_tools_left_out", "", "landmarks", []string{"find_bodies", "find_stars"}},
+		{"a_reason_of_the_star_search_left_out", "", "gravity", []string{"find_stars"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			list, field := recordedSortableFields(t, sortableBodies), c.reason
+			if c.added != "" {
+				list, field = append(list, c.added), c.added
+			}
+			reasons := slices.DeleteFunc(slices.Clone(bodyReasons), func(r sortReason) bool { return r.field == c.reason })
+			got := sortCoverageProblems([]sortedKind{bodyKind}, func(sortableList) []string { return list }, reasons)
+			var want []string
+			for _, tool := range c.tools {
+				want = append(want, fmt.Sprintf("%s neither sorts by %q nor has a reason", tool, field))
 			}
 			if !slices.EqualFunc(got, want, strings.HasPrefix) {
 				t.Errorf("the check finds %q, want problems that start %q", got, want)

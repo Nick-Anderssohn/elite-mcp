@@ -3,6 +3,7 @@ package searchtools
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
@@ -94,9 +95,18 @@ func significant(v float64) float64 {
 	return rounded
 }
 
+// orderWords is how a hint names the order o: its name, and for one that takes
+// a name that name too, as the call gave it.
+func orderWords[O ~string](o search.SortOrder[O]) string {
+	if name := strings.TrimSpace(o.Name); name != "" {
+		return string(o.By) + " of " + name
+	}
+	return string(o.By)
+}
+
 // noSortValueHint is the sentence of a hint for a search by order in which the
-// source has no value for anything it found, of kind k. order names the order,
-// with its name for one that takes a name.
+// source has no value for anything it found, of kind k. order names the order
+// (orderWords).
 func noSortValueHint(order string, k searchKind) string {
 	return fmt.Sprintf("%s has no value for %s for any %s it found for this search, so the rows are in no order of it.",
 		sourceName, order, k.one)

@@ -18,7 +18,9 @@
 // tool, since a model sees every tool's
 // name and description before it loads any, and a tool a later change adds
 // is covered by an area, not by a clause of its own. They keep the rules a
-// model needs before it calls a tool: where search data comes from and how
+// model needs before it calls a tool: that a search near a system lists the
+// nearest first, or a commodity's best price, and can be sorted by many other
+// fields instead, `sortedSearchesSentence`; where search data comes from and how
 // old it can be; that the player's state is read from the journal files on
 // this PC, and that every answer says how old it is and what it could not
 // find; to tell the user what an answer says refreshes a value the question
@@ -34,7 +36,10 @@
 // instructions, that no tool's name with an underscore is, and the length;
 // `TestInstructionsRules` holds the key words first and the rules on search
 // data, the state and where a search starts; `TestInstructionsSayToPassOnARefresh`
-// the words to pass on a refresh, in the sentence on the player's state; and
+// the words to pass on a refresh, in the sentence on the player's state;
+// `TestInstructionsSayTheSearchesCanBeSorted` `sortedSearchesSentence`, to its
+// words, once, between the overview of the searches and the sentence on where
+// search data comes from; and
 // `TestInstructionsSayWhereTheRolePowerComesFrom` `rolePowerSentence`, to its
 // words, once, right after the sentence on where a search starts, and to at
 // most 100 characters.

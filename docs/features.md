@@ -48,13 +48,13 @@ Every field that a row of `find_stations`, `find_commodity_markets`, `find_ships
 | `find_systems` | `conflict_progress.percent` | Spansh cannot: a search by conflict progress gives the same answer as one without. |
 | `find_commodity_markets` | `home_rare_goods_omitted` | The server's own: a count of what the row leaves out. |
 | `find_ships_and_modules` | `modules_omitted` | The server's own: a count of what the row leaves out. |
-| `find_bodies` | `rings_omitted` | The server's own: a count of what the row leaves out. |
+| `find_bodies` | `rings_omitted`, `rings.hotspots_omitted` | The server's own: a count of what the row leaves out. |
 | `find_systems` | `factions_omitted`, `powers_omitted`, `conflict_progress_omitted` | The server's own: a count of what the row leaves out. |
-| `find_stations`, `find_commodity_markets`, `find_ships_and_modules`, `find_systems` | `sort_value` | The sort's own: what the row was sorted by, shown only because the search sorted by it. |
+| `find_stations`, `find_commodity_markets`, `find_ships_and_modules`, `find_bodies`, `find_stars`, `find_systems` | `sort_value` | The sort's own: what the row was sorted by, shown only because the search sorted by it. |
 
 ## Sort orders of Spansh no search offers
 
-A search sorts by every field that Spansh was shown to sort it by: the owner's rule of 2026-12-27. Spansh keeps a list of the fields it can sort by for each kind of search, and a field on it that a search does not offer stands here with what was seen of it. `TestEverySortableFieldIsCovered` holds the recorded list to the orders and to this table: it fails on a field with neither an order nor a reason, and on one with both. The rule covers `find_systems` and the three station searches, `find_stations`, `find_commodity_markets` and `find_ships_and_modules`. Only `find_bodies` and `find_stars` do not take these orders yet, so nothing stands here of them.
+A search sorts by every field that Spansh was shown to sort it by: the owner's rule of 2026-12-27. Spansh keeps a list of the fields it can sort by for each kind of search, and a field on it that a search does not offer stands here with what was seen of it. `TestEverySortableFieldIsCovered` holds the recorded list to the orders and to this table: it fails on a field with neither an order nor a reason, and on one with both. The rule covers all six searches: `find_systems`, the three station searches, `find_stations`, `find_commodity_markets` and `find_ships_and_modules`, and `find_bodies` and `find_stars`, which sort one list of records and each have their own orders.
 
 | Tools | Spansh's field | Why |
 |---|---|---|
@@ -65,6 +65,10 @@ A search sorts by every field that Spansh was shown to sort it by: the owner's r
 | `find_stations`, `find_commodity_markets`, `find_ships_and_modules` | `marketplace` | Nothing to sort by: a sort by it gave no row a value on 2026-12-27. |
 | `find_stations`, `find_commodity_markets`, `find_ships_and_modules` | `body_name` | Spansh cannot sort by it: such a search was answered with an error, HTTP 500, on 2026-12-27. |
 | `find_stations`, `find_ships_and_modules` | `market_buy_price`, `market_sell_price`, `market_supply`, `market_demand` | A figure of one commodity, and this search names none. `find_commodity_markets` sorts by the four, as `price` and `quantity`. |
+| `find_bodies`, `find_stars` | `landmarks`, `parents`, `stations`, `synthesis_recipes` | A list, which Spansh ignores: a sort by one of the four gave the same rows in both directions on 2026-12-27. |
+| `find_stars` | `earth_masses`, `gravity`, `landmark_value`, `radius`, `reserve_level`, `signal_count`, `signals_updated_at`, `surface_pressure`, `terraforming_state`, `volcanism_type` | Nothing to sort by: none of the 326 stars seen on 2026-12-27 had a value. `find_bodies` sorts by the ten. |
+| `find_stars` | `materials`, `atmosphere_composition`, `solid_composition`, `signal` | Nothing to sort by: no star whose record was kept whole had raw materials, parts of an atmosphere or of a solid body, or surface signals. `find_bodies` sorts by the four. |
+| `find_stars` | `type`, `atmosphere` | One value for every star, `Star` and `No atmosphere`, so there is nothing to sort by. `find_bodies` sorts by both. |
 
 ## Not in the game's files
 

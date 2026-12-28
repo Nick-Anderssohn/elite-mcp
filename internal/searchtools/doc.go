@@ -679,6 +679,12 @@
 // Spansh does not say which commodities are rare, so a search for one that
 // finds nothing suggests that the commodity may be no rare good.
 //
+// Spansh's marks stand on the entries of a station's market, so a home station
+// whose market does not list its good now is not found. The schema text of
+// `rare_goods` says so, and so does the hint of a rare goods search that found
+// nothing at all (`homeStationNotListedHint`), but not that of a page past the
+// end or of one whose fleet carriers were left out by their docking access.
+//
 // A row of a named commodity gains `rare_good` and `home_station`
 // from Spansh's two marks of its offer, each absent otherwise, and keeps a
 // price or a quantity of 0.

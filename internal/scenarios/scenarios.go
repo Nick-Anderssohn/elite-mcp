@@ -109,8 +109,9 @@ type Scenario struct {
 	// JSON text, or nil when it could be a correct answer. It asserts only
 	// what is true of any correct answer. A search's check asserts no
 	// count, name or price that the question does not give: those change
-	// daily. A question about one thing, the station a rare good comes from
-	// or a body by its name, has one row. A distance's check
+	// daily. A question about one thing has one row, as a body by its name,
+	// or at most one, as the station a rare good comes from, which is found
+	// only while its market lists the good. A distance's check
 	// asserts the exact figures, because a system's coordinates, and so the
 	// distance between two systems, do not change. A route's check asserts its
 	// ends, the figures it was plotted with and what follows from them, and not
@@ -563,7 +564,10 @@ func All() []Scenario {
 				"rare_goods":       true,
 				"max_distance_ly":  30,
 			},
-			WantRows: true,
+			// A day on which no home station's market lists its rare good is
+			// a correct empty answer: Spansh's marks stand on the entries of
+			// a market.
+			WantRows: false,
 			Check: all(
 				resultIs("rare_goods", true),
 				eachRow(byDistance,
@@ -700,11 +704,13 @@ func All() []Scenario {
 				"rare_goods":       true,
 				"commodity":        "Lavian Brandy",
 			},
-			WantRows: true,
+			// A day on which the home station's market does not list the good
+			// is a correct empty answer, as for M4.
+			WantRows: false,
 			Check: all(
 				resultIs("rare_goods", true),
 				resultIs("commodity", "Lavian Brandy"),
-				rowCount(stationRows, 1),
+				rowCountAtMost(stationRows, 1),
 				eachRow(anyOrder,
 					listFieldsAre("home_rare_goods", "commodity", "Lavian Brandy"),
 					fieldIs("rare_good", true),

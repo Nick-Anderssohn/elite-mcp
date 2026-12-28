@@ -185,7 +185,7 @@
       },
       "rare_goods": {
         "default": false,
-        "description": "True: find the stations that rare goods come from, nearest first by default, each row with the rare goods that come from it and meet commodity, min_quantity and max_price_cr, when given. Spansh marks which goods are rare and where each comes from; the server holds no list of them.",
+        "description": "True: find the stations that rare goods come from, nearest first by default, each row with the rare goods that come from it and meet commodity, min_quantity and max_price_cr, when given. Spansh marks which goods are rare and where each comes from; the server holds no list of them. A station is found only while the market data Spansh has for it lists the good, so a rare good's home station can be missing from an answer.",
         "type": "boolean"
       },
       "reference_system": {

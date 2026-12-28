@@ -372,6 +372,11 @@ func TestProcess(t *testing.T) {
 			cs := proc.Connect(p)
 			got, _ := callScenario(t, proc, cs, sc)
 			checkAnswer(t, sc, got)
+			// M4 wants no rows, since a live answer may rightly have none;
+			// the recorded set has some.
+			if len(sc.Rows(got)) == 0 {
+				t.Error("the answer has no rows, and the recorded data has some")
+			}
 			if srv.RequestsTo("/api/stations/search") != 1 {
 				t.Errorf("%d station searches reached the replay server, want 1", srv.RequestsTo("/api/stations/search"))
 			}

@@ -34,12 +34,12 @@ System names are well-known public systems, used as examples, and the minor fact
 | M1 | Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock? | Buying, minimum supply, sort by price, fresh data only |
 | M2 | Where is the best place to sell Platinum within 100 ly of Sol? I need a large pad and demand for at least 500. | Selling, minimum demand, pad size, sort by price |
 | M3 | I need 200 Agronomic Treatment. Which is the nearest station to Lave that sells it, going by data no more than a day old? | Buying, sort by distance, a stricter freshness limit |
-| M4 | Which rare goods can I buy within 30 ly of Lave, and at which stations? | The stations rare goods come from, as Spansh marks them; the default age of 30 days |
+| M4 | Which rare goods can I buy within 30 ly of Lave, and at which stations? | The stations rare goods come from, as Spansh marks them; the default age of 30 days. An empty answer is right on a day no home station's market lists its rare good |
 | M5 | Where can I buy Lavian Brandy within 30 ly of Lave, and is that the station it comes from? | A named rare good; its rare and home-station marks |
 | M6 | Where within 60 ly of Sol can I sell Gold at a station that also has Universal Cartographics and a raw material trader? | Station filters joined with a commodity in one search; selling, sort by price |
 | M7 | Where within 100 ly of Colonia can I buy at least 1,000 Tritium cheapest, going by data up to 30 days old? Show up to 25, and count a fleet carrier if anyone may dock at it or if it is not known who may. | A commodity search that keeps the carriers of unknown access because the call names them, each shown as unknown; the date of a carrier's record beside the age of its market |
 | M8 | Where is the nearest station to Sol that sells at least 10,000 tons of Tritium for at most 51,000 credits a ton? | The most to pay, with the least supply, in one offer; sort by distance |
-| M9 | Which station does Lavian Brandy come from? | A rare good named in a rare goods search: its one home station, in stock or not, with that good alone |
+| M9 | Which station does Lavian Brandy come from? | A rare good named in a rare goods search: its one home station, in stock or not, with that good alone. An empty answer is right on a day the home station's market does not list the good |
 
 ## `station_market`
 

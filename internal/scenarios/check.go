@@ -616,6 +616,21 @@ func rowCount(key string, n int) func(map[string]any) error {
 	}
 }
 
+// rowCountAtMost returns a Check that requires the result's list of rows under
+// key to hold no more than n rows, whatever they are; none is right.
+func rowCountAtMost(key string, n int) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		if len(rows) > n {
+			return fmt.Errorf("the result's %s has %d rows, want at most %d", key, len(rows), n)
+		}
+		return nil
+	}
+}
+
 // resultGives returns a Check that requires the result to have a field of
 // that name, whatever its value, as a time the clock moves.
 func resultGives(field string) func(map[string]any) error {

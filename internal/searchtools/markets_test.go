@@ -855,6 +855,33 @@ func TestFindCommodityMarketsRareGoods(t *testing.T) {
 		}
 	})
 
+	// Something matched each of these searches, so the hint does not say why a
+	// home station is not found.
+	t.Run("no_home_station_hint_when_stations_matched", func(t *testing.T) {
+		past := rareGoodsPage()
+		past.Stations, past.Page = nil, 7
+		leftOut := rareGoodsPage()
+		leftOut.Stations, leftOut.CarrierScan = nil, &search.AbsentScan{Scanned: 2, Dropped: 2}
+		for _, c := range []struct {
+			name string
+			page search.StationPage
+			args map[string]any
+			want string // how the hint starts
+		}{
+			{"page_past_the_end", past, map[string]any{"page": 7, "limit": 2}, "Page 7 is past the end"},
+			{"carriers_left_out", leftOut, map[string]any{"limit": 2, "include_fleet_carriers": true, "carrier_docking_access": []string{"all"}}, "This page looked at 2 stations"},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				cs, _ := connect(t, &fakeSearcher{page: c.page}, fixedNow)
+				_, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, rareGoodsArgs(c.args)))
+				hint, _ := got["hint"].(string)
+				if !strings.HasPrefix(hint, c.want) || strings.Contains(hint, "home station") {
+					t.Errorf("hint = %q, want one that starts %q and does not speak of a home station", hint, c.want)
+				}
+			})
+		}
+	})
+
 	t.Run("from_the_players_system", func(t *testing.T) {
 		fake, player := &fakeSearcher{page: rareGoodsPage()}, atHome()
 		fake.page.Reference = search.System{Name: playerHome}
@@ -999,7 +1026,7 @@ func TestRareGoodsTexts(t *testing.T) {
 			"intent":       "buy: the player wants to buy the commodity, so find stations that sell it. sell: the player wants to sell it, so find stations that buy it. Required unless rare_goods is true; it is then left out or buy.",
 			"min_quantity": "Least stock when buying, or least demand when selling, in units. The default depends on intent, as the tool description says. With rare_goods it is the least supply Spansh last had for the rare good, with no default.",
 			"max_age_days": "How old the market data may be, in days. Older data is never shown. Left out, it is 3, and 30 with rare_goods.",
-			"rare_goods":   "True: find the stations that rare goods come from, nearest first by default, each row with the rare goods that come from it and meet commodity, min_quantity and max_price_cr, when given. Spansh marks which goods are rare and where each comes from; the server holds no list of them.",
+			"rare_goods":   "True: find the stations that rare goods come from, nearest first by default, each row with the rare goods that come from it and meet commodity, min_quantity and max_price_cr, when given. Spansh marks which goods are rare and where each comes from; the server holds no list of them. A station is found only while the market data Spansh has for it lists the good, so a rare good's home station can be missing from an answer.",
 		} {
 			if texts[prop] != want {
 				t.Errorf("the text of %s is %q\nwant %q", prop, texts[prop], want)

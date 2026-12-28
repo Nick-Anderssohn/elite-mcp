@@ -265,5 +265,9 @@
   ],
   "not_known": [],
   "rolls_total": 12,
+  "ship": {
+    "id": 13,
+    "type": "Asp Explorer"
+  },
   "warnings": []
 }

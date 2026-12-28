@@ -73,6 +73,7 @@ func TestNormalizeBodyVolcanismAndAtmosphere(t *testing.T) {
 			Volcanism:       []string{"water geysers", "Rocky Magma"},
 			Atmospheres:     []string{"Thin Ammonia", "No atmosphere"},
 			Limit:           search.DefaultLimit,
+			Sort:            nearestBodies,
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("Normalize =\n%+v\nwant\n%+v", got, want)

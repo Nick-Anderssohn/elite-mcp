@@ -167,7 +167,7 @@ func TestFindShipsAndModulesBuildsQuery(t *testing.T) {
 			if q.MaxDistanceLY != 0 || q.MaxArrivalLS != 0 || q.LargePadOnly || q.IncludeFleetCarriers || q.IncludeSettlements {
 				t.Errorf("query has a filter that was not asked for: %+v", q)
 			}
-			if q.Services != nil || q.MaterialTraders != nil || q.TechBrokers != nil || q.Market != nil || q.Sort != "" {
+			if q.Services != nil || q.MaterialTraders != nil || q.TechBrokers != nil || q.Market != nil || q.Sort.By != "" {
 				t.Errorf("query asks about services, a market or a sort: %+v", q)
 			}
 		}},
@@ -632,7 +632,10 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 	}
 
 	// The default age is what Normalize applies to a query with ships or
-	// modules.
+	// modules. The schema gives none: the SDK would fill it in, and no call that
+	// leaves it out could be told the age the search took.
+	age := props["max_age_days"]
+	ageText, _ := propertyDescription(t, listedToolNamed(t, cs, findShipsAndModules), "max_age_days")
 	for _, q := range []search.StationQuery{
 		{ReferenceSystem: "Sol", Ships: []string{"Anaconda"}},
 		{ReferenceSystem: "Sol", Modules: []search.ModuleFilter{{Name: "Fuel Scoop"}}},
@@ -641,16 +644,15 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Normalize: %v", err)
 		}
-		if age := props["max_age_days"]; age.Default != float64(n.MaxAgeDays) {
-			t.Errorf("max_age_days default = %v, want %d, the age Normalize applies", age.Default, n.MaxAgeDays)
+		if want := fmt.Sprintf(" Left out, it is %d.", n.MaxAgeDays); !strings.HasSuffix(ageText, want) || n.MaxAgeDays != search.DefaultShipsAndModulesMaxAgeDays {
+			t.Errorf("the text of max_age_days, %q, does not end with %q, the age Normalize applies", ageText, want)
 		}
 	}
-	age := props["max_age_days"]
 	if age.Minimum == nil || *age.Minimum != 1 || age.Maximum == nil || *age.Maximum != search.MaxAgeDaysLimit {
 		t.Errorf("max_age_days bounds = %v..%v, want 1..%d", age.Minimum, age.Maximum, search.MaxAgeDaysLimit)
 	}
-	if age.Default != float64(search.DefaultShipsAndModulesMaxAgeDays) {
-		t.Errorf("max_age_days default = %v, want %d", age.Default, search.DefaultShipsAndModulesMaxAgeDays)
+	if age.Default != nil {
+		t.Errorf("max_age_days default = %v, want none", age.Default)
 	}
 
 	// The shared properties are built by the same code as find_stations'
@@ -658,7 +660,7 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 	// among them.
 	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
 	shared := append([]string{"reference_system", "max_distance_ly", "reference_system_only", "large_pad_only", "max_arrival_ls",
-		"location", "include_fleet_carriers", "limit", "page"}, stationFilterNames()...)
+		"location", "include_fleet_carriers", "limit", "page", "sort_by", "sort_direction", "sort_name"}, stationFilterNames()...)
 	for _, name := range shared {
 		if !reflect.DeepEqual(props[name], stations[name]) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
@@ -758,7 +760,7 @@ func largestShipsAnswer(t *testing.T) (string, map[string]any) {
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
-		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(),
+		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(), MaxAgeDays: search.DefaultShipsAndModulesMaxAgeDays,
 	}
 	var ships []string
 	var shipOffers []search.ShipOffer
@@ -781,17 +783,17 @@ func largestShipsAnswer(t *testing.T) (string, map[string]any) {
 		})
 	}
 	for i := range search.MaxLimit {
-		p.Stations = append(p.Stations, search.Station{
+		p.Stations = append(p.Stations, atItsWidest(search.Station{
 			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
 			CarrierDockingAccess: widestDockingAccess(),
 			Services:             search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			Ships: shipOffers, ShipyardUpdatedAt: fixedNow.Add(-99999 * time.Hour),
 			Modules: moduleOffers, ModulesOmitted: 999999, OutfittingUpdatedAt: fixedNow.Add(-99999 * time.Hour),
-		})
+		}))
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, withCoveredFilters(map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, withEveryRowProperty(map[string]any{
 		"reference_system": long, "ships": ships, "modules": modulesAsked,
 		"limit": search.MaxLimit, "include_fleet_carriers": true,
 		"carrier_docking_access": []string{string(widestDockingAccess())},
@@ -799,6 +801,10 @@ func largestShipsAnswer(t *testing.T) (string, map[string]any) {
 	rows, _ := got["stations"].([]any)
 	if len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
+	}
+	rowsAreAtTheirWidest(t, rows)
+	if got["max_age_days"] != float64(search.DefaultShipsAndModulesMaxAgeDays) {
+		t.Fatalf("max_age_days = %v, want the age the search took", got["max_age_days"])
 	}
 	row, _ := rows[0].(map[string]any)
 	if s, _ := row["ships"].([]any); len(s) != search.MaxShips {

@@ -1,0 +1,93 @@
+{
+  "count": 1239,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "1659761592683",
+      "id64": 1659761592683,
+      "name": "Witch's Reach",
+      "x": 28.0,
+      "y": -16.09375,
+      "z": 7.90625,
+      "distance": 33.2493244762206,
+      "population": 0,
+      "estimated_mapping_value": 0,
+      "estimated_scan_value": 0,
+      "landmark_value": 0,
+      "nearest_populated_distance": 3.96690409828622,
+      "region": "Inner Orion Spur",
+      "updated_at": "2019-07-12T07:55:48Z"
+    },
+    {
+      "id": "5068732442025",
+      "id64": 5068732442025,
+      "name": "Mingfu",
+      "x": -8.5,
+      "y": -44.34375,
+      "z": -4.03125,
+      "distance": 45.330664462646,
+      "population": 0,
+      "estimated_mapping_value": 0,
+      "estimated_scan_value": 0,
+      "landmark_value": 0,
+      "nearest_populated_distance": 3.09658960592133,
+      "region": "Inner Orion Spur",
+      "updated_at": "2019-07-12T07:55:48Z"
+    },
+    {
+      "id": "7780433924818",
+      "id64": 7780433924818,
+      "name": "Test",
+      "x": -1.0,
+      "y": 0.0,
+      "z": 0.0,
+      "distance": 1.0,
+      "population": 0,
+      "estimated_mapping_value": 0,
+      "estimated_scan_value": 0,
+      "landmark_value": 0,
+      "nearest_populated_distance": 1.0,
+      "region": "Inner Orion Spur",
+      "updated_at": "2023-10-23T05:49:31Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 50,
+        "min": 0
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "updated_at": {
+          "direction": "asc"
+        }
+      },
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "EEDCF9CC-01FA-11F2-9602-EEF9E9CB9704",
+  "size": 3
+}

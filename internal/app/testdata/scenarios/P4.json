@@ -1,5 +1,6 @@
 {
   "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "max_age_days": 30,
   "next_page": 1,
   "page": 0,
   "reference_system": "Sol",
@@ -22,6 +23,7 @@
       "outfitting_updated_at": "2026-12-25T04:20:10Z",
       "planetary": false,
       "system": "AD Leonis",
+      "technology_broker": "human",
       "type": "Dodec Starport"
     },
     {
@@ -42,6 +44,7 @@
       "outfitting_updated_at": "2026-12-25T23:44:03Z",
       "planetary": false,
       "system": "Altair",
+      "technology_broker": "human",
       "type": "Orbis Starport"
     },
     {
@@ -62,6 +65,7 @@
       "outfitting_updated_at": "2026-12-19T02:38:22Z",
       "planetary": false,
       "system": "FK Aquarii",
+      "technology_broker": "human",
       "type": "Coriolis Starport"
     }
   ],

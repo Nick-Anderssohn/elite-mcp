@@ -77,8 +77,8 @@ func TestUnmappedWarnings(t *testing.T) {
 
 	t.Run("the_offer_searches", func(t *testing.T) {
 		// The market search, in both its answers, and the ship search give
-		// the same warnings, which say nothing of their rows: no row has a
-		// government, a trader or a broker.
+		// the same warnings as find_stations, since their rows show a
+		// government, a trader or a broker too, when the call filters on it.
 		notes := []search.UnmappedNote{
 			{Field: "Governments", List: "government", Values: []string{"Made Up Government"}},
 			{Field: "MaterialTraders", List: "material_trader", Values: []string{"Made Up Trader"}},
@@ -86,11 +86,11 @@ func TestUnmappedWarnings(t *testing.T) {
 		}
 		want := []string{
 			`Spansh's government list holds "Made Up Government", which this server does not map: ` +
-				"stations with such a value are not found by government." + warningEnd,
+				"stations with such a value are not found by government, and show no government." + warningEnd,
 			`Spansh's material_trader list holds "Made Up Trader", which this server does not map: ` +
-				"stations with such a value are not found by material_trader." + warningEnd,
+				"stations with such a value are not found by material_trader, and show no material_trader." + warningEnd,
 			`Spansh's technology_broker list holds "Made Up Broker", which this server does not map: ` +
-				"stations with such a value are not found by technology_broker." + warningEnd,
+				"stations with such a value are not found by technology_broker, and show no technology_broker." + warningEnd,
 		}
 		for _, c := range []struct {
 			name, tool string
@@ -290,8 +290,9 @@ func TestUnmappedWarnings(t *testing.T) {
 // TestWarningWordsAreTrue checks the warning of every covered filter of the
 // five tools: the whole text, and that what it says of the tool's rows is what
 // a row shows of such a value. A row's own property tells which words are
-// true: one the rows never have is not spoken of, one left out of the row is
-// said not to be shown, and one that shows the source's own word is said to.
+// true: one left out of the row is said not to be shown, and one that shows the
+// source's own word is said to. Every covered filter has a property in the
+// rows, at least of a call that filters on it.
 func TestWarningWordsAreTrue(t *testing.T) {
 	const (
 		station = "stations with such a value"
@@ -299,10 +300,7 @@ func TestWarningWordsAreTrue(t *testing.T) {
 		body    = "bodies whose system has such a value"
 	)
 	// The words after "are not found by <argument>", by what the rows show.
-	const (
-		neverHad = ""
-		ownWord  = ", and a row shows such a value in Spansh's own word"
-	)
+	const ownWord = ", and a row shows such a value in Spansh's own word"
 	notShown := func(prop string) string { return ", and show no " + prop }
 
 	// The rows, each as search.Service gives a row whose value of every
@@ -321,7 +319,7 @@ func TestWarningWordsAreTrue(t *testing.T) {
 	for _, c := range []struct {
 		tool, arg   string
 		field, list string // the note's query field and Spansh's word for the list
-		rowProp     string // the row property the list fills, where the rows have one
+		rowProp     string // the row property the list fills
 		value       string // a value of arg
 		subject     string
 		rows        string
@@ -329,12 +327,12 @@ func TestWarningWordsAreTrue(t *testing.T) {
 		{findStations, "government", "Governments", "government", "government", "criminal", station, notShown("government")},
 		{findStations, "material_trader", "MaterialTraders", "material_trader", "material_trader", "raw", station, notShown("material_trader")},
 		{findStations, "technology_broker", "TechBrokers", "technology_broker", "technology_broker", "human", station, notShown("technology_broker")},
-		{findCommodityMarkets, "government", "Governments", "government", "government", "criminal", station, neverHad},
-		{findCommodityMarkets, "material_trader", "MaterialTraders", "material_trader", "material_trader", "raw", station, neverHad},
-		{findCommodityMarkets, "technology_broker", "TechBrokers", "technology_broker", "technology_broker", "human", station, neverHad},
-		{findShipsAndModules, "government", "Governments", "government", "government", "criminal", station, neverHad},
-		{findShipsAndModules, "material_trader", "MaterialTraders", "material_trader", "material_trader", "raw", station, neverHad},
-		{findShipsAndModules, "technology_broker", "TechBrokers", "technology_broker", "technology_broker", "human", station, neverHad},
+		{findCommodityMarkets, "government", "Governments", "government", "government", "criminal", station, notShown("government")},
+		{findCommodityMarkets, "material_trader", "MaterialTraders", "material_trader", "material_trader", "raw", station, notShown("material_trader")},
+		{findCommodityMarkets, "technology_broker", "TechBrokers", "technology_broker", "technology_broker", "human", station, notShown("technology_broker")},
+		{findShipsAndModules, "government", "Governments", "government", "government", "criminal", station, notShown("government")},
+		{findShipsAndModules, "material_trader", "MaterialTraders", "material_trader", "material_trader", "raw", station, notShown("material_trader")},
+		{findShipsAndModules, "technology_broker", "TechBrokers", "technology_broker", "technology_broker", "human", station, notShown("technology_broker")},
 		{findSystems, "allegiance", "Allegiances", "allegiance", "allegiance", "empire", system, notShown("allegiance")},
 		{findSystems, "security", "Securities", "security", "security", "high", system, notShown("security")},
 		{findSystems, "government", "Governments", "government", "government", "criminal", system, ownWord},
@@ -383,7 +381,7 @@ func TestWarningWordsAreTrue(t *testing.T) {
 			var words string
 			switch {
 			case !has:
-				words = neverHad
+				t.Fatalf("a row of %s has no property %s", c.tool, c.rowProp)
 			case !isShown:
 				words = notShown(c.rowProp)
 			case strings.HasPrefix(shown.(string), "Made Up "):

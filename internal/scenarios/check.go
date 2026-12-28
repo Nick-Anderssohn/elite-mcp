@@ -162,6 +162,40 @@ func falling(field string) order {
 	return inOrder(field, "falling", func(a, b float64) bool { return a >= b })
 }
 
+// fallingThenWithout requires the rows in falling order of the numeric field,
+// and every row without the field to stand after all rows that have it. The
+// first row must have it: with none, the rows would stand in no order at all.
+// A row may be above one before it by up to allowance, held against the lowest
+// of those before it, so that rows cannot climb step by step.
+func fallingThenWithout(field string, allowance float64) order {
+	return func(rows []map[string]any) error {
+		lowest, without := math.Inf(1), -1
+		for i, row := range rows {
+			if _, ok := row[field]; !ok {
+				if i == 0 {
+					return fmt.Errorf("row 0 has no %s", field)
+				}
+				if without < 0 {
+					without = i
+				}
+				continue
+			}
+			v, err := number(row, field)
+			if err != nil {
+				return fmt.Errorf("row %d: %w", i, err)
+			}
+			if without >= 0 {
+				return fmt.Errorf("row %d has a %s and row %d before it has none", i, field, without)
+			}
+			if v > lowest+allowance {
+				return fmt.Errorf("row %d has a %s of %v, above the %v of a row before it", i, field, v, lowest)
+			}
+			lowest = min(lowest, v)
+		}
+		return nil
+	}
+}
+
 // inOrder requires ok to hold for the field of every row and the next.
 func inOrder(field, name string, ok func(a, b float64) bool) order {
 	return func(rows []map[string]any) error {
@@ -245,6 +279,25 @@ func atMost(field string, limit float64) rowRule {
 		}
 		if v > limit {
 			return fmt.Errorf("%s is %v, above %v", field, v, limit)
+		}
+		return nil
+	}
+}
+
+// fieldsAgree requires the row to have both numeric fields, and them to be
+// equal, as what a row was sorted by is the figure the row shows.
+func fieldsAgree(field, other string) rowRule {
+	return func(row map[string]any) error {
+		a, err := number(row, field)
+		if err != nil {
+			return err
+		}
+		b, err := number(row, other)
+		if err != nil {
+			return err
+		}
+		if a != b {
+			return fmt.Errorf("%s is %v and %s is %v, want them equal", field, a, other, b)
 		}
 		return nil
 	}
@@ -457,6 +510,24 @@ func fieldsAre(want map[string]any) entryTest {
 		}
 		return nil
 	}
+}
+
+// fieldsAreExactly is an entryTest that requires the entry to have every field
+// of want, each with the same value, and no other field.
+func fieldsAreExactly(want map[string]any) entryTest {
+	return func(entry map[string]any) error {
+		if !reflect.DeepEqual(entry, want) {
+			return fmt.Errorf("it is %v, want exactly %v", entry, want)
+		}
+		return nil
+	}
+}
+
+// shipIsTypeAndIDAlone returns a Check that requires the result's ship to be
+// exactly a type and an id: neither its name nor its ident, which are personal
+// values, nor anything else.
+func shipIsTypeAndIDAlone(shipType string, id float64) func(map[string]any) error {
+	return resultHas("ship", fieldsAreExactly(map[string]any{"type": shipType, "id": id}))
 }
 
 // either is an entryTest that requires the entry to pass at least one of

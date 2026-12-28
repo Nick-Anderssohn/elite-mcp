@@ -34,7 +34,8 @@ const (
 	kindSystemLookup      = "system_lookup" // the system name lookups
 	kindSystemSearch      = "system_search"
 	kindSystemFieldValues = "system_field_values"
-	kindFactionNames      = "faction_names" // the minor faction name lookups
+	kindFactionNames      = "faction_names"   // the minor faction name lookups
+	kindSortableFields    = "sortable_fields" // the lists of fields a search can be sorted by
 	kindRouteStarts       = "route_starts"
 	kindRoutePlots        = "route_plots" // the answers to a question after a plot
 	kindErrors            = "errors"
@@ -245,8 +246,8 @@ func recordedList(t testing.TB, field listField) []string {
 	return list
 }
 
-// seededClient is a Client whose value lists are already the recorded ones,
-// so building a request makes no call. Its HTTP client points nowhere.
+// seededClient is a Client whose value lists and lists of sortable fields are
+// already the recorded ones, so building a request makes no call. Its HTTP client points nowhere.
 func seededClient(t testing.TB) *Client {
 	t.Helper()
 	return seededClientEditing(t, nil)
@@ -268,6 +269,13 @@ func seededClientEditing(t testing.TB, edit func(map[listField][]string)) *Clien
 		}
 		if _, err := c.lists.get(context.Background(), f.path(), func(context.Context) (map[listField][]string, error) {
 			return lists, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, kind := range sortedKinds() {
+		if _, err := c.sortables.get(context.Background(), kind.list.path, func(context.Context) ([]string, error) {
+			return recordedSortableFields(t, kind.list), nil
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -357,6 +365,10 @@ func recordedSource(t testing.TB) *querySource {
 	names := map[search.OpenVocabulary][]string{}
 	for v, field := range vocabFields {
 		names[v] = recordedList(t, field)
+		if without, ok := vocabWithout[v]; ok {
+			others := recordedList(t, without)
+			names[v] = slices.DeleteFunc(names[v], func(name string) bool { return slices.Contains(others, name) })
+		}
 	}
 	return &querySource{names: names}
 }
@@ -392,6 +404,17 @@ func servicedWholeMarket(t testing.TB, q search.StationMarketQuery) search.Stati
 		t.Fatal("no search reached the source")
 	}
 	return *src.got
+}
+
+// selected returns the selection of q, a query as search.Service hands it to a
+// source.
+func selected(t testing.TB, q search.StationQuery) selection {
+	t.Helper()
+	sel, err := selectionOf(q)
+	if err != nil {
+		t.Fatalf("selectionOf: %v", err)
+	}
+	return sel
 }
 
 // servicedBody returns q as search.Service hands it to a source: normalised,

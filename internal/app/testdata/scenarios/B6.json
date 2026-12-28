@@ -85,6 +85,24 @@
       "name": "Barnard's Star 5",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 1,
+              "mineral": "Bromellite"
+            },
+            {
+              "count": 1,
+              "mineral": "Grandidierite"
+            },
+            {
+              "count": 1,
+              "mineral": "Low Temperature Diamonds"
+            },
+            {
+              "count": 1,
+              "mineral": "Tritium"
+            }
+          ],
           "name": "Barnard's Star 5 B Ring",
           "type": "icy"
         }
@@ -112,6 +130,25 @@
       "name": "Barnard's Star 6",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 3,
+              "mineral": "Alexandrite"
+            },
+            {
+              "count": 3,
+              "mineral": "Tritium"
+            },
+            {
+              "count": 2,
+              "mineral": "Void Opal"
+            },
+            {
+              "count": 1,
+              "mineral": "Grandidierite"
+            }
+          ],
+          "hotspots_omitted": 1,
           "name": "Barnard's Star 6 B Ring",
           "type": "icy"
         }
@@ -139,6 +176,16 @@
       "name": "Duamta 7",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 2,
+              "mineral": "Alexandrite"
+            },
+            {
+              "count": 2,
+              "mineral": "Void Opal"
+            }
+          ],
           "name": "Duamta 7 A Ring",
           "type": "icy"
         }
@@ -195,6 +242,16 @@
       "name": "WISE 1506+7027 1",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 2,
+              "mineral": "Tritium"
+            },
+            {
+              "count": 1,
+              "mineral": "Bromellite"
+            }
+          ],
           "name": "WISE 1506+7027 1 B Ring",
           "type": "icy"
         }
@@ -222,6 +279,25 @@
       "name": "WISE 1506+7027 2",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 2,
+              "mineral": "Alexandrite"
+            },
+            {
+              "count": 2,
+              "mineral": "Void Opal"
+            },
+            {
+              "count": 1,
+              "mineral": "Grandidierite"
+            },
+            {
+              "count": 1,
+              "mineral": "Low Temperature Diamonds"
+            }
+          ],
+          "hotspots_omitted": 1,
           "name": "WISE 1506+7027 2 A Ring",
           "type": "icy"
         }
@@ -249,6 +325,24 @@
       "name": "WISE 1506+7027 3",
       "rings": [
         {
+          "hotspots": [
+            {
+              "count": 2,
+              "mineral": "Bromellite"
+            },
+            {
+              "count": 2,
+              "mineral": "Low Temperature Diamonds"
+            },
+            {
+              "count": 1,
+              "mineral": "Alexandrite"
+            },
+            {
+              "count": 1,
+              "mineral": "Grandidierite"
+            }
+          ],
           "name": "WISE 1506+7027 3 B Ring",
           "type": "icy"
         }

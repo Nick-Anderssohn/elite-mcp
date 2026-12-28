@@ -3,6 +3,7 @@ package statetools_test
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -22,10 +23,15 @@ var (
 
 // cargoView is a view of a known hold, from Cargo.json, with made-up values:
 // 8 tons of gold, 2 of painite, both stolen, and 3 of a mission's goods, in
-// a hold of 64 tons; the player is Clean.
+// a hold of 64 tons; the player is Clean. The ship has a name and an ident,
+// which no answer of ship_cargo shows.
 func cargoView() commander.CargoView {
 	return commander.CargoView{
 		Meta: commander.Meta{AsOf: asOf, TakenAt: fixedNow, Game: commander.GameIsOpen, Counts: commander.ReadCounts{Lines: 20, FilesWalked: 1}},
+		Ship: commander.ShipIdentity{
+			Known: commander.KnownYes, TypeCode: "asp", TypeName: "Asp Explorer",
+			ID: commander.Some(commander.ShipID(3)), Name: commander.Some("Example Wanderer"), Ident: commander.Some("EX-02"),
+		},
 		Cargo: commander.Cargo{
 			Known: commander.KnownYes, Source: commander.CargoFromFile, AsOf: cargoAt,
 			Items: []commander.CargoRow{
@@ -54,6 +60,9 @@ func TestShipCargoBuildsOutput(t *testing.T) {
 			if got[field] != want {
 				t.Errorf("%s = %v, want %v", field, got[field], want)
 			}
+		}
+		if want := map[string]any{"type": "Asp Explorer", "id": 3.0}; !reflect.DeepEqual(got["ship"], want) {
+			t.Errorf("ship = %v, want %v", got["ship"], want)
 		}
 		want := []any{
 			map[string]any{"name": "gold", "code": "gold", "count": 8.0, "stolen_count": 0.0, "for_a_mission": false, "powerplay_good": false},
@@ -235,18 +244,22 @@ func largestShipCargo(t *testing.T) {
 	v.Cargo.UsedT, v.Cargo.StolenTotal, v.Cargo.PowerplayTotal = 999999999, 999999999, 999999999
 	v.Capacity.Tons, v.RoomT = 999999999, commander.Some(999999999)
 	v.LegalState.Value = longText(60)
+	v.Ship.TypeName, v.Ship.ID = longText(60), commander.Some(commander.ShipID(math.MaxUint64))
 	v.LoginArriving = true
 	v.Warnings = largestWarnings()
 	text, got := answerTo(t, &fakeTracker{cargo: v}, shipCargo, map[string]any{})
 	if n := len(rowsOf(t, got, "items")); n != commander.MaxCargoRows {
 		t.Fatalf("the answer lists %d kinds of goods, want %d", n, commander.MaxCargoRows)
 	}
+	if objectOf(t, got, "ship")["id"] == nil {
+		t.Fatalf("ship = %v, want its type and id", got["ship"])
+	}
 	fitsBudget(t, text)
 }
 
 // shipCargoFields are the property paths ship_cargo may answer with.
 var shipCargoFields = append([]string{
-	"cargo_as_of", "cargo_source", "used_t", "capacity_t", "capacity_as_of", "room_t",
+	"ship", "ship.type", "ship.id", "cargo_as_of", "cargo_source", "used_t", "capacity_t", "capacity_as_of", "room_t",
 	"items", "items[]", "items[].name", "items[].code", "items[].count", "items[].stolen_count", "items[].for_a_mission",
 	"items[].powerplay_good", "kinds_left_out", "tons_left_out", "stolen_total", "powerplay_total", "legal_state",
 }, envelopeFields...)
@@ -261,6 +274,10 @@ func onlyListedShipCargo(t *testing.T) {
 	}
 	v.Cargo.KindsLeftOut, v.Cargo.TonsLeftOut, v.Cargo.PowerplayTotal = 9905, 9906, 9907
 	v.LegalState.Value = "M-legal"
+	v.Ship = commander.ShipIdentity{
+		Known: commander.KnownYes, TypeCode: "M-shiptypecode", TypeName: "M-shiptypename",
+		ID: commander.Some(commander.ShipID(9301)), Name: commander.Some("M-shipname"), Ident: commander.Some("M-shipident"),
+	}
 	v.LoginArriving = true
 	v.Warnings = largestWarnings()
 	requireEveryStringMarked(t, reflect.ValueOf(v), "CargoView")
@@ -277,7 +294,13 @@ func onlyListedShipCargo(t *testing.T) {
 	}
 	onlyListed(t, text, got, shipCargoFields, map[string]string{
 		"M-displayname": "items[].name", "M-code": "items[].code", "M-othercode": "items[].code", "M-legal": "legal_state",
+		"M-shiptypename": "ship.type",
 	})
+	for _, hidden := range []string{"M-shiptypecode", "M-shipname", "M-shipident"} {
+		if strings.Contains(text, hidden) {
+			t.Errorf("the answer holds %s, which no field shows", hidden)
+		}
+	}
 	if strings.Contains(text, "M-notgiven") {
 		t.Errorf("the answer holds a display name not given: %s", text)
 	}

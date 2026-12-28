@@ -209,7 +209,8 @@ func (s start) toolError(err error, props map[string]string) error {
 // system Spansh does not know is worded as the player's when the search
 // started from the player's system; a value missing from Spansh's list is
 // worded as for a named search, and logs its list and its string, which are
-// of the adapter's mapping, and not its detail; any other contract breach
+// of the adapter's mapping, and not its detail; an order's field missing from
+// Spansh's list of sortable fields likewise; any other contract breach
 // logs its kind and not its detail; and an error the tools would pass on
 // unchanged is replaced by one that names its kind only. This one rule
 // serves both ways into such a search, so neither can log what the other
@@ -222,6 +223,7 @@ func (s start) journalToolError(err error, props map[string]string, pledged bool
 	var (
 		unknown  *search.UnknownSystemError
 		missing  *search.SourceValueMissingError
+		unsorted *search.SourceOrderMissingError
 		contract *search.SourceContractError
 	)
 	switch {
@@ -234,6 +236,11 @@ func (s start) journalToolError(err error, props map[string]string, pledged bool
 		return toolkit.UserErrorWithCause(valueMissingText(missing), fmt.Errorf(
 			"%s's %s list no longer holds %q, which the search maps a value to, %s; "+
 				"the detail is left out", missing.Source, missing.List, missing.Missing, on))
+	case errors.As(err, &unsorted):
+		// The list and the field are of the adapter's own mapping too.
+		return toolkit.UserErrorWithCause(orderMissingText(unsorted), fmt.Errorf(
+			"%s's %s list no longer holds %q, which the search was to be sorted by, %s; "+
+				"the detail is left out", unsorted.Source, unsorted.List, unsorted.Field, on))
 	case errors.As(err, &contract):
 		return toolkit.UserErrorWithCause(contractText, fmt.Errorf(
 			"the source's answer broke its contract, %s; "+

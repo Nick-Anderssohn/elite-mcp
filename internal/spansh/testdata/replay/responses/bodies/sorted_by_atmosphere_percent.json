@@ -1,0 +1,376 @@
+{
+  "count": 10000,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "arg_of_periapsis": 340.885794,
+      "ascending_node": 115.125861,
+      "atmosphere": "Nitrogen",
+      "atmosphere_composition": [
+        {
+          "name": "Carbon dioxide",
+          "share": 0.060095
+        },
+        {
+          "name": "Nitrogen",
+          "share": 98.328255
+        },
+        {
+          "name": "Oxygen",
+          "share": 1.582515
+        }
+      ],
+      "axis_tilt": 0.231587,
+      "body_id": 3,
+      "distance": 107.175277182112,
+      "distance_to_arrival": 441.328216,
+      "earth_masses": 0.367468,
+      "estimated_mapping_value": 61212,
+      "estimated_scan_value": 14126,
+      "gravity": 0.743513510757622,
+      "id": "108087672861362531",
+      "id64": 108087672861362531,
+      "is_landable": false,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": true,
+      "mean_anomaly": 117.621874,
+      "name": "LTT 12106 2",
+      "orbital_eccentricity": 0.131646,
+      "orbital_inclination": 4.586786,
+      "orbital_period": 47.8510820755208,
+      "orbital_synchronicity": 24.6151839219676,
+      "parents": [
+        {
+          "id64": 72058875842398563,
+          "type": "Null"
+        },
+        {
+          "id64": 1281804470627,
+          "subtype": "G (White-Yellow) Star",
+          "type": "Star"
+        }
+      ],
+      "radius": 4481.793,
+      "rotational_period": 72.4662659974884,
+      "semi_major_axis": 0.00140679076067255,
+      "solid_composition": [
+        {
+          "name": "Ice",
+          "share": 0.0
+        },
+        {
+          "name": "Metal",
+          "share": 33.1857
+        },
+        {
+          "name": "Rock",
+          "share": 66.8143
+        }
+      ],
+      "subtype": "High metal content world",
+      "surface_pressure": 2.42425687762151,
+      "surface_temperature": 247.704605,
+      "system_controlling_power": "Edmund Mahon",
+      "system_id64": 1281804470627,
+      "system_name": "LTT 12106",
+      "system_power_state": "Exploited",
+      "system_region": "Inner Orion Spur",
+      "system_x": 48.46875,
+      "system_y": 39.1875,
+      "system_z": -87.1875,
+      "terraforming_state": "Terraforming",
+      "type": "Planet",
+      "updated_at": "2026-12-25T19:34:43Z",
+      "volcanism_type": "No volcanism"
+    },
+    {
+      "arg_of_periapsis": 256.304157,
+      "ascending_node": 12.553348,
+      "atmosphere": "Thin Argon",
+      "atmosphere_composition": [
+        {
+          "name": "Argon",
+          "share": 99.939575
+        },
+        {
+          "name": "Carbon dioxide",
+          "share": 0.060425
+        }
+      ],
+      "axis_tilt": -0.252328,
+      "body_id": 11,
+      "distance": 127.010015137833,
+      "distance_to_arrival": 736.795238,
+      "earth_masses": 0.259986,
+      "estimated_mapping_value": 2221,
+      "estimated_scan_value": 500,
+      "gravity": 0.431855919241358,
+      "id": "396322348820599506",
+      "id64": 396322348820599506,
+      "is_landable": true,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": false,
+      "materials": [
+        {
+          "name": "Cadmium",
+          "share": 1.28392
+        },
+        {
+          "name": "Carbon",
+          "share": 17.676792
+        },
+        {
+          "name": "Chromium",
+          "share": 7.435774
+        },
+        {
+          "name": "Germanium",
+          "share": 3.43482
+        },
+        {
+          "name": "Iron",
+          "share": 16.533745
+        },
+        {
+          "name": "Manganese",
+          "share": 6.828268
+        },
+        {
+          "name": "Nickel",
+          "share": 12.505431
+        },
+        {
+          "name": "Phosphorus",
+          "share": 11.316985
+        },
+        {
+          "name": "Sulphur",
+          "share": 21.021364
+        },
+        {
+          "name": "Tellurium",
+          "share": 0.889625
+        },
+        {
+          "name": "Tin",
+          "share": 1.07327
+        }
+      ],
+      "mean_anomaly": 170.435127,
+      "name": "Muthi 7",
+      "orbital_eccentricity": 0.001359,
+      "orbital_inclination": -0.001519,
+      "orbital_period": 700.665389498079,
+      "orbital_synchronicity": 699.127365823577,
+      "parents": [
+        {
+          "id64": 5581611995858,
+          "subtype": "K (Yellow-Orange) Star",
+          "type": "Star"
+        }
+      ],
+      "radius": 4946.431,
+      "rotational_period": 1.53802367450231,
+      "semi_major_axis": 1.47455387915471,
+      "signal_count": 17,
+      "signals": [
+        {
+          "count": 17,
+          "name": "Planetary Mining Location"
+        }
+      ],
+      "signals_updated_at": "2026-10-30T16:56:10Z",
+      "solid_composition": [
+        {
+          "name": "Ice",
+          "share": 56.2392
+        },
+        {
+          "name": "Metal",
+          "share": 14.5387
+        },
+        {
+          "name": "Rock",
+          "share": 29.2221
+        }
+      ],
+      "subtype": "Icy body",
+      "surface_pressure": 0.0607591550653837,
+      "surface_temperature": 156.416977,
+      "synthesis_recipes": [
+        {
+          "level": "Basic",
+          "name": "AX Remote Flak Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Configurable Explosive Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Configurable Small Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Explosive Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Large Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Life Support"
+        },
+        {
+          "level": "Basic",
+          "name": "Limpets"
+        },
+        {
+          "level": "Basic",
+          "name": "Plasma Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Small Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Ammo"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Refuel"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Repair"
+        }
+      ],
+      "system_id64": 5581611995858,
+      "system_name": "Muthi",
+      "system_power_state": "Unoccupied",
+      "system_region": "Inner Orion Spur",
+      "system_x": 126.65625,
+      "system_y": 8.875,
+      "system_z": 3.3125,
+      "terraforming_state": "Not terraformable",
+      "type": "Planet",
+      "updated_at": "2026-11-21T00:19:05Z"
+    },
+    {
+      "arg_of_periapsis": 29.781032,
+      "ascending_node": -35.089926,
+      "atmosphere": "Hot thick Silicate vapour",
+      "atmosphere_composition": [
+        {
+          "name": "Carbon dioxide",
+          "share": 0.060387
+        },
+        {
+          "name": "Silicates",
+          "share": 99.888382
+        }
+      ],
+      "axis_tilt": 0.389707,
+      "body_id": 5,
+      "distance": 145.198409512639,
+      "distance_to_arrival": 8.049135,
+      "earth_masses": 5.663461,
+      "estimated_mapping_value": 75322,
+      "estimated_scan_value": 17382,
+      "gravity": 2.33637248903844,
+      "id": "180151215705821938",
+      "id64": 180151215705821938,
+      "is_landable": false,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": true,
+      "mean_anomaly": 290.520387,
+      "name": "Astrigond 1",
+      "orbital_eccentricity": 1e-05,
+      "orbital_inclination": -0.001554,
+      "orbital_period": 0.801133316145833,
+      "orbital_synchronicity": 0.00232935776620391,
+      "parents": [
+        {
+          "id64": 7230611002098,
+          "subtype": "K (Yellow-Orange) Star",
+          "type": "Star"
+        }
+      ],
+      "radius": 9925.594,
+      "rotational_period": 0.803462673912037,
+      "semi_major_axis": 0.0161304325818196,
+      "solid_composition": [
+        {
+          "name": "Ice",
+          "share": 0.0
+        },
+        {
+          "name": "Metal",
+          "share": 33.2017
+        },
+        {
+          "name": "Rock",
+          "share": 66.7983
+        }
+      ],
+      "subtype": "High metal content world",
+      "surface_pressure": 14425.0473229706,
+      "surface_temperature": 4033.1604,
+      "system_id64": 7230611002098,
+      "system_name": "Astrigond",
+      "system_power_state": "Unoccupied",
+      "system_region": "Inner Orion Spur",
+      "system_x": -42.125,
+      "system_y": -16.25,
+      "system_z": 138.0,
+      "terraforming_state": "Not terraformable",
+      "type": "Planet",
+      "updated_at": "2026-12-24T13:25:01Z",
+      "volcanism_type": "Major Silicate Vapour Geysers"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 150,
+        "min": 0
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 25,
+    "sort": [
+      {
+        "atmosphere_composition": [
+          {
+            "direction": "asc",
+            "name": "Carbon dioxide"
+          }
+        ]
+      },
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "F5702FBC-020D-11F2-A8F3-C7B881D38DA8",
+  "size": 25
+}

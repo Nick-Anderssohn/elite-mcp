@@ -79,6 +79,15 @@
 // `MaxTradeOptions` with the number left out, or the reason there is none; the
 // trader's group is `gamedata`'s.
 //
+// `TradeResult.RuledOutByPlan` is how many materials, of every one, are no
+// option with what `Reserved` keeps of them and would be one, for at least one
+// batch, if it kept nothing, with the same count and the same room under the
+// cap: `options_ruled_out_by_plan` of `material_trade`. A material the plan
+// only makes worse is an option and is not counted, and neither is one that
+// could not pay without the plan. It is 0 when nothing is kept, and when the
+// trade was not worked out, for a target that cannot be traded, whose grade is
+// in doubt or that is at its cap.
+//
 // # Synthesis
 //
 // `Synthesis` sets the recipes of `gamedata`'s synthesis table it is given, in

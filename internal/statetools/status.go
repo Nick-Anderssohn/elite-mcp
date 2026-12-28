@@ -77,6 +77,14 @@ type shipOutput struct {
 	ID       *uint64 `json:"id,omitempty" jsonschema:"The game's id of the ship among the player's ships. Absent when not known."`
 }
 
+// shortShipOutput is which ship the figures of an answer are of, by its type
+// and id alone: the ship of ship_cargo and of material_trade. It holds no name
+// and no ident, which are personal values these tools do not send.
+type shortShipOutput struct {
+	Type string  `json:"type" jsonschema:"The ship's type, by the name the journal gives it, or by its code when the journal gives none."`
+	ID   *uint64 `json:"id,omitempty" jsonschema:"The game's id of the ship among the player's ships, which ship_loadout and engineering_plan take in ship_id. Absent and listed in not_known when the journal has not given it."`
+}
+
 // The values of credits_source.
 const (
 	creditsFromLogin      = "login"
@@ -199,38 +207,59 @@ func commanderReason(v commander.StatusView) commander.Known {
 
 // shipOutOf maps a known ship of whose case to the property prop of the
 // answer, and lists the parts of it the journal has not given, each named
-// under prop: the one helper that shows a ship. A part the journal has not
-// given is "not written yet" of the ship flown, as just after a swap; of a
-// ship in storage, which no login still arriving writes, it is a part no
-// journal file read gives.
+// under prop: the one helper that shows a ship with its name and ident.
 func shipOutOf(prop string, sh commander.ShipIdentity, whose commander.WhoseShip) (shipOutput, []notKnown) {
-	notWritten := ""
-	if whose == commander.ShipInStorage {
-		notWritten = storedShipNotGiven
-	}
-	gap := func(field string) notKnown {
-		return part{name: prop + "." + field, how: shipLoadoutHow, notWritten: notWritten}.missing(commander.NotWrittenYet)
-	}
-	out := shipOutput{Type: sh.TypeName, TypeCode: sh.TypeCode}
-	if out.Type == "" {
-		out.Type = sh.TypeCode
-	}
+	short, idGaps := shortShipOf(prop, sh, whose)
+	out := shipOutput{Type: short.Type, TypeCode: sh.TypeCode, ID: short.ID}
 	var gaps []notKnown
 	name, given := shipNameOut(sh.Name)
 	out.Name = name
 	if !given {
-		gaps = append(gaps, gap("name"))
+		gaps = append(gaps, shipFieldMissing(prop, "name", whose))
 	}
 	if out.Ident = shipIdentOut(sh.Ident); out.Ident == nil {
-		gaps = append(gaps, gap("ident"))
+		gaps = append(gaps, shipFieldMissing(prop, "ident", whose))
 	}
-	if sh.ID.Given {
-		id := uint64(sh.ID.Value)
-		out.ID = &id
-	} else {
-		gaps = append(gaps, gap("id"))
+	return out, append(gaps, idGaps...)
+}
+
+// shortShipOf is what a known ship's type and id are, for every tool that
+// shows a ship: the type by the name the journal gives it, or else by its
+// code, and the id, listed under prop when the journal has not given it. It
+// says nothing of a name or an ident.
+func shortShipOf(prop string, sh commander.ShipIdentity, whose commander.WhoseShip) (shortShipOutput, []notKnown) {
+	out := shortShipOutput{Type: sh.TypeName}
+	if out.Type == "" {
+		out.Type = sh.TypeCode
 	}
-	return out, gaps
+	if !sh.ID.Given {
+		return out, []notKnown{shipFieldMissing(prop, "id", whose)}
+	}
+	out.ID = ptr(uint64(sh.ID.Value))
+	return out, nil
+}
+
+// shipFieldMissing words a field of a known ship of whose case, shown as prop,
+// that the journal has not given. It is "not written yet" of the ship flown,
+// as just after a swap; of a ship in storage, which no login still arriving
+// writes, it is a part no journal file read gives.
+func shipFieldMissing(prop, field string, whose commander.WhoseShip) notKnown {
+	notWritten := ""
+	if whose == commander.ShipInStorage {
+		notWritten = storedShipNotGiven
+	}
+	return part{name: prop + "." + field, how: shipLoadoutHow, notWritten: notWritten}.missing(commander.NotWrittenYet)
+}
+
+// shortShipFlown is the ship property of an answer whose figures are of the
+// ship the player flies, by type and id alone, with what to list in not_known:
+// the ship when it is not known, and nil is then its property, or its id.
+func shortShipFlown(sh commander.ShipIdentity) (*shortShipOutput, []notKnown) {
+	if sh.Known != commander.KnownYes {
+		return nil, []notKnown{shipPart.missing(sh.Known)}
+	}
+	ship, gaps := shortShipOf("ship", sh, commander.TheShipFlown)
+	return &ship, gaps
 }
 
 // shipNameOut decides what an answer shows of a ship's name, for every tool

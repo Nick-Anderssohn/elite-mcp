@@ -1,6 +1,6 @@
 {
   "name": "find_stars",
-  "description": "Finds Elite Dangerous stars near a reference system, nearest first: the nearest star of a given kind, such as a neutron star, a white dwarf or a black hole; stars a ship can scoop fuel from; and the main star of each system, the one a ship arrives at. A kind is a family of stars: a kind of one letter, such as g or m, is a spectral class with its giants and supergiants; the others are kinds such as brown_dwarf, white_dwarf or neutron_star, and a kind can hold several of Spansh's subtypes. Several kinds mean a star of any of them; different properties must all hold. A ship can scoop fuel from a star whose kind is o, b, a, f, g, k or m, so asking for those kinds finds scoopable stars, and each row says whether its star is scoopable. carbon holds MS-type and S-type stars as well as C, CJ and CN stars; a row's subtype tells them apart, as it tells the classes of white dwarf apart. main_star_only keeps only the star a ship arrives at when it jumps into a system. It matters because another star of the same system can be tens of thousands of light seconds from where the ship arrives: ask for main stars when the star must be close at hand, such as one to scoop fuel from on a route. star_name finds one star by its name, and spectral_class and luminosity_class narrow the search to a star's exact class, as a row gives it. Rings and ring hotspots are not searched here: find_bodies searches them, and its results include stars, such as brown dwarfs with rings. Only stars that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching star yet. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. The data comes from Spansh and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"kinds\": [\"neutron_star\"], \"main_star_only\": true}\nExample: {\"reference_system\": \"Barnard's Star\", \"max_distance_ly\": 15, \"kinds\": [\"o\",\"b\",\"a\",\"f\",\"g\",\"k\",\"m\"], \"main_star_only\": true}",
+  "description": "Finds Elite Dangerous stars near a reference system, nearest first or by sort_by, such as the hottest by surface_temperature_k or the most massive by solar_masses: the nearest star of a given kind, such as a neutron star, a white dwarf or a black hole; stars a ship can scoop fuel from; and the main star of each system, the one a ship arrives at. A kind is a family of stars: a kind of one letter, such as g or m, is a spectral class with its giants and supergiants; the others are kinds such as brown_dwarf, white_dwarf or neutron_star, and a kind can hold several of Spansh's subtypes. Several kinds mean a star of any of them; different properties must all hold. A ship can scoop fuel from a star whose kind is o, b, a, f, g, k or m, so asking for those kinds finds scoopable stars, and each row says whether its star is scoopable. carbon holds MS-type and S-type stars as well as C, CJ and CN stars; a row's subtype tells them apart, as it tells the classes of white dwarf apart. main_star_only keeps only the star a ship arrives at when it jumps into a system. It matters because another star of the same system can be tens of thousands of light seconds from where the ship arrives: ask for main stars when the star must be close at hand, such as one to scoop fuel from on a route. star_name finds one star by its name, and spectral_class and luminosity_class narrow the search to a star's exact class, as a row gives it. find_stars has no filter on rings or ring hotspots, and no row shows them: find_bodies filters on them and shows those asked about, and its results include stars, such as brown dwarfs with rings. sort_by can still order stars by their rings. Only stars that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching star yet. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. The data comes from Spansh and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"kinds\": [\"neutron_star\"], \"main_star_only\": true}\nExample: {\"reference_system\": \"Barnard's Star\", \"max_distance_ly\": 15, \"kinds\": [\"o\",\"b\",\"a\",\"f\",\"g\",\"k\",\"m\"], \"main_star_only\": true}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -79,6 +79,59 @@
         "description": "Only results inside the reference system itself. Every row then has distance_ly 0.",
         "type": "boolean"
       },
+      "sort_by": {
+        "description": "The order of the rows. Left out, by distance: nearest first, unless sort_direction is descending. Every order but distance needs sort_direction, and each row then gives in sort_value what it was sorted by. ring_hotspots needs sort_name too. A sort adds no ring and no belt to a row: sort_value holds what the row was sorted by. Rows for which Spansh has no value stand last in both directions. Rows with the same value are nearest first. A star with several rings or belts is placed by its lowest value when ascending and by its highest when descending. ring_hotspots is the count of the mineral's hotspots in one ring: ascending goes by the ring with the fewest and descending by the ring with the most, and a ring for which Spansh lists none of the mineral does not count. orbital_synchronicity_days is the size of the difference between the orbital and the rotational period. The values in credits are Spansh's own figures. Words are in the order of Spansh's own words, character by character, capitals before small letters: so spectral_class and luminosity_class go by the word and not by heat or brightness, and the hottest stars are asked for with surface_temperature_k, descending. The system_ orders are of the star's system, and system is its name. updated_at is when Spansh's record was updated, not when a player was there. Keep sort_by, sort_direction and sort_name the same from page to page: a later page asked with another order skips or repeats rows.",
+        "enum": [
+          "distance",
+          "age_million_years",
+          "arg_of_periapsis_deg",
+          "arrival_ls",
+          "ascending_node_deg",
+          "axis_tilt_deg",
+          "belt_inner_radius_km",
+          "belt_outer_radius_km",
+          "estimated_mapping_value_cr",
+          "estimated_scan_value_cr",
+          "luminosity_class",
+          "mean_anomaly_deg",
+          "name",
+          "orbital_eccentricity",
+          "orbital_inclination_deg",
+          "orbital_period_days",
+          "orbital_synchronicity_days",
+          "ring_hotspots",
+          "ring_inner_radius_km",
+          "ring_outer_radius_km",
+          "rotational_period_days",
+          "semi_major_axis_au",
+          "solar_masses",
+          "solar_radius",
+          "spectral_class",
+          "subtype",
+          "surface_temperature_k",
+          "system",
+          "system_controlling_power",
+          "system_power_state",
+          "system_region",
+          "system_x_ly",
+          "system_y_ly",
+          "system_z_ly",
+          "updated_at"
+        ],
+        "type": "string"
+      },
+      "sort_direction": {
+        "description": "The direction of sort_by. ascending: the lowest number, the earliest time or the first word first. descending: the highest, the latest or the last first. Given without sort_by, it applies to the order the search has without one.",
+        "enum": [
+          "ascending",
+          "descending"
+        ],
+        "type": "string"
+      },
+      "sort_name": {
+        "description": "The mineral that sort_by ring_hotspots goes by, by its name, for example Painite. That order needs it, and no other order takes it. It is matched against Spansh's list of ring hotspot minerals, ignoring case, spaces and punctuation; a name the list lacks is refused, and the refusal gives the names to choose from.",
+        "type": "string"
+      },
       "spectral_class": {
         "description": "Spectral classes, as a row's spectral_class gives them; the star must be of one of them. M alone finds only the few stars Spansh gives no digit for: ask kinds for every star of a letter from O to M, and name each class wanted here, such as M4 and M5. Each is matched against Spansh's spectral classes, ignoring case, spaces and punctuation; a name the list lacks is refused with names to choose from.",
         "items": {
@@ -143,7 +196,7 @@
         "type": "string"
       },
       "stars": {
-        "description": "The stars found, nearest first. Empty when nothing matched.",
+        "description": "The stars found, in the order asked for, nearest first when the call asks for none. Empty when nothing matched.",
         "items": {
           "additionalProperties": false,
           "properties": {
@@ -183,6 +236,9 @@
                 "null",
                 "boolean"
               ]
+            },
+            "sort_value": {
+              "description": "What the row was sorted by, given for every order that needs sort_direction: a number, in the unit the order's name gives, if any, such as ly or percent, and not rounded as the row's own property can be; a time, in UTC (RFC 3339); or Spansh's own word, such as Fortified, which can differ from the word of the arguments and of the row. Absent for any other order, and when Spansh has no value for the row."
             },
             "spectral_class": {
               "description": "Spansh's spectral class of the star, for example G2. Absent when Spansh gives none.",

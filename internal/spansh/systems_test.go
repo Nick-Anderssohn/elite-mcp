@@ -389,7 +389,8 @@ func TestSystemFilterBuilders(t *testing.T) {
 		sameJSON(t, b.Page, `2`)
 		sameJSON(t, b.ReferenceSystem, `"Achenar"`)
 
-		// Always nearest first; Normalize's default page size is written.
+		// Nearest first when no order is given; Normalize's default page
+		// size is written.
 		b = buildSystem(t, base)
 		sameJSON(t, b.Sort, `[{"distance":{"direction":"asc"}}]`)
 		sameJSON(t, b.Size, `10`)
@@ -1200,6 +1201,8 @@ func TestSystemSearchRejectsUnnormalisedQuery(t *testing.T) {
 		// A faction has no government of a prison, and no allegiance to Thargoids.
 		"UnmappedFactionGovernment": every(func(q *search.SystemQuery) { q.FactionGovernments = []search.Government{search.GovernmentPrison} }),
 		"UnmappedFactionAllegiance": every(func(q *search.SystemQuery) { q.FactionAllegiances = []search.Allegiance{search.AllegianceThargoid} }),
+		"UnmappedOrder":             every(func(q *search.SystemQuery) { q.Sort.By = "" }),
+		"UnmappedDirection":         every(func(q *search.SystemQuery) { q.Sort.Direction = "asc" }),
 		"UnmappedStationService":    every(func(q *search.SystemQuery) { q.StationService = "interstellar_factors" }),
 	} {
 		t.Run(name, func(t *testing.T) {

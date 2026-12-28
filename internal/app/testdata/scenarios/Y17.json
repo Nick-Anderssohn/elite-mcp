@@ -1,0 +1,91 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "systems": [
+    {
+      "age_hours": 4,
+      "allegiance": "independent",
+      "controlling_faction": "Example Truckers",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 5.95,
+      "government": "Cooperative",
+      "name": "Barnard's Star",
+      "population": 1256069,
+      "power_control_percent": 72.6,
+      "power_reinforcement": 18585,
+      "power_state": "stronghold",
+      "power_undermining": 170369,
+      "powers": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Refinery",
+      "security": "medium",
+      "sort_value": 170369,
+      "updated_at": "2026-12-27T09:13:28Z"
+    },
+    {
+      "age_hours": 0,
+      "allegiance": "federation",
+      "controlling_faction": "Example Heavy Industries Ltd",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 45.95,
+      "government": "Corporate",
+      "name": "LP 932-12",
+      "population": 106060,
+      "power_control_percent": 109.3,
+      "power_reinforcement": 249522,
+      "power_state": "stronghold",
+      "power_undermining": 156859,
+      "powers": [
+        "Aisling Duval",
+        "Archon Delaine",
+        "Denton Patreus",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Refinery",
+      "security": "medium",
+      "sort_value": 156859,
+      "updated_at": "2026-12-27T13:11:15Z"
+    },
+    {
+      "age_hours": 5,
+      "allegiance": "independent",
+      "controlling_faction": "Example Pilots",
+      "controlling_power": "Zemina Torval",
+      "distance_ly": 20.24,
+      "government": "Corporate",
+      "name": "LTT 3572",
+      "population": 6030546,
+      "power_control_percent": 81.3,
+      "power_reinforcement": 57883,
+      "power_state": "stronghold",
+      "power_undermining": 136324,
+      "powers": [
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Refinery",
+      "security": "high",
+      "sort_value": 136324,
+      "updated_at": "2026-12-27T08:33:38Z"
+    }
+  ],
+  "total": 1239,
+  "total_is_capped": false
+}

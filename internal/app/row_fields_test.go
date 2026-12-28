@@ -31,10 +31,26 @@ var filteredTools = map[string]string{
 	"find_systems":           "systems",
 }
 
-// The two openings a reason can have: Spansh ignores the filter, or the field
-// is the server's own and Spansh has nothing to filter on. That a filter could
-// be built and is not is no reason: the owner ended that one on 2026-12-25.
+// The two openings a reason for any field can have: Spansh ignores the filter,
+// or the field is the server's own and Spansh has nothing to filter on. That a
+// filter could be built and is not is no reason: the owner ended that one on
+// 2026-12-25.
 var reasonOpenings = []string{"Spansh cannot: ", "The server's own: "}
+
+// The third opening, and the one field it is a reason for: what a row was
+// sorted by is shown only because the search sorted by it, and needs no filter.
+const (
+	sortsOwnOpening = "The sort's own: "
+	sortValueField  = "sort_value"
+)
+
+// openingsFor returns the openings a reason for field can have.
+func openingsFor(field string) []string {
+	if field == sortValueField {
+		return append(slices.Clone(reasonOpenings), sortsOwnOpening)
+	}
+	return reasonOpenings
+}
 
 // fieldArgument is a row field that an argument of its tool filters on. A
 // field below another is named by its path below the row, with dots, as
@@ -70,6 +86,8 @@ func rowFieldArguments() []fieldArgument {
 			{"planetary", "location"},
 			{"carrier_docking_access", "carrier_docking_access"},
 			{"carrier_record_updated_at", "updated_after"},
+			{"visits.figure", "visits"},
+			{"visits.value", "visits"},
 		}...)
 	}
 	add("find_stations", [][2]string{
@@ -83,6 +101,16 @@ func rowFieldArguments() []fieldArgument {
 		{"body", "body_name"},
 		{"controlling_faction", "controlling_faction"},
 	}...)
+	// The two others show these only to a call that gives the argument.
+	for _, tool := range []string{"find_commodity_markets", "find_ships_and_modules"} {
+		add(tool, [][2]string{
+			{"updated_at", "updated_after"},
+			{"material_trader", "material_trader"},
+			{"technology_broker", "technology_broker"},
+			{"government", "government"},
+			{"allegiance", "allegiance"},
+		}...)
+	}
 	add("find_commodity_markets", [][2]string{
 		{"price_cr", "max_price_cr"},
 		{"quantity", "min_quantity"},
@@ -281,6 +309,10 @@ func TestRowFieldsHaveFilters(t *testing.T) {
 			{"it_costs_text", rightArguments, withNote("Not built: it costs text."), "parts.label.note has a reason with none of the openings"},
 			{"spansh_can", rightArguments, withNote("Not built yet: Spansh can filter on it."), "parts.label.note has a reason with none of the openings"},
 		}},
+		{"the_sorts_own_for_another_field_fails", []wrong{
+			{"a_field_below", rightArguments, withNote("The sort's own: what the row was sorted by."), "parts.label.note has a reason with none of the openings"},
+			{"a_field_at_the_top", rightArguments[1:], append([]fieldReason{{madeUp, "size", "The sort's own: what the row was sorted by."}}, rightReasons...), "size has a reason with none of the openings"},
+		}},
 	} {
 		t.Run(group.name, func(t *testing.T) {
 			for _, c := range group.cases {
@@ -293,12 +325,45 @@ func TestRowFieldsHaveFilters(t *testing.T) {
 			}
 		})
 	}
+
+	// A made-up search whose rows show what they were sorted by.
+	var sorted toolContract
+	if err := json.Unmarshal([]byte(`{
+		"inputSchema": {"type": "object", "properties": {"max_size": {"type": "integer"}}},
+		"outputSchema": {"type": "object", "properties": {"examples": {"type": "array", "items": {"type": "object", "properties": {
+			"size": {"type": "integer"},
+			"sort_value": {"description": "of any type"}
+		}}}}}
+	}`), &sorted); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("the_sorts_own", func(t *testing.T) {
+		for _, c := range []struct {
+			name, why string
+			want      string // the start of the one problem found, "" for none
+		}{
+			{"accepted_for_sort_value", "The sort's own: what the row was sorted by.", ""},
+			{"no_opening_for_sort_value", "What the row was sorted by.", "sort_value has a reason with none of the openings"},
+			{"the_opening_alone_for_sort_value", "The sort's own:", "sort_value has a reason with none of the openings"},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				got := rowFieldProblems(t, madeUp, sorted, "examples", rightArguments[:1], []fieldReason{{madeUp, sortValueField, c.why}})
+				switch {
+				case c.want == "" && len(got) != 0:
+					t.Errorf("the check finds %q, want nothing", got)
+				case c.want != "" && (len(got) != 1 || !strings.HasPrefix(got[0], c.want)):
+					t.Errorf("the check finds %q, want one problem that starts %q", got, c.want)
+				}
+			})
+		}
+	})
 }
 
 // rowFieldProblems returns what is wrong with the entries of one tool, or
 // nothing: a field of its rows, the list under rows in its answer, with no
 // entry or with more than one; an entry whose field no row has; an argument
-// its input lacks; and a reason with none of the openings. An entry of
+// its input lacks; and a reason with none of the openings its field can have
+// (openingsFor). An entry of
 // another tool is none of this one's.
 func rowFieldProblems(t *testing.T, tool string, contract toolContract, rows string, arguments []fieldArgument, reasons []fieldReason) []string {
 	t.Helper()
@@ -324,8 +389,9 @@ func rowFieldProblems(t *testing.T, tool string, contract toolContract, rows str
 			continue
 		}
 		entries[r.field]++
-		if !slices.ContainsFunc(reasonOpenings, func(o string) bool { return strings.HasPrefix(r.why, o) }) {
-			problems = append(problems, fmt.Sprintf("%s has a reason with none of the openings %q: %q", r.field, reasonOpenings, r.why))
+		openings := openingsFor(r.field)
+		if !slices.ContainsFunc(openings, func(o string) bool { return strings.HasPrefix(r.why, o) }) {
+			problems = append(problems, fmt.Sprintf("%s has a reason with none of the openings %q: %q", r.field, openings, r.why))
 		}
 	}
 	for _, field := range fields {

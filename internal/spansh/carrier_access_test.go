@@ -122,14 +122,14 @@ func TestCarrierDockingAccessDecoded(t *testing.T) {
 	})
 
 	t.Run("in_a_market_search", func(t *testing.T) {
-		sel := selectionOf(serviced(t, marketCases[0].query, builderNow))
+		sel := selected(t, serviced(t, marketCases[0].query, builderNow))
 		s := row(t, carrierRow(`"Squadron"`, `"market":[{"commodity":`+strconv.Quote(sel.commodity)+`,"supply":5,"buy_price":1}],`), sel)
 		wantAccess(t, s, search.DockingSquadron, search.DockingSquadron)
 		if s.Market == nil {
 			t.Error("no market offer: the row was not decoded as a market search's")
 		}
 
-		rare := selectionOf(serviced(t, rareGoodsNearSol(), builderNow))
+		rare := selected(t, serviced(t, rareGoodsNearSol(), builderNow))
 		s = row(t, carrierRow(`"Friends"`, `"market":[{"commodity":"Example Brandy","is_rare":true,"is_home_station":true}],`), rare)
 		wantAccess(t, s, search.DockingFriends, search.DockingFriends)
 		if len(s.RareGoods) != 1 {
@@ -151,7 +151,7 @@ func TestCarrierDockingAccessDecoded(t *testing.T) {
 	})
 
 	t.Run("in_a_whole_market", func(t *testing.T) {
-		sel := selectionOf(servicedWholeMarket(t, stationMarketCases[0].query))
+		sel := selected(t, servicedWholeMarket(t, stationMarketCases[0].query))
 		if !sel.wholeMarket {
 			t.Fatalf("selection %+v does not read the whole market", sel)
 		}

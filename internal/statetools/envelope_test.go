@@ -649,7 +649,7 @@ var timePropertyWords = map[string]map[string]string{
 
 // eventTimes are the time properties that each give the time of one event,
 // not of a part the game writes again.
-var eventTimes = []string{"accepted_at", "expires_at", "arrives_at", "modules_changed_at", "counts_from", "latest_crime_at", "written_at", "traded_at", "last_traded_at", "sold_at"}
+var eventTimes = []string{"accepted_at", "expires_at", "arrives_at", "modules_changed_at", "counts_from", "latest_crime_at", "written_at", "traded_at", "last_traded_at", "sold_at", "last_death_at"}
 
 // TestEveryTimePropertySaysWhatWritesIt checks that the schema text of every
 // time property of a state answer that dates a part says what makes the game

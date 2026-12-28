@@ -51,9 +51,10 @@ const (
 	// when buying; Other is the limit of the side asked for.
 	ProblemWrongSide Problem = "wrong_side"
 	// ProblemLeastAboveMost: the least of a pair of limits is above its most,
-	// so nothing can meet both. It is reported for the pairs of SystemQuery:
-	// a faction's influence and the three Powerplay control figures. Field is
-	// the least, Value its value, and Other the most.
+	// so nothing can meet both. It is reported for the pairs of SystemQuery, a
+	// faction's influence and the three Powerplay control figures, and for a
+	// limit of StationQuery.Visits. Field is the least, Value its value, and
+	// Other the most.
 	ProblemLeastAboveMost Problem = "least_above_most"
 	// ProblemNeedsOther: a field narrows what another asks for, and the query
 	// does not ask for it. It is reported for StationQuery.MaxShipPrice
@@ -67,6 +68,31 @@ const (
 	// StationQuery.Allegiances, which a source cannot ask for beside another;
 	// Value is that value.
 	ProblemOnlyAlone Problem = "only_alone"
+	// ProblemNeedsDirection: a search was asked for by an order that has no
+	// direction of its own, and the query gives none. It is reported for a
+	// query's Sort, as Sort.By; Value is the order, and Other the field of the
+	// direction, Sort.Direction.
+	ProblemNeedsDirection Problem = "needs_direction"
+	// ProblemNeedsName: a search was asked for by an order that takes a name,
+	// and the query gives none, or a blank one. It is reported for a query's
+	// Sort, as Sort.By; Value is the order, and Other the field of the name,
+	// Sort.Name.
+	ProblemNeedsName Problem = "needs_name"
+	// ProblemTakesNoName: the query names something beside an order that takes
+	// no name. It is reported for a query's Sort, as Sort.By; Value is the
+	// order the search would have, which is its default when the query names
+	// none, and Other the field of the name, Sort.Name.
+	ProblemTakesNoName Problem = "takes_no_name"
+	// ProblemNoLimit: a limit has neither of its two ends, so it asks for
+	// nothing. It is reported for StationQuery.Visits, as Visits.Figure; Value
+	// is the figure.
+	ProblemNoLimit Problem = "no_limit"
+	// ProblemRepeated: a list gives twice what it may give once. It is reported
+	// for StationQuery.Visits, as Visits.Figure; Value is the figure.
+	ProblemRepeated Problem = "repeated"
+	// ProblemNotWhole: a number has a fraction, and what it limits is a count.
+	// It is reported for StationQuery.Visits, as Visits.Min or Visits.Max.
+	ProblemNotWhole Problem = "not_whole"
 	// ProblemNotAnID: a text cannot be an id of the kind asked for. It is
 	// reported for RoutePlotQuery.PlotID (see ValidPlotID).
 	ProblemNotAnID Problem = "not_an_id"
@@ -78,8 +104,9 @@ type InvalidQueryError struct {
 	Problem Problem // what is wrong with it
 	Value   string  // the offending value, as text
 	// Other is the second field the problem is about, by its Go name, for a
-	// problem that names one (ProblemWrongSide, ProblemLeastAboveMost and
-	// ProblemNeedsOther), and empty for any other.
+	// problem that names one (ProblemWrongSide, ProblemLeastAboveMost,
+	// ProblemNeedsOther, ProblemNeedsDirection, ProblemNeedsName and
+	// ProblemTakesNoName), and empty for any other.
 	Other string
 }
 
@@ -212,7 +239,8 @@ func (e *SourceUnavailableError) Unwrap() error { return e.Err }
 // SourceContractError reports that the source broke an assumption: a row
 // does not satisfy the query, rows are out of order, a mapped value is
 // missing from the source's own list (a *SourceValueMissingError, which
-// wraps one), a response does not decode, or the source rejected a request
+// wraps one), the field of an order is missing from the source's list of
+// sortable fields (a *SourceOrderMissingError, which wraps one), a response does not decode, or the source rejected a request
 // built for it.
 type SourceContractError struct {
 	// Source is the source's name. It is empty when VerifyStations,
@@ -261,6 +289,30 @@ func (e *SourceValueMissingError) Error() string { return e.SourceContractError.
 
 // Unwrap returns the embedded SourceContractError.
 func (e *SourceValueMissingError) Unwrap() error { return &e.SourceContractError }
+
+// SourceOrderMissingError reports that the source's own list of the fields a
+// kind of search can be sorted by no longer holds the field an order stands
+// for: the source has most likely renamed it, and the mapping is out of date.
+// No search was made, since a source may skip a sort key it does not know and
+// say nothing. It is one type for every kind of search, and apart from
+// SourceValueMissingError because the field can still be filtered on: only the
+// order is lost. It is a breach of the source's contract, and Unwrap gives the
+// embedded SourceContractError, so errors.As finds one in it.
+type SourceOrderMissingError struct {
+	// SourceContractError holds the source's name in Source and, in Detail,
+	// what was broken, in the adapter's words, for the log.
+	SourceContractError
+	// List is the source's word for the list, with the kind of search it is
+	// of, such as "systems sortable_fields".
+	List  string
+	Order string // the order, as a caller writes it, such as "power_undermining"
+	Field string // the source's field for it, which the list no longer holds
+}
+
+func (e *SourceOrderMissingError) Error() string { return e.SourceContractError.Error() }
+
+// Unwrap returns the embedded SourceContractError.
+func (e *SourceOrderMissingError) Unwrap() error { return &e.SourceContractError }
 
 // The errors of a route. Their Error methods leave out the plot's id, the
 // systems and the figures, which must not reach a log; the fields hold them.

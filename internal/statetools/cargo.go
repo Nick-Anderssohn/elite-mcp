@@ -49,6 +49,7 @@ type shipCargoInput struct{}
 // shipCargoOutput is the tool's answer. A part that is not known is left out
 // and listed in not_known.
 type shipCargoOutput struct {
+	Ship           *shortShipOutput   `json:"ship,omitempty" jsonschema:"The ship whose hold this is, by type and id: the ship the player flies, which stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter. Absent and listed in not_known when it is not known."`
 	CargoAsOf      string             `json:"cargo_as_of,omitempty" jsonschema:"When the game wrote the cargo listed, in UTC, RFC 3339. It lists the hold in the journal at each login, and writes Cargo.json when the inventory panel is opened aboard the ship or the ship's cargo changes."`
 	CargoSource    string             `json:"cargo_source,omitempty" jsonschema:"Where the cargo comes from: cargo_file, the game's Cargo.json; or journal, the last journal line that listed the hold."`
 	UsedT          *int               `json:"used_t,omitempty" jsonschema:"The tons in the hold, of every kind of goods, those left out included."`
@@ -119,6 +120,7 @@ func addShipCargo(s *mcp.Server, t Tracker, e errorTexts) error {
 func cargoOutput(v commander.CargoView) shipCargoOutput {
 	var out shipCargoOutput
 	var missing []notKnown
+	out.Ship, missing = shortShipFlown(v.Ship)
 
 	c := v.Cargo
 	if c.Known == commander.KnownYes {

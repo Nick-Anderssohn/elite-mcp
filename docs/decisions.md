@@ -4,6 +4,8 @@ What the project owner has decided that still binds new work. **Do not reopen th
 
 Slimmed on 2026-12-13: what served only a finished cycle was dropped (what one plan set chose for itself, decisions already built whose rule now lives in the code and its package doc comments, the history of how a figure was reached, superseded decisions, and the records of runs and reviews). Git keeps the full record: `git show 2ee39ee:docs/decisions.md`. What is true of the code now is in the package doc comments (`go doc -all ./internal/<package>`), `docs/features.md` and the code; the research is in `docs/research/`.
 
+**When a finished run is recorded, the dated section of its plan set is trimmed in the same change** (the owner, 2026-12-27). A rule that still binds moves to its permanent place: `CLAUDE.md` when it binds the whole project, the package's doc comment when it binds one package, and otherwise its subject in this file. The rest is deleted, and git keeps it. Search the repository for the section's heading first, so that nothing points at what is gone.
+
 Order: standing rules by subject, then the plan sets whose decisions still stand, then the newest sections by date, then open items.
 
 ## Scope and purpose
@@ -370,7 +372,7 @@ The owner asked for four things found missing in use, decided the points below o
 18. **The stations' `allegiance` offers `independent`,** sent to Spansh as a missing allegiance. Its text says that construction sites, engineers' bases and prison ships have none either and can be among the rows. Beside another allegiance it is refused, with an error that says to search twice.
 19. **Every faction condition of `find_systems` describes one and the same faction, with no exception.** So `faction_states` with `factions_present` now asks for the named faction in that state, where any faction in the state was enough before. With several names, all must still be present, and at least one of them must meet all the other conditions. `controlling_faction` alone names the faction that must meet them; with `factions_present`, one of the present factions must meet them and the controlling one only has to control.
 
-**Room.** `engineering_plan` and `find_systems` cut words before they add any; each station search keeps 200 bytes of its description free for carrier access; the largest `find_systems` answer grows by at most 1,500 characters; the server instructions grow by at most 200 and stay under 3,200. The filters of point 2 put their words in the arguments' own texts and add no field to a row; `find_systems`' description may end a few bytes longer with them, under 4,000.
+**Room.** `engineering_plan` and `find_systems` cut words before they add any; each station search keeps 200 bytes of its description free for carrier access; the largest `find_systems` answer grows by at most 1,500 characters; the server instructions grow by at most 200 and stay under 3,200. The filters of point 2 put their words in the arguments' own texts; `find_systems`' description may end a few bytes longer with them, under 4,000.
 
 **What was measured on 2026-12-25,** as counts, and may rest a text:
 
@@ -418,6 +420,50 @@ The owner asked for long routes with neutron star boosts, decided the points bel
 - *The game's rules.* Frontier's journal manual says that a neutron star's or white dwarf's jet can damage a ship's modules (`JetConeDamage`). Frontier's update notes of 2025-12-02 speak of supercharging "when using a fuel scoop", which ties the two and does not say that a scoop is required.
 
 **Not planned, with why:** stops on the way, calculation time and the fuel in the tank at the start (above); a laden range in `ship_loadout`; reading a pasted EDSY or Coriolis build, since every figure can be typed.
+
+## 2026-12-27 — Sort orders in the searches
+
+The owner asked for every sort order that Spansh supports, in all six searches ("Maybe we should just support all the sort orders that Spansh supports. Same philosophy is why we go with the generalized filters"), and approved the design of three plans ("Looks good. Let's write the plans."). A quote marks the owner's own words on a point; the points without one were approved with the design.
+
+1. **Each search sorts by every field Spansh was shown to sort by,** in either direction, from a closed list of its own. A field of Spansh's own list of sortable fields that a search does not offer has a reason in `docs/features.md`, and a test holds both.
+2. **Each row shows the value it was sorted by,** in one property, for every order but distance and price: a number, a time, or Spansh's own word.
+3. **A value shown only because a search sorted by it needs no filter** ("Yes, option A"). This is an exception to the rule that a field of a row that Spansh can filter on has an argument that does (2026-12-25, point 2). The seven visit figures of a station are the only fields it covers that get a filter all the same.
+4. **The seven visit figures share one list argument** of limits, and do not take fourteen.
+5. **A direction is required for every order but distance and price,** which keep today's: a guessed one would answer "the hottest" with the coldest. A search that gives no sort argument sends Spansh the request it sent before.
+6. **A commodity's price and quantity are orders of `find_commodity_markets` alone,** the one search of the six that takes a commodity.
+7. **A station row shows the visit figures the search filtered on** ("we should definitely show the figures"). The rule behind it, for every tool, stands in `CLAUDE.md`, "Project rules", in the owner's sense: data with "a strong tie to the request being made by the LLM" is "critical information", and "I'm not saying we should spam the LLM with too much data".
+
+**What was measured on 2026-12-27,** and may rest a text:
+
+- *What sorts.* `GET /api/<systems|stations|bodies>/sortable_fields` lists 38, 55 and 55 fields. Each was asked for in both directions, 366 requests, and 19 more settled what the plans had left open. A field counts as shown only when the rows stood in order both ways: 25 fields of systems, 44 of stations and 50 of bodies, beside distance and the two market prices.
+- *What does not.* Spansh ignores a sort by a list, such as a station's modules, ships and services or a system's stations and factions. `body_name` of stations answers HTTP 500. The Thargoid war fields and a system's `state` held no useful value anywhere.
+- *A field Spansh does not know* gives HTTP 200 and no error: the key is skipped, and the rows follow the next key, or none.
+- *Rows with no value* stand last in both directions, in all three kinds of search.
+- *Words* are in the order of their bytes, capitals before small letters.
+- *A list*, such as a system's Powers or a body's rings or belts, goes by its lowest entry ascending and by its highest descending.
+- *Rows of one value* stand nearest first when `distance` is the second key, after a number, a word, a list and an order with a name alike. Bodies or stations of one system are equally far, so nothing parts those.
+- *A share* of a material, a gas or a solid is sorted rounded to four decimals, while a row shows up to six: two that differ by less than 0.0001 can stand either way. Gravity, temperature and arrival distance are sorted as finely as they are shown.
+- *Shares of a station's economies* are no percentages: Spansh's own list gives them up to 999.
+- *Some records hold impossible values:* a station dated 2198, and shares of ice, metal or rock above 100.
+- *Visits.* Spansh does not document what it counts as a visit, how `trending_24h` is worked out, or how far behind the figures are. Only stations with 20 or more visits in 24 hours had a `trending_24h`, 71 of 1,577. Spansh's system search was seen to be refreshed about once an hour, over one interval; its station search was not watched.
+
+**Not planned, with why:** a filter on the other fields no row shows (point 3); live activity from the game's event feed, of which the visit figures answer the most asked part.
+
+## 2026-12-27 — What the answers left out
+
+A review of all 33 tools against the rule in `CLAUDE.md`, "An answer shows what the request was matched on", found nine gaps. The owner chose to close them all ("Yes, close all 9 that way with plan 55 added to the run"):
+
+1. **`find_commodity_markets` and `find_ships_and_modules`** show on a row its government, allegiance, material trader, technology broker and the time its record was updated, each only when the call filtered on it. This replaces the limit of 2026-12-25 that the shared station filters add no field to a row.
+2. **The same two** say once the greatest age of the data that the server took, when the call gave none.
+3. **`find_bodies`** shows the hotspots of the rings that a search by ring type alone found, at most four kinds a ring with a count of the rest.
+4. **`engineering_plan`, `material_trade` and `ship_cargo`** say which ship the answer is of, by its type and id. The ship's name and ident are given only when the call names a ship, as before.
+5. **`exobiology_log`** says when a death removed unsold data from the log, and what was lost.
+6. **`stored_modules` and `materials`** count what a filter left out because the value it needs is not known, in one count for each tool that covers all its filters. The review named the rating and the cap; the owner widened it.
+7. **`plotted_route`** names the system the jumps left are counted from.
+8. **`material_trade` with a plan** counts the materials that could pay but for the plan.
+9. **`engineers`** names the kind of module that `offers` was read as.
+
+What a request fixes is not repeated on a row: the services, the one faction, the one body or the one prohibited good it asked for.
 
 ## Open items
 

@@ -61,6 +61,10 @@ import (
 //     every dropped one: they leave the ledger. A sold run stays, and so does
 //     what is known of each body. A Resurrect clears nothing, whether or not a
 //     Died came before it. Both rules are the owner's.
+//   - What a death took out is kept apart from the runs: each unsold analysed
+//     run it cleared, with the death's time. An unfinished run and a dropped
+//     one, a dropped one with three samples too, are not kept. Nothing
+//     matches a run kept so, not a sale and not an Analyse.
 //   - Each item of a sale line is matched, in the line's order, to the oldest
 //     unsold analysis of its species, by symbol, the one whose Analyse line
 //     was applied first that no earlier item took; the variant plays no part,
@@ -164,6 +168,9 @@ type ExobiologyLedger struct {
 	// Totals are those of the runs the query keeps, counted before any is
 	// left out of a body's list.
 	Totals ExobiologyTotals
+	// RemovedByDeaths is what deaths took out of the ledger on the bodies that
+	// the query's System and Bodies keep, whatever its UnsoldOnly.
+	RemovedByDeaths ExobiologyRemoved
 	// Unmatched are the sale items matched to no analysis, of the whole
 	// ledger whatever the query.
 	Unmatched ExobiologyUnmatched
@@ -273,6 +280,23 @@ type ExobiologyTotals struct {
 	ValuesUnsure   int
 }
 
+// ExobiologyRemoved are the figures of the analysed runs not sold that deaths
+// took out of the ledger, zero when none was. That a death loses them is this
+// project's own rule, not a thing the journal says. The figures are worked out
+// as those of ExobiologyTotals are.
+type ExobiologyRemoved struct {
+	// Species is how many runs were taken out, and Value the sum of their base
+	// values known.
+	Species int
+	Value   int64
+	// ValuesNotKnown is how many of them have no value known, and
+	// ValuesUnsure how many of the values summed are in doubt.
+	ValuesNotKnown int
+	ValuesUnsure   int
+	// LastDeathAt is the time of the last death that took one of them out.
+	LastDeathAt time.Time
+}
+
 // ExobiologyUnmatched are the sale items matched to no analysis: how many,
 // and their Value and Bonus summed, each held within 64 bits.
 type ExobiologyUnmatched struct {
@@ -294,6 +318,14 @@ type heldExobiology struct {
 	bodies     map[bodyKey]*heldBody
 	analyses   int // the Analyse lines that finished a run, counted
 	unmatched  ExobiologyUnmatched
+	removed    []removedRun // in the order the deaths were applied
+}
+
+// removedRun is an analysed run not sold that a death took out of the ledger,
+// with the death's time.
+type removedRun struct {
+	run  *heldRun
+	died time.Time
 }
 
 // heldRun is one run as kept.
@@ -472,11 +504,20 @@ func sameSymbols(a, b []heldGenus) bool {
 	return true
 }
 
-// die applies a death: every run not sold leaves the ledger.
-func (x *heldExobiology) die() {
+// die applies a death: every run not sold leaves the ledger, and the analysed
+// ones among them are kept as removed.
+func (x *heldExobiology) die(at time.Time) {
+	for _, r := range x.runs {
+		if r.unsold() {
+			x.removed = append(x.removed, removedRun{run: r, died: at})
+		}
+	}
 	x.runs = slices.DeleteFunc(x.runs, func(r *heldRun) bool { return !r.sold })
 	x.unfinished = nil
 }
+
+// unsold says whether a run is analysed and not sold.
+func (r *heldRun) unsold() bool { return r.progress == ExobiologyAnalysed && !r.sold }
 
 // sold applies an OrganicDataSold: each item, in the line's order, is matched
 // to the oldest unsold analysis of its species, or counted as matched to
@@ -500,7 +541,7 @@ func (x *heldExobiology) sold(e OrganicDataSold) {
 func (x *heldExobiology) oldestUnsold(species string) *heldRun {
 	var out *heldRun
 	for _, r := range x.runs {
-		if r.species == species && r.progress == ExobiologyAnalysed && !r.sold &&
+		if r.species == species && r.unsold() &&
 			(out == nil || r.analysed < out.analysed) {
 			out = r
 		}
@@ -580,6 +621,10 @@ func (s *State) Exobiology(q ExobiologyQuery) ExobiologyLedger {
 	for _, r := range x.runs {
 		byBody[r.body] = append(byBody[r.body], r)
 	}
+	removed := map[bodyKey][]removedRun{}
+	for _, r := range x.removed {
+		removed[r.run.body] = append(removed[r.run.body], r)
+	}
 	type kept struct {
 		key  bodyKey
 		at   time.Time
@@ -597,6 +642,9 @@ func (s *State) Exobiology(q ExobiologyQuery) ExobiologyLedger {
 		} else if !b.scanned && len(b.genera) == 0 {
 			continue
 		}
+		// Before UnsoldOnly is asked: it leaves out the very body whose only
+		// analysis a death took.
+		out.RemovedByDeaths.add(removed[key])
 		v, totals := s.exobiologyBody(key, b, byBody[key], q.UnsoldOnly)
 		if q.UnsoldOnly && !names.any() && totals.Unsold == 0 {
 			continue
@@ -650,7 +698,7 @@ func (s *State) exobiologyBody(key bodyKey, b *heldBody, runs []*heldRun, unsold
 	shown := []ExobiologyRun{}
 	for i := len(runs) - 1; i >= 0; i-- {
 		r := runs[i]
-		unsold := r.progress == ExobiologyAnalysed && !r.sold
+		unsold := r.unsold()
 		if unsoldOnly && !unsold {
 			continue
 		}
@@ -755,4 +803,20 @@ func (t *ExobiologyTotals) add(o ExobiologyTotals) {
 	t.UnsoldValue = addHeld(t.UnsoldValue, o.UnsoldValue)
 	t.ValuesNotKnown += o.ValuesNotKnown
 	t.ValuesUnsure += o.ValuesUnsure
+}
+
+// add adds runs that deaths took out, each worked out as an analysed run not
+// sold is.
+func (d *ExobiologyRemoved) add(runs []removedRun) {
+	var t ExobiologyTotals
+	for _, r := range runs {
+		t.addUnsold(r.run.view())
+		if r.died.After(d.LastDeathAt) {
+			d.LastDeathAt = r.died
+		}
+	}
+	d.Species += t.Unsold
+	d.Value = addHeld(d.Value, t.UnsoldValue)
+	d.ValuesNotKnown += t.ValuesNotKnown
+	d.ValuesUnsure += t.ValuesUnsure
 }

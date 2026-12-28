@@ -14,7 +14,8 @@ func TestPlottedRouteBuildsOutput(t *testing.T) {
 	t.Run("on_the_route", func(t *testing.T) {
 		_, got := answerTo(t, &fakeTracker{route: routeView()}, plottedRoute, map[string]any{})
 		for field, want := range map[string]any{
-			"has_route": true, "plotted_at": timestamp(changedAt), "on_route": true,
+			"player_system": "Epsilon Eridani",
+			"has_route":     true, "plotted_at": timestamp(changedAt), "on_route": true,
 			"jumps_left": 3.0, "distance_left_ly": 30.0, "scoopable_stops_left": 1.0,
 			"stops_total": 3.0, "page": 0.0,
 		} {
@@ -47,6 +48,7 @@ func TestPlottedRouteBuildsOutput(t *testing.T) {
 		}
 		v.Route = commander.PlottedRoute{
 			Known: commander.KnownYes, HasRoute: true, PlottedAt: changedAt, Destination: all[2],
+			PlayerSystem:  commander.PlayerSystem{Known: commander.KnownYes, System: "Wolf 359"},
 			ScoopableLeft: 2, Ahead: all,
 		}
 		v.Warnings = []commander.Warning{{Kind: commander.WarnRoutePlottedElsewhere}}
@@ -58,6 +60,9 @@ func TestPlottedRouteBuildsOutput(t *testing.T) {
 			if _, ok := got[field]; ok {
 				t.Errorf("the answer has %s, and the player is not on the route", field)
 			}
+		}
+		if got["player_system"] != "Wolf 359" {
+			t.Errorf("player_system = %v, want the system the route was judged against, Wolf 359", got["player_system"])
 		}
 		stops := rowsOf(t, got, "stops")
 		if _, ok := stops[0]["jump_ly"]; ok {
@@ -133,6 +138,84 @@ func TestPlottedRouteBuildsOutput(t *testing.T) {
 		_, past := answerTo(t, &fakeTracker{route: v}, plottedRoute, map[string]any{"limit": 4, "page": 1 << 40})
 		if n := len(rowsOf(t, past, "stops")); n != 0 || past["stops_total"] != 15.0 {
 			t.Errorf("a page past the last has %d stops and stops_total %v, want 0 and 15", n, past["stops_total"])
+		}
+	})
+}
+
+// TestPlottedRoutePlayerSystem checks player_system: the system the view
+// judged the route against, on the route or not; and, when it is not known,
+// neither it nor on_route, with player_system listed in not_known in the
+// place's words and the whole route in stops.
+func TestPlottedRoutePlayerSystem(t *testing.T) {
+	ask := func(t *testing.T, change func(*commander.PlottedRoute)) map[string]any {
+		t.Helper()
+		v := routeView()
+		change(&v.Route)
+		_, got := answerTo(t, &fakeTracker{route: v}, plottedRoute, map[string]any{})
+		return got
+	}
+	// offRoute is the whole route, judged against no stop of it.
+	offRoute := func(p commander.PlayerSystem) func(*commander.PlottedRoute) {
+		return func(r *commander.PlottedRoute) {
+			r.PlayerSystem, r.OnRoute, r.JumpsLeft, r.DistanceLeftLY = p, false, 0, 0
+			r.Ahead = append([]commander.PlottedStop{stop("Sol", "G", commander.Opt[float64]{}), stop("Epsilon Eridani", "K", commander.Some(5.0))}, r.Ahead...)
+			r.ScoopableLeft = 3
+		}
+	}
+
+	t.Run("on_the_route", func(t *testing.T) {
+		got := ask(t, func(*commander.PlottedRoute) {})
+		if got["player_system"] != "Epsilon Eridani" || got["on_route"] != true {
+			t.Errorf("player_system, on_route = %v, %v; want Epsilon Eridani and true", got["player_system"], got["on_route"])
+		}
+	})
+	t.Run("off_the_route", func(t *testing.T) {
+		got := ask(t, offRoute(commander.PlayerSystem{Known: commander.KnownYes, System: "Wolf 359"}))
+		if got["player_system"] != "Wolf 359" || got["on_route"] != false {
+			t.Errorf("player_system, on_route = %v, %v; want Wolf 359 and false", got["player_system"], got["on_route"])
+		}
+		if parts := notKnownParts(t, got); len(parts) != 0 {
+			t.Errorf("not_known = %v, want none", parts)
+		}
+	})
+	t.Run("system_not_known", func(t *testing.T) {
+		for _, k := range []commander.Known{commander.NotWrittenYet, commander.NotInJournals} {
+			got := ask(t, offRoute(commander.PlayerSystem{Known: k}))
+			requireAbsent(t, got, "player_system", "on_route", "jumps_left", "distance_left_ly")
+			if parts := notKnownParts(t, got); !reflect.DeepEqual(parts, []string{"player_system"}) {
+				t.Errorf("not_known = %v, want player_system alone", parts)
+			}
+			// The words are the place's, under the property's own name.
+			v := knownView()
+			v.Place = commander.Place{Known: k}
+			_, status := answerOf(t, v)
+			want := notKnownEntry(t, status, "place")
+			want["part"] = "player_system"
+			if e := notKnownEntry(t, got, "player_system"); !reflect.DeepEqual(e, want) || e["how_to_get_it"] == "" {
+				t.Errorf("not_known's player_system = %v, want %v", e, want)
+			}
+			systems := fieldsOf(rowsOf(t, got, "stops"), "system")
+			if want := []any{"Sol", "Epsilon Eridani", "Barnard's Star", "Jackson's Lighthouse", "Example Dwarf"}; !reflect.DeepEqual(systems, want) {
+				t.Errorf("stops = %v, want the whole route", systems)
+			}
+			if got["scoopable_stops_left"] != 3.0 || got["stops_total"] != 5.0 || got["has_route"] != true || len(warningsOf(t, got)) != 0 {
+				t.Errorf("scoopable_stops_left, stops_total, has_route, warnings = %v, %v, %v, %v; want 3, 5, true and none",
+					got["scoopable_stops_left"], got["stops_total"], got["has_route"], got["warnings"])
+			}
+		}
+	})
+	t.Run("no_route", func(t *testing.T) {
+		got := ask(t, func(r *commander.PlottedRoute) { *r = commander.PlottedRoute{Known: commander.KnownYes} })
+		requireAbsent(t, got, "player_system", "on_route")
+		if parts := notKnownParts(t, got); len(parts) != 0 {
+			t.Errorf("not_known = %v, want none", parts)
+		}
+	})
+	t.Run("route_not_known", func(t *testing.T) {
+		got := ask(t, func(r *commander.PlottedRoute) { *r = commander.PlottedRoute{Known: commander.NotWrittenYet} })
+		requireAbsent(t, got, "player_system", "on_route")
+		if parts := notKnownParts(t, got); !reflect.DeepEqual(parts, []string{"route"}) {
+			t.Errorf("not_known = %v, want the route alone", parts)
 		}
 	})
 }

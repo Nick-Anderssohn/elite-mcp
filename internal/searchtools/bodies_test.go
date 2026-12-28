@@ -111,6 +111,21 @@ func TestFindBodiesBuildsQuery(t *testing.T) {
 				t.Errorf("SystemControllingPowers = %q, want %q", q.SystemControllingPowers, want)
 			}
 		}},
+		{"sort", map[string]any{"sort_by": "material_percent", "sort_direction": "descending", "sort_name": " polonium"}, func(t *testing.T, q search.BodyQuery) {
+			// The tool passes the caller's name on; the service resolves it.
+			if want := (search.SortOrder[search.BodyOrder]{By: search.BodyOrderMaterialPercent, Direction: search.SortDescending, Name: " polonium"}); q.Sort != want {
+				t.Errorf("Sort = %+v, want %+v", q.Sort, want)
+			}
+			// An order by a material asks for no material.
+			if q.Materials != nil {
+				t.Errorf("Materials = %+v, want none", q.Materials)
+			}
+		}},
+		{"sort_direction_alone", map[string]any{"sort_direction": "descending"}, func(t *testing.T, q search.BodyQuery) {
+			if want := (search.SortOrder[search.BodyOrder]{Direction: search.SortDescending}); q.Sort != want {
+				t.Errorf("Sort = %+v, want %+v", q.Sort, want)
+			}
+		}},
 		{"limit", map[string]any{"limit": search.MaxLimit}, func(t *testing.T, q search.BodyQuery) {
 			if q.Limit != search.MaxLimit {
 				t.Errorf("Limit = %d, want %d", q.Limit, search.MaxLimit)
@@ -646,6 +661,8 @@ func TestBodiesErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", RingTypes: []search.RingType{"x"}},
 		{ReferenceSystem: "Sol", SystemPowerStates: []search.PowerState{"x"}},
 		{ReferenceSystem: "Sol", SystemControllingPowers: []string{" "}},
+		{ReferenceSystem: "Sol", Sort: search.SortOrder[search.BodyOrder]{By: "x"}},
+		{ReferenceSystem: "Sol", Sort: search.SortOrder[search.BodyOrder]{By: search.BodyOrderGravity, Direction: "x"}},
 		{ReferenceSystem: "Sol", Limit: search.MaxLimit + 1},
 		{ReferenceSystem: "Sol", Page: -1},
 	} {
@@ -769,7 +786,7 @@ func testBodiesSchemaComesFromDomain(t *testing.T) {
 	// The shared properties are built by the same code as find_stations'
 	// own, so their schemas are the same.
 	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
-	shared := []string{"reference_system", "max_distance_ly", "reference_system_only", "limit", "page"}
+	shared := []string{"reference_system", "max_distance_ly", "reference_system_only", "limit", "page", "sort_direction"}
 	for _, name := range shared {
 		if !reflect.DeepEqual(props[name], stations[name]) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
@@ -777,6 +794,12 @@ func testBodiesSchemaComesFromDomain(t *testing.T) {
 	}
 	if ps := props["system_power_state"]; ps.Items == nil || !reflect.DeepEqual(ps.Items.Enum, anyStrings(search.AllPowerStates())) {
 		t.Errorf("system_power_state items = %+v, want enum %v", ps.Items, search.AllPowerStates())
+	}
+	if by := props["sort_by"]; by.Type != "string" || !reflect.DeepEqual(by.Enum, anyStrings(search.AllBodyOrders())) || by.Default != nil {
+		t.Errorf("sort_by = %+v, want a string of the enum %v with no default", by, search.AllBodyOrders())
+	}
+	if n := props["sort_name"]; n.Type != "string" || n.Enum != nil || n.Default != nil {
+		t.Errorf("sort_name = %+v, want a free string with no default", n)
 	}
 	if b := props["body_type"]; b.Type != "string" || !reflect.DeepEqual(b.Enum, anyStrings(search.AllBodyTypes())) || b.Default != nil {
 		t.Errorf("body_type = %+v, want a string of the enum %v with no default", b, search.AllBodyTypes())
@@ -788,7 +811,7 @@ func testBodiesSchemaComesFromDomain(t *testing.T) {
 		t.Errorf("system_controlling_power items = %+v, want free strings", cp.Items)
 	}
 	wantProps := append(shared, "landable", "subtypes", "materials", "signals", "genera", "ring_hotspots", "ring_types",
-		"max_gravity_g", "max_arrival_ls", "volcanism", "atmospheres", "system_power_state", "system_controlling_power", "updated_after", "body_name", "body_type")
+		"max_gravity_g", "max_arrival_ls", "volcanism", "atmospheres", "system_power_state", "system_controlling_power", "updated_after", "body_name", "body_type", "sort_by", "sort_name")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -826,6 +849,7 @@ func testBodiesDescriptionRules(t *testing.T) {
 		fmt.Sprintf("at most %d materials", search.MaxMaterials), fmt.Sprintf("at most %d ring hotspot", search.MaxHotspots), // the input caps
 		fmt.Sprintf("at most %d rings", search.MaxRings), "rings_omitted", // the trim
 		"only the materials asked for",
+		"nearest first or by sort_by, such as the highest share of a material or the strongest gravity: ", // the order
 		"ignoring case, spaces and punctuation",
 		"reported by players", "updated_at", "age_days",
 		"reference_system may be left out", "sent to spansh", // where a search starts
@@ -1164,16 +1188,18 @@ var longName = strings.Repeat("W", 60)
 
 // largestBodiesAnswer returns the text and the rows of the largest answer
 // find_bodies can give: the true maximum the domain's bounds allow. It has
-// the most rows; the most materials, ring hotspot minerals and genera asked
-// for, with the ring types, volcanism, atmospheres and the system's Powerplay
-// state and controlling Power, so that every list and property is present,
+// the most rows; the most materials and genera asked for, with the ring types,
+// volcanism, atmospheres and the system's Powerplay state and controlling Power,
+// so that every list and property is present, but no ring hotspot, since a ring
+// lists more kinds in a search by ring type alone than one can ask for; an order
+// by a word, so that every row shows what it was sorted by;
 // and a note of the system's Powerplay state at its bound;
 // every signal kind; every genus, as a row holds each genus at most once;
-// the most rings a row keeps, each with a hotspot of every
-// mineral asked for; every share and gravity shown unrounded, at a float's
+// the most rings a row keeps, each with the most kinds of hotspot it lists and
+// a count of those left out; every share and gravity shown unrounded, at a float's
 // widest; every other number at its widest; the longest Powerplay state; and
-// names, a volcanism, an atmosphere and a controlling Power longer than any
-// in the game. It fails the test when the answer lacks any of these.
+// names, a volcanism, an atmosphere, a controlling Power and a word sorted by
+// longer than any in the game. It fails the test when the answer lacks any of these.
 func largestBodiesAnswer(t *testing.T) (string, []any) {
 	t.Helper()
 	long := longName
@@ -1194,12 +1220,9 @@ func largestBodiesAnswer(t *testing.T) (string, []any) {
 		materials = append(materials, map[string]any{"name": name, "min_percent": least})
 		shares = append(shares, search.MaterialShare{Name: name, Percent: share})
 	}
-	var hotspots []any
 	var counts []search.HotspotCount
-	for i := range search.MaxHotspots {
-		name := fmt.Sprintf("%s%d", long, i)
-		hotspots = append(hotspots, map[string]any{"mineral": name})
-		counts = append(counts, search.HotspotCount{Mineral: name, Count: 999999})
+	for i := range search.MaxRingHotspots {
+		counts = append(counts, search.HotspotCount{Mineral: fmt.Sprintf("%s%d", long, i), Count: 999999})
 	}
 	var signals []search.SignalCount
 	for _, k := range search.AllBodySignals() {
@@ -1207,7 +1230,7 @@ func largestBodiesAnswer(t *testing.T) (string, []any) {
 	}
 	var rings []search.Ring
 	for range search.MaxRings {
-		rings = append(rings, search.Ring{Name: long, Type: search.RingMetalRich, Hotspots: counts})
+		rings = append(rings, search.Ring{Name: long, Type: search.RingMetalRich, Hotspots: counts, HotspotsOmitted: 999999})
 	}
 	var state search.PowerState
 	for _, s := range search.AllPowerStates() {
@@ -1222,12 +1245,13 @@ func largestBodiesAnswer(t *testing.T) (string, []any) {
 			Volcanism: long, Atmosphere: long,
 			SystemPowerState: state, SystemControllingPower: long,
 			Materials: shares, Signals: signals, Genera: search.AllGenera(), Rings: rings, RingsOmitted: 999999,
-			UpdatedAt: fixedNow.Add(-99999 * time.Hour),
+			UpdatedAt: fixedNow.Add(-99999 * time.Hour), SortValue: search.SortWord(long),
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{bodyPage: p}, fixedNow)
 	text, got := mcptest.Answer(t, callTool(t, cs, findBodies, map[string]any{
-		"reference_system": long, "materials": materials, "ring_hotspots": hotspots,
+		"reference_system": long, "materials": materials,
+		"sort_by": "system_controlling_power", "sort_direction": "descending",
 		"ring_types": strs(search.AllRingTypes()), "max_gravity_g": gravity, "limit": search.MaxLimit,
 		"volcanism": []string{long}, "atmospheres": []string{long},
 		"system_power_state": []string{string(state)}, "system_controlling_power": []string{long},
@@ -1255,8 +1279,12 @@ func largestBodiesAnswer(t *testing.T) (string, []any) {
 	if len(r) != search.MaxRings {
 		t.Fatalf("a row has %d rings, want %d", len(r), search.MaxRings)
 	}
-	if h, _ := r[0].(map[string]any)["hotspots"].([]any); len(h) != search.MaxHotspots {
-		t.Fatalf("a ring has %d hotspots, want %d", len(h), search.MaxHotspots)
+	ring, _ := r[0].(map[string]any)
+	if h, _ := ring["hotspots"].([]any); len(h) != search.MaxRingHotspots || ring["hotspots_omitted"] != 999999.0 {
+		t.Fatalf("a ring has %d hotspots and hotspots_omitted %v, want %d and 999999", len(h), ring["hotspots_omitted"], search.MaxRingHotspots)
+	}
+	if row["sort_value"] != long {
+		t.Fatalf("a row's sort_value is %v, want a long name", row["sort_value"])
 	}
 	if row["system_power_state"] != string(state) || row["system_controlling_power"] != long {
 		t.Fatalf("a row's system_power_state, system_controlling_power are %v, %v; want %s and a long name",

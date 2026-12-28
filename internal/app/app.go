@@ -27,7 +27,9 @@ import (
 // It names no tool, since a model sees every tool's name and description
 // before it loads any, and a tool a later change adds is covered by an
 // area, not by a clause of its own. It keeps the rules a model needs before
-// it calls a tool: where search data comes from and how old it can be;
+// it calls a tool: that a search near a system can be sorted by other fields
+// than distance or price, sortedSearchesSentence; where search data comes from
+// and how old it can be;
 // where the player's state is read from and that every answer says how old
 // it is and what it could not find; to tell the user what a state answer
 // says refreshes a value the question needs; where a search starts, from
@@ -48,6 +50,7 @@ const instructions = "Elite Dangerous search and player-state server: it finds s
 	"star systems by faction state, minor faction, allegiance, security level or Powerplay, and every minor faction of one system; " +
 	"the straight-line distance between two systems and the least number of jumps at a jump range; " +
 	"and a real route between two systems, jump by jump, with or without neutron star boosts, for the player's ship or another. " +
+	sortedSearchesSentence +
 	"Search data comes from Spansh (spansh.co.uk) and is reported by players, " +
 	"so it can be hours or days old: every row says when it was updated, and an answer should say how old its data is. " +
 	"The player's state: where they are, their ship, credits and legal state; " +
@@ -66,6 +69,13 @@ const instructions = "Elite Dangerous search and player-state server: it finds s
 	"read from those journal files, and the answer says so. " +
 	rolePowerSentence +
 	"The server only reads data and changes nothing in the game or on any website."
+
+// sortedSearchesSentence is the sentence of the instructions on the order of
+// the rows of the six searches near a system: the one they have when a call
+// names none, and that it can be another.
+const sortedSearchesSentence = "A search near a system, for stations, commodity markets, bodies, stars or systems, " +
+	"lists the nearest first, or a commodity's best price, and can be sorted by many other fields instead, " +
+	"highest or lowest first, such as the most visited stations, the hottest stars or the most populous systems. "
 
 // rolePowerSentence is the sentence of the instructions on a search by
 // Powerplay role that names no Power: it takes the pledged Power from the

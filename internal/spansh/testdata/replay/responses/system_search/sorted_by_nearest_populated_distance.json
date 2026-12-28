@@ -1,0 +1,104 @@
+{
+  "count": 108,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "7780433924818",
+      "id64": 7780433924818,
+      "name": "Test",
+      "x": -1.0,
+      "y": 0.0,
+      "z": 0.0,
+      "distance": 1.0,
+      "population": 0,
+      "estimated_mapping_value": 0,
+      "estimated_scan_value": 0,
+      "landmark_value": 0,
+      "nearest_populated_distance": 1.0,
+      "region": "Inner Orion Spur",
+      "updated_at": "2023-10-23T05:49:31Z"
+    },
+    {
+      "id": "13865093965225",
+      "id64": 13865093965225,
+      "name": "LHS 1047",
+      "x": -3.84375,
+      "y": -15.8125,
+      "z": 0.21875,
+      "distance": 16.2744407546004,
+      "government": "None",
+      "security": "Anarchy",
+      "primary_economy": "None",
+      "secondary_economy": "None",
+      "population": 0,
+      "body_count": 11,
+      "estimated_mapping_value": 23441,
+      "estimated_scan_value": 6212,
+      "landmark_value": 0,
+      "nearest_populated_distance": 2.59544372410576,
+      "region": "Inner Orion Spur",
+      "updated_at": "2026-12-25T16:49:51Z"
+    },
+    {
+      "id": "22661187052961",
+      "id64": 22661187052961,
+      "name": "SPF-LF 1",
+      "x": 2.90625,
+      "y": 6.3125,
+      "z": -9.5625,
+      "distance": 11.8209708384083,
+      "allegiance": "Independent",
+      "government": "Prison",
+      "security": "High",
+      "primary_economy": "Extraction",
+      "secondary_economy": "None",
+      "population": 0,
+      "body_count": 9,
+      "estimated_mapping_value": 18973,
+      "estimated_scan_value": 5205,
+      "landmark_value": 2000000,
+      "nearest_populated_distance": 2.67967611149183,
+      "region": "Inner Orion Spur",
+      "updated_at": "2026-12-27T13:13:26Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 20,
+        "min": 0
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "nearest_populated_distance": {
+          "direction": "asc"
+        }
+      },
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "F4BFE962-01FA-11F2-A484-BE3B477F36D3",
+  "size": 3
+}

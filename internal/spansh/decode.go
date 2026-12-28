@@ -14,7 +14,10 @@ import (
 // The response types declare only the fields this package uses; the decoder
 // ignores every other field. Ids decode into uint64 fields, because some are
 // above 2^53 and a float64 would round them. No response is decoded into an
-// untyped value or a map.
+// untyped value, and none into a map but for a key named by a variable: the
+// lists of a combined value list, and the key a row was sorted by and those of a
+// station's visit figures (sort.go, station_sort.go), each held raw until its
+// own type is known.
 
 // countCap is where Spansh stops counting a search's matches. A count at or
 // above it is a lower bound.
@@ -146,8 +149,10 @@ type moduleRow struct {
 // homeRareGoods is set, every entry of the market, with its category, when
 // wholeMarket is set, the goods the station prohibits when prohibited is set,
 // the shipyard's offers for ships, and the outfitting's offers that answer
-// one of modules. The names are Spansh's own spellings. The zero value keeps
-// no offer.
+// one of modules. The names are Spansh's own spellings. visits are the visit
+// figures read from a row, and sorted what the rows were sorted by, in the
+// direction given; its read is nil when nothing is read for that. The zero value
+// keeps no offer and reads neither.
 type selection struct {
 	commodity     string
 	homeRareGoods bool
@@ -155,25 +160,39 @@ type selection struct {
 	prohibited    bool
 	ships         []string
 	modules       []search.ModuleFilter
+	visits        []search.VisitFigure
+	sorted        sortField
+	direction     search.SortDirection
 }
 
 // selectionOf returns the selection of q. Whether the whole market is read
 // is the query's switch (search.StationQuery.WholeMarket), and whether the
 // prohibited goods are read is search's one rule of which queries read them
 // (search.StationQuery.ReadsProhibitedCommodities), which VerifyStations
-// reads too.
-func selectionOf(q search.StationQuery) selection {
+// reads too. The visit figures are those its limits name. A query whose order
+// has no field is an error (see stationOrderOf), so that no row is read without
+// what it was sorted by.
+func selectionOf(q search.StationQuery) (selection, error) {
+	order, err := stationOrderOf(q)
+	if err != nil {
+		return selection{}, err
+	}
 	s := selection{
 		homeRareGoods: q.HomeRareGoods,
 		wholeMarket:   q.WholeMarket(),
 		prohibited:    q.ReadsProhibitedCommodities(),
 		ships:         q.Ships,
 		modules:       q.Modules,
+		sorted:        order.value,
+		direction:     q.Sort.Direction,
 	}
 	if q.Market != nil {
 		s.commodity = q.Market.Commodity
 	}
-	return s
+	for _, l := range q.Visits {
+		s.visits = append(s.visits, l.Figure)
+	}
+	return s, nil
 }
 
 // decodeStations decodes a station search's answer into a page holding the
@@ -183,8 +202,9 @@ func selectionOf(q search.StationQuery) selection {
 // whole market, every entry of its market with its category, its
 // ProhibitedCommodities, when sel asks for them, the goods it prohibits, its
 // Ships its offers for sel's ships, and its Modules its offers that answer
-// one of sel's module filters. An answer that does not decode is a
-// *search.SourceContractError.
+// one of sel's module filters. Its Visits are the figures sel names that Spansh
+// gives, and its SortValue what sel says it was sorted by. An answer that does
+// not decode is a *search.SourceContractError.
 func decodeStations(data []byte, sel selection) (search.StationPage, error) {
 	var resp stationsResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
@@ -201,6 +221,24 @@ func decodeStations(data []byte, sel selection) (search.StationPage, error) {
 			return search.StationPage{}, contractError(fmt.Sprintf("the %s of row %d does not decode", part, i), err)
 		}
 		page.Stations = append(page.Stations, s)
+	}
+	if len(sel.visits) > 0 {
+		visits, err := decodeVisits(data, sel.visits)
+		if err != nil {
+			return search.StationPage{}, err
+		}
+		for i := range page.Stations {
+			page.Stations[i].Visits = visits[i]
+		}
+	}
+	if sel.sorted.read != nil {
+		values, err := decodeSortValues(data, sel.sorted, sel.direction)
+		if err != nil {
+			return search.StationPage{}, err
+		}
+		for i := range page.Stations {
+			page.Stations[i].SortValue = values[i]
+		}
 	}
 	return page, nil
 }
@@ -402,8 +440,9 @@ type bodiesResponse struct {
 // value: a star has no is_landable, gravity or materials, a body that cannot
 // be landed on has no materials, and a body whose volcanism was not recorded,
 // about half of them, has no volcanism_type. Every body, star or not, has an
-// atmosphere. A star has belts in place of rings;
-// belts are not read. is_main_star, which is not read here, is null on every
+// atmosphere. A star can have belts, and a few have rings. Belts are not read
+// here, nor is any key that only an order reads (see decodeBodySortValues).
+// is_main_star, which is not read here, is null on every
 // planet and on many stars; starRow reads it.
 type bodyRow struct {
 	ID64              uint64      `json:"id64"` // above 2^53 for most bodies
@@ -563,7 +602,8 @@ type starsResponse struct {
 
 // starRow is one star in a star search's answer: a body search's row, of
 // which only the fields search.Star holds are declared. Mass, radius,
-// temperature, age and belts are not decoded.
+// temperature, age, rings and belts are not decoded; a search sorted by one
+// reads it apart (see decodeBodySortValues).
 //
 // Unlike the other rows, a star row can hold null: is_main_star is null in
 // about a third of star records, and false in some others, for a star that

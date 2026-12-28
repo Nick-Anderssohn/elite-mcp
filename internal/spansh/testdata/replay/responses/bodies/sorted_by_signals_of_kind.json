@@ -1,0 +1,588 @@
+{
+  "count": 10000,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "arg_of_periapsis": 198.770984,
+      "ascending_node": 57.302999,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": -0.368604,
+      "body_id": 17,
+      "distance": 36.9322251944356,
+      "distance_to_arrival": 594305.127921,
+      "earth_masses": 0.000892,
+      "estimated_mapping_value": 47646,
+      "estimated_scan_value": 10995,
+      "gravity": 0.0896998062608341,
+      "id": "612498704145847002",
+      "id64": 612498704145847002,
+      "is_landable": true,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": true,
+      "landmark_value": 0,
+      "landmarks": [
+        {
+          "id": 5178,
+          "latitude": -37.791386,
+          "longitude": 36.454784,
+          "subtype": "Crater Outpost",
+          "type": "Surface Station",
+          "value": 0
+        }
+      ],
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 12.473881
+        },
+        {
+          "name": "Chromium",
+          "share": 9.505093
+        },
+        {
+          "name": "Iron",
+          "share": 21.134958
+        },
+        {
+          "name": "Manganese",
+          "share": 8.728522
+        },
+        {
+          "name": "Mercury",
+          "share": 0.922929
+        },
+        {
+          "name": "Molybdenum",
+          "share": 1.380101
+        },
+        {
+          "name": "Nickel",
+          "share": 15.985598
+        },
+        {
+          "name": "Phosphorus",
+          "share": 7.985993
+        },
+        {
+          "name": "Ruthenium",
+          "share": 1.305218
+        },
+        {
+          "name": "Sulphur",
+          "share": 14.834028
+        },
+        {
+          "name": "Zinc",
+          "share": 5.74369
+        }
+      ],
+      "mean_anomaly": 210.454351,
+      "name": "Mulachi B 2",
+      "orbital_eccentricity": 4e-06,
+      "orbital_inclination": -0.014364,
+      "orbital_period": 7.71750944356481,
+      "orbital_synchronicity": 0.00132320248842976,
+      "parents": [
+        {
+          "id64": 72066748861387482,
+          "subtype": "M (Red dwarf) Star",
+          "type": "Star"
+        },
+        {
+          "id64": 9154823459546,
+          "type": "Null"
+        }
+      ],
+      "radius": 635.9005,
+      "rotational_period": 7.71883264605324,
+      "semi_major_axis": 0.050994519448791,
+      "signal_count": 41,
+      "signals": [
+        {
+          "count": 35,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 6,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-10-04T14:17:00Z",
+      "solid_composition": [
+        {
+          "name": "Ice",
+          "share": 0.0
+        },
+        {
+          "name": "Metal",
+          "share": 33.3639
+        },
+        {
+          "name": "Rock",
+          "share": 66.6361
+        }
+      ],
+      "subtype": "High metal content world",
+      "surface_pressure": 0.0,
+      "surface_temperature": 340.07254,
+      "synthesis_recipes": [
+        {
+          "level": "Basic",
+          "name": "AX Remote Flak Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Configurable Explosive Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Configurable Small Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Explosive Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Large Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Life Support"
+        },
+        {
+          "level": "Basic",
+          "name": "Limpets"
+        },
+        {
+          "level": "Basic",
+          "name": "Plasma Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Seismic Charge Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Small Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Ammo"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Refuel"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Repair"
+        }
+      ],
+      "system_controlling_power": "Yuri Grom",
+      "system_id64": 9154823459546,
+      "system_name": "Mulachi",
+      "system_power_state": "Fortified",
+      "system_region": "Inner Orion Spur",
+      "system_x": 6.25,
+      "system_y": -5.78125,
+      "system_z": 35.9375,
+      "terraforming_state": "Not terraformable",
+      "type": "Planet",
+      "updated_at": "2026-11-29T07:43:40Z"
+    },
+    {
+      "arg_of_periapsis": 117.650678,
+      "ascending_node": -76.634501,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.195329,
+      "body_id": 13,
+      "distance": 83.9639640895128,
+      "distance_to_arrival": 33.947506,
+      "earth_masses": 0.016978,
+      "estimated_mapping_value": 52311,
+      "estimated_scan_value": 12071,
+      "gravity": 0.244182828591822,
+      "id": "468380217400890074",
+      "id64": 468380217400890074,
+      "is_landable": true,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": true,
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 13.056177
+        },
+        {
+          "name": "Chromium",
+          "share": 9.744373
+        },
+        {
+          "name": "Iron",
+          "share": 21.667009
+        },
+        {
+          "name": "Manganese",
+          "share": 8.948253
+        },
+        {
+          "name": "Molybdenum",
+          "share": 1.414843
+        },
+        {
+          "name": "Nickel",
+          "share": 16.388018
+        },
+        {
+          "name": "Phosphorus",
+          "share": 8.358789
+        },
+        {
+          "name": "Sulphur",
+          "share": 15.526499
+        },
+        {
+          "name": "Tellurium",
+          "share": 1.19032
+        },
+        {
+          "name": "Tungsten",
+          "share": 1.189736
+        },
+        {
+          "name": "Zirconium",
+          "share": 2.515986
+        }
+      ],
+      "mean_anomaly": 40.699098,
+      "name": "Omumbojas 1",
+      "orbital_eccentricity": 4.7e-05,
+      "orbital_inclination": 0.000554,
+      "orbital_period": 7.65151689173611,
+      "orbital_synchronicity": 0.0137212397106499,
+      "parents": [
+        {
+          "id64": 5856154358490,
+          "subtype": "K (Yellow-Orange) Star",
+          "type": "Star"
+        }
+      ],
+      "radius": 1681.01075,
+      "rotational_period": 7.66523813144676,
+      "semi_major_axis": 0.0680328532603219,
+      "signal_count": 35,
+      "signals": [
+        {
+          "count": 35,
+          "name": "Planetary Mining Location"
+        }
+      ],
+      "signals_updated_at": "2026-10-05T16:00:26Z",
+      "solid_composition": [
+        {
+          "name": "Ice",
+          "share": 0.0
+        },
+        {
+          "name": "Metal",
+          "share": 32.4457
+        },
+        {
+          "name": "Rock",
+          "share": 67.5543
+        }
+      ],
+      "subtype": "High metal content world",
+      "surface_pressure": 0.0,
+      "surface_temperature": 696.25238,
+      "synthesis_recipes": [
+        {
+          "level": "Basic",
+          "name": "AX Remote Flak Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Configurable Explosive Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Configurable Small Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Explosive Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Large Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Life Support"
+        },
+        {
+          "level": "Basic",
+          "name": "Limpets"
+        },
+        {
+          "level": "Basic",
+          "name": "Plasma Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Small Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Ammo"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Refuel"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Repair"
+        },
+        {
+          "level": "Basic",
+          "name": "Sub-Surface Displacement Munitions"
+        }
+      ],
+      "system_controlling_power": "Yuri Grom",
+      "system_id64": 5856154358490,
+      "system_name": "Omumbojas",
+      "system_power_state": "Exploited",
+      "system_region": "Inner Orion Spur",
+      "system_x": -79.375,
+      "system_y": 12.15625,
+      "system_z": 24.53125,
+      "terraforming_state": "Not terraformable",
+      "type": "Planet",
+      "updated_at": "2026-12-26T11:48:23Z"
+    },
+    {
+      "arg_of_periapsis": 193.92727,
+      "ascending_node": 44.748138,
+      "atmosphere": "Thin Neon-rich",
+      "atmosphere_composition": [
+        {
+          "name": "Neon",
+          "share": 18.65943
+        },
+        {
+          "name": "Nitrogen",
+          "share": 81.340584
+        }
+      ],
+      "axis_tilt": -0.025026,
+      "body_id": 4,
+      "distance": 95.6069069893096,
+      "distance_to_arrival": 1048.737492,
+      "earth_masses": 0.362535,
+      "estimated_mapping_value": 2221,
+      "estimated_scan_value": 500,
+      "gravity": 0.451769552360559,
+      "id": "144115821617058522",
+      "id64": 144115821617058522,
+      "is_landable": true,
+      "is_main_star": null,
+      "is_rotational_period_tidally_locked": false,
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 19.54719
+        },
+        {
+          "name": "Chromium",
+          "share": 7.117108
+        },
+        {
+          "name": "Germanium",
+          "share": 3.370782
+        },
+        {
+          "name": "Iron",
+          "share": 15.825179
+        },
+        {
+          "name": "Nickel",
+          "share": 11.969502
+        },
+        {
+          "name": "Phosphorus",
+          "share": 12.514448
+        },
+        {
+          "name": "Selenium",
+          "share": 3.638142
+        },
+        {
+          "name": "Sulphur",
+          "share": 23.245659
+        },
+        {
+          "name": "Tellurium",
+          "share": 0.873039
+        },
+        {
+          "name": "Tin",
+          "share": 1.029984
+        },
+        {
+          "name": "Tungsten",
+          "share": 0.868961
+        }
+      ],
+      "mean_anomaly": 185.952558,
+      "name": "Wolf 1022 4",
+      "orbital_eccentricity": 0.000302,
+      "orbital_inclination": 0.002782,
+      "orbital_period": 1572.9206993624,
+      "orbital_synchronicity": 1571.74934660993,
+      "parents": [
+        {
+          "id64": 633541202650,
+          "subtype": "K (Yellow-Orange) Star",
+          "type": "Star"
+        }
+      ],
+      "radius": 5710.881,
+      "rotational_period": 1.17135275246528,
+      "semi_major_axis": 2.10102705574407,
+      "signal_count": 37,
+      "signals": [
+        {
+          "count": 35,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-10-02T14:27:15Z",
+      "solid_composition": [
+        {
+          "name": "Ice",
+          "share": 68.7723
+        },
+        {
+          "name": "Metal",
+          "share": 10.0543
+        },
+        {
+          "name": "Rock",
+          "share": 21.1734
+        }
+      ],
+      "subtype": "Icy body",
+      "surface_pressure": 0.0123468534122872,
+      "surface_temperature": 70.019402,
+      "synthesis_recipes": [
+        {
+          "level": "Basic",
+          "name": "AX Remote Flak Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Configurable Explosive Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Configurable Small Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Explosive Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Large Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "Life Support"
+        },
+        {
+          "level": "Basic",
+          "name": "Limpets"
+        },
+        {
+          "level": "Basic",
+          "name": "Small Calibre Munitions"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Ammo"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Refuel"
+        },
+        {
+          "level": "Basic",
+          "name": "SRV Repair"
+        },
+        {
+          "level": "Basic",
+          "name": "Sub-Surface Displacement Munitions"
+        }
+      ],
+      "system_controlling_power": "Archon Delaine",
+      "system_id64": 633541202650,
+      "system_name": "Wolf 1022",
+      "system_power_state": "Fortified",
+      "system_region": "Inner Orion Spur",
+      "system_x": -64.625,
+      "system_y": -64.15625,
+      "system_z": 29.125,
+      "terraforming_state": "Not terraformable",
+      "type": "Planet",
+      "updated_at": "2026-10-02T14:27:15Z",
+      "volcanism_type": "No volcanism"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "signal": [
+          {
+            "direction": "desc",
+            "name": "Planetary Mining Location"
+          }
+        ]
+      },
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "F8BF6958-020D-11F2-8256-D98E4BA12327",
+  "size": 3
+}

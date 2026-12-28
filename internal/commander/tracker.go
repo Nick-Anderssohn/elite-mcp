@@ -438,8 +438,9 @@ func engineeringInputsOf(r reading, whose WhoseShip, ship ShipIdentity, l Loadou
 	}
 }
 
-// Cargo answers what the ship's hold holds, how much room is left in it,
-// how much of it is stolen, and the player's legal state. It needs a login,
+// Cargo answers which ship the player flies, what its hold holds, how much
+// room is left in it, how much of it is stolen, and the player's legal state,
+// the ship and its hold from one snapshot. It needs a login,
 // the ship and the loadout of the current ship, because the hold's size is
 // on the loadout line, which after a login on foot is in an older file. It
 // reads Status.json, for the legal state, and Cargo.json.
@@ -454,6 +455,7 @@ func (t *Tracker) Cargo(ctx context.Context) (CargoView, error) {
 			meta.Warnings = append(meta.Warnings, w...)
 			return CargoView{
 				Meta:       meta,
+				Ship:       r.state.Ship(),
 				Cargo:      r.cargo,
 				Capacity:   capacity,
 				RoomT:      roomIn(r.cargo, capacity),

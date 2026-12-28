@@ -1,5 +1,7 @@
 package search
 
+import "slices"
+
 // StationService is a service a station offers.
 type StationService string
 
@@ -294,21 +296,502 @@ func AllPadSizes() []PadSize {
 	return []PadSize{PadSmall, PadMedium, PadLarge, PadUnknown}
 }
 
-// StationSort is the order of a station search's results.
+// StationSort is what a station search can be sorted by. The list is the station
+// search's own, as SystemOrder is the system search's: an order added here
+// touches no other search. A name ends with its unit where the figure has one;
+// a name that starts with body_ is of the body a station on a surface stands
+// on, and one that starts with system_ of the station's system.
 type StationSort string
 
-// The station sorts, in the order AllStationSorts returns them.
+// The orders of a station search: by distance, by the two figures of a market
+// part, then the rest by name.
 const (
-	SortDistance StationSort = "distance" // nearest first
-	// SortPrice is the best price first: cheapest when buying, best-paying
-	// when selling. Only a query with a market part may use it.
+	SortDistance StationSort = "distance"
+	// SortPrice is the price of the query's commodity on the side of its market
+	// part. It alone but distance has a direction of its own, best first:
+	// cheapest when buying, best-paying when selling.
 	SortPrice StationSort = "price"
+	// SortQuantity is the supply of the query's commodity when buying, and the
+	// demand when selling (MarketOffer.For).
+	SortQuantity StationSort = "quantity"
+
+	StationSortAllegiance                  StationSort = "allegiance"
+	StationSortArrivalLS                   StationSort = "arrival_ls"
+	StationSortBodyGravity                 StationSort = "body_gravity_g" // in Earth gravities
+	StationSortBodySubtype                 StationSort = "body_subtype"
+	StationSortBodyType                    StationSort = "body_type"
+	StationSortCarrierDockingAccess        StationSort = "carrier_docking_access"
+	StationSortCarrierName                 StationSort = "carrier_name"
+	StationSortControllingFaction          StationSort = "controlling_faction"
+	StationSortControllingFactionInfluence StationSort = "controlling_faction_influence_percent"
+	StationSortControllingFactionState     StationSort = "controlling_faction_state"
+	StationSortEconomyShare                StationSort = "economy_share" // of the economy the order names
+	StationSortGovernment                  StationSort = "government"
+	StationSortLargePads                   StationSort = "large_pads"
+	StationSortMarketUpdatedAt             StationSort = "market_updated_at"
+	StationSortMaterialTrader              StationSort = "material_trader"
+	StationSortMediumPads                  StationSort = "medium_pads"
+	StationSortName                        StationSort = "name"
+	StationSortOutfittingUpdatedAt         StationSort = "outfitting_updated_at"
+	StationSortPrimaryEconomy              StationSort = "primary_economy"
+	StationSortRealName                    StationSort = "real_name"
+	StationSortSecondaryEconomy            StationSort = "secondary_economy"
+	StationSortShipyardUpdatedAt           StationSort = "shipyard_updated_at"
+	StationSortSmallPads                   StationSort = "small_pads"
+	StationSortState                       StationSort = "station_state"
+	StationSortSystem                      StationSort = "system"
+	StationSortSystemControllingPower      StationSort = "system_controlling_power"
+	StationSortSystemPopulation            StationSort = "system_population"
+	StationSortSystemPowerState            StationSort = "system_power_state"
+	StationSortSystemPowers                StationSort = "system_powers" // the lowest of the Powers ascending, the highest descending
+	StationSortSystemPrimaryEconomy        StationSort = "system_primary_economy"
+	StationSortSystemRegion                StationSort = "system_region"
+	StationSortSystemSecondaryEconomy      StationSort = "system_secondary_economy"
+	StationSortTechnologyBroker            StationSort = "technology_broker"
+	StationSortTrending24h                 StationSort = StationSort(FigureTrending24h)
+	StationSortType                        StationSort = "type"
+	StationSortUpdatedAt                   StationSort = "updated_at"
+	StationSortVisits12h                   StationSort = StationSort(FigureVisits12h)
+	StationSortVisits24h                   StationSort = StationSort(FigureVisits24h)
+	StationSortVisits30d                   StationSort = StationSort(FigureVisits30d)
+	StationSortVisits6h                    StationSort = StationSort(FigureVisits6h)
+	StationSortVisits7d                    StationSort = StationSort(FigureVisits7d)
+	StationSortVisitsAllTime               StationSort = StationSort(FigureVisitsAllTime)
 )
 
-// AllStationSorts returns every StationSort in a fixed order. Each call
-// returns a new slice.
+// AllStationSorts returns every StationSort in a fixed order: distance, then
+// price and quantity, which need a market part (see NeedsMarket), then the rest
+// by name. Each call returns a new slice.
 func AllStationSorts() []StationSort {
-	return []StationSort{SortDistance, SortPrice}
+	return []StationSort{
+		SortDistance,
+		SortPrice,
+		SortQuantity,
+		StationSortAllegiance,
+		StationSortArrivalLS,
+		StationSortBodyGravity,
+		StationSortBodySubtype,
+		StationSortBodyType,
+		StationSortCarrierDockingAccess,
+		StationSortCarrierName,
+		StationSortControllingFaction,
+		StationSortControllingFactionInfluence,
+		StationSortControllingFactionState,
+		StationSortEconomyShare,
+		StationSortGovernment,
+		StationSortLargePads,
+		StationSortMarketUpdatedAt,
+		StationSortMaterialTrader,
+		StationSortMediumPads,
+		StationSortName,
+		StationSortOutfittingUpdatedAt,
+		StationSortPrimaryEconomy,
+		StationSortRealName,
+		StationSortSecondaryEconomy,
+		StationSortShipyardUpdatedAt,
+		StationSortSmallPads,
+		StationSortState,
+		StationSortSystem,
+		StationSortSystemControllingPower,
+		StationSortSystemPopulation,
+		StationSortSystemPowerState,
+		StationSortSystemPowers,
+		StationSortSystemPrimaryEconomy,
+		StationSortSystemRegion,
+		StationSortSystemSecondaryEconomy,
+		StationSortTechnologyBroker,
+		StationSortTrending24h,
+		StationSortType,
+		StationSortUpdatedAt,
+		StationSortVisits12h,
+		StationSortVisits24h,
+		StationSortVisits30d,
+		StationSortVisits6h,
+		StationSortVisits7d,
+		StationSortVisitsAllTime,
+	}
+}
+
+// NeedsMarket reports whether only a query with a market part can be sorted by
+// s, since s is a figure of the commodity it names. It is the one place the
+// rule is written.
+func (s StationSort) NeedsMarket() bool { return s == SortPrice || s == SortQuantity }
+
+// StationSortsFor returns the orders a station query can be sorted by, in the
+// order of AllStationSorts: every one with a market part, and without one
+// those that need none (see NeedsMarket). Normalize refuses any other, and a
+// tool lists what it takes from here. Each call returns a new slice.
+func StationSortsFor(market bool) []StationSort {
+	return slices.DeleteFunc(AllStationSorts(), func(s StationSort) bool { return s.NeedsMarket() && !market })
+}
+
+// NameVocabulary returns the open vocabulary of the names one of which s takes
+// (SortOrder.Name), and "" for an order that takes none. It is the one place
+// that says which orders of a station search take a name.
+func (s StationSort) NameVocabulary() OpenVocabulary {
+	if s == StationSortEconomyShare {
+		return VocabEconomy
+	}
+	return ""
+}
+
+// VisitFigure is a figure the source gives of the visits to a station: how many
+// there were in a stretch of time, or how they trend. The source does not say
+// what it counts as a visit. Each is also an order of a station search.
+type VisitFigure string
+
+// The visit figures, in the order AllVisitFigures returns them.
+const (
+	FigureVisits6h      VisitFigure = "visits_6h"
+	FigureVisits12h     VisitFigure = "visits_12h"
+	FigureVisits24h     VisitFigure = "visits_24h"
+	FigureVisits7d      VisitFigure = "visits_7d"
+	FigureVisits30d     VisitFigure = "visits_30d"
+	FigureVisitsAllTime VisitFigure = "visits_all_time"
+	FigureTrending24h   VisitFigure = "trending_24h"
+)
+
+// AllVisitFigures returns every VisitFigure in a fixed order. Each call returns
+// a new slice.
+func AllVisitFigures() []VisitFigure {
+	return []VisitFigure{
+		FigureVisits6h, FigureVisits12h, FigureVisits24h, FigureVisits7d,
+		FigureVisits30d, FigureVisitsAllTime, FigureTrending24h,
+	}
+}
+
+// IsCount reports whether f counts visits, and so is a whole number:
+// every figure but trending_24h.
+func (f VisitFigure) IsCount() bool { return f != FigureTrending24h }
+
+// SortDirection is which way an order runs. It means the same in every search
+// that takes one.
+type SortDirection string
+
+// The directions, in the order AllSortDirections returns them.
+const (
+	SortAscending  SortDirection = "ascending"  // the lowest number, the earliest time or the first word first
+	SortDescending SortDirection = "descending" // the highest, the latest or the last first
+)
+
+// AllSortDirections returns every SortDirection in a fixed order. Each call
+// returns a new slice.
+func AllSortDirections() []SortDirection {
+	return []SortDirection{SortAscending, SortDescending}
+}
+
+// SystemOrder is what a system search can be sorted by. The list is the system
+// search's own: another kind of search has another, with names of its own, so
+// one added there touches nothing here. A name that is also a property of a
+// row sorts by that property, and a name ends with its unit where the figure
+// has one.
+type SystemOrder string
+
+// The orders of a system search: by distance, then the rest by name.
+const (
+	SystemOrderDistance                 SystemOrder = "distance"
+	SystemOrderAllegiance               SystemOrder = "allegiance"
+	SystemOrderBodyCount                SystemOrder = "body_count"
+	SystemOrderControllingFaction       SystemOrder = "controlling_faction"
+	SystemOrderControllingFactionState  SystemOrder = "controlling_faction_state"
+	SystemOrderControllingPower         SystemOrder = "controlling_power"
+	SystemOrderEstimatedMappingValue    SystemOrder = "estimated_mapping_value_cr"
+	SystemOrderEstimatedScanValue       SystemOrder = "estimated_scan_value_cr"
+	SystemOrderGovernment               SystemOrder = "government"
+	SystemOrderLandmarkValue            SystemOrder = "landmark_value_cr"
+	SystemOrderName                     SystemOrder = "name"
+	SystemOrderNearestPopulatedDistance SystemOrder = "nearest_populated_distance_ly"
+	SystemOrderPopulation               SystemOrder = "population"
+	SystemOrderPowerControlPercent      SystemOrder = "power_control_percent"
+	SystemOrderPowerReinforcement       SystemOrder = "power_reinforcement"
+	SystemOrderPowerState               SystemOrder = "power_state"
+	SystemOrderPowerUndermining         SystemOrder = "power_undermining"
+	SystemOrderPowers                   SystemOrder = "powers"
+	SystemOrderPrimaryEconomy           SystemOrder = "primary_economy"
+	SystemOrderRegion                   SystemOrder = "region"
+	SystemOrderSecondaryEconomy         SystemOrder = "secondary_economy"
+	SystemOrderSecurity                 SystemOrder = "security"
+	SystemOrderUpdatedAt                SystemOrder = "updated_at"
+	SystemOrderX                        SystemOrder = "x_ly"
+	SystemOrderY                        SystemOrder = "y_ly"
+	SystemOrderZ                        SystemOrder = "z_ly"
+)
+
+// AllSystemOrders returns every SystemOrder in a fixed order: distance, the one
+// a search has when it names none, then the rest by name. Each call returns a
+// new slice.
+func AllSystemOrders() []SystemOrder {
+	return []SystemOrder{
+		SystemOrderDistance,
+		SystemOrderAllegiance,
+		SystemOrderBodyCount,
+		SystemOrderControllingFaction,
+		SystemOrderControllingFactionState,
+		SystemOrderControllingPower,
+		SystemOrderEstimatedMappingValue,
+		SystemOrderEstimatedScanValue,
+		SystemOrderGovernment,
+		SystemOrderLandmarkValue,
+		SystemOrderName,
+		SystemOrderNearestPopulatedDistance,
+		SystemOrderPopulation,
+		SystemOrderPowerControlPercent,
+		SystemOrderPowerReinforcement,
+		SystemOrderPowerState,
+		SystemOrderPowerUndermining,
+		SystemOrderPowers,
+		SystemOrderPrimaryEconomy,
+		SystemOrderRegion,
+		SystemOrderSecondaryEconomy,
+		SystemOrderSecurity,
+		SystemOrderUpdatedAt,
+		SystemOrderX,
+		SystemOrderY,
+		SystemOrderZ,
+	}
+}
+
+// BodyOrder is what a body search can be sorted by. The list is the body
+// search's own, as SystemOrder is the system search's. A name ends with its
+// unit where the figure has one; one that starts with system_ is of the body's
+// system, one that starts with ring_ or belt_ of its rings or belts.
+type BodyOrder string
+
+// The orders of a body search: by distance, then the rest by name.
+const (
+	BodyOrderDistance               BodyOrder = "distance"
+	BodyOrderAge                    BodyOrder = "age_million_years"
+	BodyOrderArgOfPeriapsis         BodyOrder = "arg_of_periapsis_deg"
+	BodyOrderArrival                BodyOrder = "arrival_ls"
+	BodyOrderAscendingNode          BodyOrder = "ascending_node_deg"
+	BodyOrderAtmosphere             BodyOrder = "atmosphere"
+	BodyOrderAtmospherePercent      BodyOrder = "atmosphere_percent" // of the gas the order names
+	BodyOrderAxisTilt               BodyOrder = "axis_tilt_deg"
+	BodyOrderBeltInnerRadius        BodyOrder = "belt_inner_radius_km"
+	BodyOrderBeltOuterRadius        BodyOrder = "belt_outer_radius_km"
+	BodyOrderEarthMasses            BodyOrder = "earth_masses"
+	BodyOrderEstimatedMappingValue  BodyOrder = "estimated_mapping_value_cr"
+	BodyOrderEstimatedScanValue     BodyOrder = "estimated_scan_value_cr"
+	BodyOrderGravity                BodyOrder = "gravity_g" // in Earth gravities
+	BodyOrderLandmarkValue          BodyOrder = "landmark_value_cr"
+	BodyOrderLuminosityClass        BodyOrder = "luminosity_class"
+	BodyOrderMaterialPercent        BodyOrder = "material_percent" // of the raw material the order names
+	BodyOrderMeanAnomaly            BodyOrder = "mean_anomaly_deg"
+	BodyOrderName                   BodyOrder = "name"
+	BodyOrderOrbitalEccentricity    BodyOrder = "orbital_eccentricity"
+	BodyOrderOrbitalInclination     BodyOrder = "orbital_inclination_deg"
+	BodyOrderOrbitalPeriod          BodyOrder = "orbital_period_days"
+	BodyOrderOrbitalSynchronicity   BodyOrder = "orbital_synchronicity_days" // the difference between the orbital and the rotational period
+	BodyOrderRadius                 BodyOrder = "radius_km"
+	BodyOrderReserveLevel           BodyOrder = "reserve_level"
+	BodyOrderRingHotspots           BodyOrder = "ring_hotspots" // of the mineral the order names, in one ring
+	BodyOrderRingInnerRadius        BodyOrder = "ring_inner_radius_km"
+	BodyOrderRingOuterRadius        BodyOrder = "ring_outer_radius_km"
+	BodyOrderRotationalPeriod       BodyOrder = "rotational_period_days"
+	BodyOrderSemiMajorAxis          BodyOrder = "semi_major_axis_au"
+	BodyOrderSignalCount            BodyOrder = "signal_count"    // of every kind, those the domain does not know among them
+	BodyOrderSignalsOfKind          BodyOrder = "signals_of_kind" // of the kind of surface signal the order names
+	BodyOrderSignalsUpdatedAt       BodyOrder = "signals_updated_at"
+	BodyOrderSolarMasses            BodyOrder = "solar_masses"
+	BodyOrderSolarRadius            BodyOrder = "solar_radius"
+	BodyOrderSolidPercent           BodyOrder = "solid_percent" // of the part of the solid body the order names
+	BodyOrderSpectralClass          BodyOrder = "spectral_class"
+	BodyOrderSubtype                BodyOrder = "subtype"
+	BodyOrderSurfacePressure        BodyOrder = "surface_pressure_atm"
+	BodyOrderSurfaceTemperature     BodyOrder = "surface_temperature_k"
+	BodyOrderSystem                 BodyOrder = "system"
+	BodyOrderSystemControllingPower BodyOrder = "system_controlling_power"
+	BodyOrderSystemPowerState       BodyOrder = "system_power_state"
+	BodyOrderSystemRegion           BodyOrder = "system_region"
+	BodyOrderSystemX                BodyOrder = "system_x_ly"
+	BodyOrderSystemY                BodyOrder = "system_y_ly"
+	BodyOrderSystemZ                BodyOrder = "system_z_ly"
+	BodyOrderTerraformingState      BodyOrder = "terraforming_state"
+	BodyOrderType                   BodyOrder = "type"
+	BodyOrderUpdatedAt              BodyOrder = "updated_at"
+	BodyOrderVolcanism              BodyOrder = "volcanism"
+)
+
+// AllBodyOrders returns every BodyOrder in a fixed order: distance, the one a
+// search has when it names none, then the rest by name. Each call returns a new
+// slice.
+func AllBodyOrders() []BodyOrder {
+	return []BodyOrder{
+		BodyOrderDistance,
+		BodyOrderAge,
+		BodyOrderArgOfPeriapsis,
+		BodyOrderArrival,
+		BodyOrderAscendingNode,
+		BodyOrderAtmosphere,
+		BodyOrderAtmospherePercent,
+		BodyOrderAxisTilt,
+		BodyOrderBeltInnerRadius,
+		BodyOrderBeltOuterRadius,
+		BodyOrderEarthMasses,
+		BodyOrderEstimatedMappingValue,
+		BodyOrderEstimatedScanValue,
+		BodyOrderGravity,
+		BodyOrderLandmarkValue,
+		BodyOrderLuminosityClass,
+		BodyOrderMaterialPercent,
+		BodyOrderMeanAnomaly,
+		BodyOrderName,
+		BodyOrderOrbitalEccentricity,
+		BodyOrderOrbitalInclination,
+		BodyOrderOrbitalPeriod,
+		BodyOrderOrbitalSynchronicity,
+		BodyOrderRadius,
+		BodyOrderReserveLevel,
+		BodyOrderRingHotspots,
+		BodyOrderRingInnerRadius,
+		BodyOrderRingOuterRadius,
+		BodyOrderRotationalPeriod,
+		BodyOrderSemiMajorAxis,
+		BodyOrderSignalCount,
+		BodyOrderSignalsOfKind,
+		BodyOrderSignalsUpdatedAt,
+		BodyOrderSolarMasses,
+		BodyOrderSolarRadius,
+		BodyOrderSolidPercent,
+		BodyOrderSpectralClass,
+		BodyOrderSubtype,
+		BodyOrderSurfacePressure,
+		BodyOrderSurfaceTemperature,
+		BodyOrderSystem,
+		BodyOrderSystemControllingPower,
+		BodyOrderSystemPowerState,
+		BodyOrderSystemRegion,
+		BodyOrderSystemX,
+		BodyOrderSystemY,
+		BodyOrderSystemZ,
+		BodyOrderTerraformingState,
+		BodyOrderType,
+		BodyOrderUpdatedAt,
+		BodyOrderVolcanism,
+	}
+}
+
+// NameVocabulary returns the open vocabulary of the names one of which o takes
+// (SortOrder.Name), and "" for an order that takes none. It is the one place
+// that says which orders of a body search take a name.
+func (o BodyOrder) NameVocabulary() OpenVocabulary {
+	switch o {
+	case BodyOrderMaterialPercent:
+		return VocabMaterial
+	case BodyOrderAtmospherePercent:
+		return VocabAtmosphereGas
+	case BodyOrderSolidPercent:
+		return VocabSolidPart
+	case BodyOrderSignalsOfKind:
+		return VocabSurfaceSignal
+	case BodyOrderRingHotspots:
+		return VocabRingHotspot
+	}
+	return ""
+}
+
+// isShare reports whether o is by a share, which a source may order by a
+// rounded value (see ShareAllowance).
+func (o BodyOrder) isShare() bool {
+	return o == BodyOrderMaterialPercent || o == BodyOrderAtmospherePercent || o == BodyOrderSolidPercent
+}
+
+// StarOrder is what a star search can be sorted by. A star is a body, and each
+// name here means what it means in BodyOrder, but the list is the star search's
+// own and is written out: an order added for bodies is not offered for stars,
+// which have no gravity, surface, materials or surface signals.
+type StarOrder string
+
+// The orders of a star search: by distance, then the rest by name.
+const (
+	StarOrderDistance               StarOrder = "distance"
+	StarOrderAge                    StarOrder = "age_million_years"
+	StarOrderArgOfPeriapsis         StarOrder = "arg_of_periapsis_deg"
+	StarOrderArrival                StarOrder = "arrival_ls"
+	StarOrderAscendingNode          StarOrder = "ascending_node_deg"
+	StarOrderAxisTilt               StarOrder = "axis_tilt_deg"
+	StarOrderBeltInnerRadius        StarOrder = "belt_inner_radius_km"
+	StarOrderBeltOuterRadius        StarOrder = "belt_outer_radius_km"
+	StarOrderEstimatedMappingValue  StarOrder = "estimated_mapping_value_cr"
+	StarOrderEstimatedScanValue     StarOrder = "estimated_scan_value_cr"
+	StarOrderLuminosityClass        StarOrder = "luminosity_class"
+	StarOrderMeanAnomaly            StarOrder = "mean_anomaly_deg"
+	StarOrderName                   StarOrder = "name"
+	StarOrderOrbitalEccentricity    StarOrder = "orbital_eccentricity"
+	StarOrderOrbitalInclination     StarOrder = "orbital_inclination_deg"
+	StarOrderOrbitalPeriod          StarOrder = "orbital_period_days"
+	StarOrderOrbitalSynchronicity   StarOrder = "orbital_synchronicity_days" // the difference between the orbital and the rotational period
+	StarOrderRingHotspots           StarOrder = "ring_hotspots"              // of the mineral the order names, in one ring
+	StarOrderRingInnerRadius        StarOrder = "ring_inner_radius_km"
+	StarOrderRingOuterRadius        StarOrder = "ring_outer_radius_km"
+	StarOrderRotationalPeriod       StarOrder = "rotational_period_days"
+	StarOrderSemiMajorAxis          StarOrder = "semi_major_axis_au"
+	StarOrderSolarMasses            StarOrder = "solar_masses"
+	StarOrderSolarRadius            StarOrder = "solar_radius"
+	StarOrderSpectralClass          StarOrder = "spectral_class"
+	StarOrderSubtype                StarOrder = "subtype"
+	StarOrderSurfaceTemperature     StarOrder = "surface_temperature_k"
+	StarOrderSystem                 StarOrder = "system"
+	StarOrderSystemControllingPower StarOrder = "system_controlling_power"
+	StarOrderSystemPowerState       StarOrder = "system_power_state"
+	StarOrderSystemRegion           StarOrder = "system_region"
+	StarOrderSystemX                StarOrder = "system_x_ly"
+	StarOrderSystemY                StarOrder = "system_y_ly"
+	StarOrderSystemZ                StarOrder = "system_z_ly"
+	StarOrderUpdatedAt              StarOrder = "updated_at"
+)
+
+// AllStarOrders returns every StarOrder in a fixed order: distance, the one a
+// search has when it names none, then the rest by name. Each call returns a new
+// slice.
+func AllStarOrders() []StarOrder {
+	return []StarOrder{
+		StarOrderDistance,
+		StarOrderAge,
+		StarOrderArgOfPeriapsis,
+		StarOrderArrival,
+		StarOrderAscendingNode,
+		StarOrderAxisTilt,
+		StarOrderBeltInnerRadius,
+		StarOrderBeltOuterRadius,
+		StarOrderEstimatedMappingValue,
+		StarOrderEstimatedScanValue,
+		StarOrderLuminosityClass,
+		StarOrderMeanAnomaly,
+		StarOrderName,
+		StarOrderOrbitalEccentricity,
+		StarOrderOrbitalInclination,
+		StarOrderOrbitalPeriod,
+		StarOrderOrbitalSynchronicity,
+		StarOrderRingHotspots,
+		StarOrderRingInnerRadius,
+		StarOrderRingOuterRadius,
+		StarOrderRotationalPeriod,
+		StarOrderSemiMajorAxis,
+		StarOrderSolarMasses,
+		StarOrderSolarRadius,
+		StarOrderSpectralClass,
+		StarOrderSubtype,
+		StarOrderSurfaceTemperature,
+		StarOrderSystem,
+		StarOrderSystemControllingPower,
+		StarOrderSystemPowerState,
+		StarOrderSystemRegion,
+		StarOrderSystemX,
+		StarOrderSystemY,
+		StarOrderSystemZ,
+		StarOrderUpdatedAt,
+	}
+}
+
+// NameVocabulary returns the open vocabulary of the names one of which o takes
+// (SortOrder.Name), and "" for an order that takes none. It is the one place
+// that says which orders of a star search take a name.
+func (o StarOrder) NameVocabulary() OpenVocabulary {
+	if o == StarOrderRingHotspots {
+		return VocabRingHotspot
+	}
+	return ""
 }
 
 // TradeSide is the side of a trade the player takes.
@@ -654,6 +1137,22 @@ const (
 	// alone, such as M, names only the few stars the source has no digit for.
 	VocabSpectralClass   OpenVocabulary = "spectral class"
 	VocabLuminosityClass OpenVocabulary = "luminosity class"
+	// VocabEconomy is an economy a station has a share of, such as Refinery:
+	// the name an order by economy_share takes. It is not the closed set
+	// Economy, which is a system's primary economy.
+	VocabEconomy OpenVocabulary = "economy"
+	// VocabAtmosphereGas is a gas an atmosphere is made of, such as Carbon
+	// dioxide: the name an order by atmosphere_percent takes. It is not
+	// VocabAtmosphere, whose names are of whole atmospheres.
+	VocabAtmosphereGas OpenVocabulary = "gas of an atmosphere"
+	// VocabSolidPart is what a solid body is made of, such as Rock: the name an
+	// order by solid_percent takes.
+	VocabSolidPart OpenVocabulary = "part of a solid body"
+	// VocabSurfaceSignal is a kind of surface signal, such as Planetary Mining
+	// Location: the name an order by signals_of_kind takes. It holds every kind
+	// the source has, those the closed set BodySignal lacks among them, and no
+	// mineral of a ring's hotspots.
+	VocabSurfaceSignal OpenVocabulary = "kind of surface signal"
 
 	// VocabStation is a station's name. It has no whole list behind it: that
 	// list would hold every station, so Source.Names does not answer for it.

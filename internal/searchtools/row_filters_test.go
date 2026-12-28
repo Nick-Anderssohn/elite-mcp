@@ -149,14 +149,14 @@ var rowFilterSearches = []rowFilterSearch{
 		refusals: stationRefusals(),
 		hints:    stationHints(),
 		texts:    map[string]string{"station_name": stationNameText, "allegiance": stationAllegianceText, "body_name": stationBodyText},
-		says:     []string{"nearest first, a station by its name, or the stations on a given body's surface. "},
+		says:     []string{"nearest first or in another order, such as by the visits Spansh counts, a station by its name, or the stations on a given body's surface. "},
 	},
 	{
 		tool: findCommodityMarkets,
 		last: lastStationQuery,
 		queries: []rowFilterQuery{
 			{"the_most_to_pay", map[string]any{"max_price_cr": 51000, "min_quantity": 10000, "sort_by": "distance"}, marketPage,
-				search.StationQuery{Sort: search.SortDistance,
+				search.StationQuery{Sort: search.SortOrder[search.StationSort]{By: search.SortDistance},
 					Market: &search.MarketFilter{Commodity: "Tritium", Side: search.SideBuy, MinQuantity: 10000, MaxPrice: intPtr(51000)}}},
 			{"the_least_to_be_paid", map[string]any{"intent": "sell", "min_price_cr": 1}, marketPage,
 				search.StationQuery{Market: &search.MarketFilter{Commodity: "Tritium", Side: search.SideSell, MinPrice: intPtr(1)}}},
@@ -204,9 +204,9 @@ var rowFilterSearches = []rowFilterSearch{
 				"where max_price_cr is the limit. No limit when absent.",
 		},
 		says: []string{
-			"With rare_goods true, the search is instead for the stations that rare goods come from, nearest first: " +
+			"With rare_goods true, the search is instead for the stations that rare goods come from, nearest first by default: " +
 				"each row lists in home_rare_goods the rare goods that come from the station and meet the search, each with the price ",
-			"commodity, min_quantity and max_price_cr then narrow the goods; intent sell, min_price_cr and sort_by price are refused. ",
+			"commodity, min_quantity and max_price_cr then narrow the goods; intent sell, min_price_cr, sort_by price and sort_by quantity are refused. ",
 			"Left out, max_age_days is 3, and 30 with rare_goods. ",
 		},
 	},
@@ -329,7 +329,7 @@ var rowFilterSearches = []rowFilterSearch{
 				"Each is matched against Spansh's luminosity classes, " + classRead,
 		},
 		says: []string{"star_name finds one star by its name, and spectral_class and luminosity_class narrow the search to a star's exact class, as a row gives it. " +
-			"Rings and ring hotspots are not searched here"},
+			"find_stars has no filter on rings or ring hotspots, and no row shows them: find_bodies filters on them"},
 	},
 	{
 		tool: findSystems,

@@ -25,16 +25,17 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 200 calls.
+// and lookups it caches are fetched once. The suite makes about 230 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
-// for 4; the search of TestLiveCarrierDockingAccess asks for 25; and the
-// search for every faction of Sol, the search that looks for a faction's name
-// as typed when the name lookup does not offer it, and the two station market
-// searches of TestLiveStationMarket ask for 1. Later cycles add their live
-// tests here and use liveClient, liveUserAgent and liveBaseURL rather than
-// their own.
+// for 4; the search of TestLiveCarrierDockingAccess and the first of
+// TestLiveSortedSystems, by a number, ask for 25, and so do the seven of
+// TestLiveSortedBodies, six for bodies and one for stars; and the search for
+// every faction of Sol, the search that looks for a faction's name as typed
+// when the name lookup does not offer it, and the two station market searches
+// of TestLiveStationMarket ask for 1. Later cycles add their live tests here
+// and use liveClient, liveUserAgent and liveBaseURL rather than their own.
 //
 // If Spansh answers differently from the verified research, a live test
 // fails. Do not change a filter shape, a verification rule or a golden file
@@ -383,7 +384,10 @@ func TestLiveShipAndModuleSearches(t *testing.T) {
 // under any name among them, is seen here before the genera text's sentence
 // on Radicoida turns false. The type list must hold every body type's name,
 // and one it holds that the mapping lacks is logged; the two class lists must
-// hold the classes the recorded search asks for.
+// hold the classes the recorded search asks for. The list of the gases of an
+// atmosphere must hold Carbon dioxide, which a recorded search is sorted by, and
+// that of the parts of a solid body exactly Ice, Metal and Rock, the names a
+// model is given for that order.
 func TestLiveBodyLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	check := func(field listField, want []string) []string {
@@ -413,6 +417,13 @@ func TestLiveBodyLists(t *testing.T) {
 	}
 	check(fieldSpectralClass, []string{"M4", "M5"})
 	check(fieldLuminosityClass, []string{"V", "Va"})
+	check(fieldAtmosphereComposition, []string{"Carbon dioxide"})
+	solids := []string{"Ice", "Metal", "Rock"}
+	for _, v := range check(fieldSolidComposition, solids) {
+		if !slices.Contains(solids, v) {
+			t.Errorf("solid_composition: %q is new, and the text of sort_name gives three names", v)
+		}
+	}
 	powers, err := c.Names(ctx, search.VocabPower)
 	if err != nil {
 		t.Fatalf("%s: %v", search.VocabPower, err)
@@ -1163,7 +1174,7 @@ func TestLiveRareGoods(t *testing.T) {
 	t.Run("BuyLavianBrandy", func(t *testing.T) {
 		_, svc, ctx := liveClient(t)
 		page, err := svc.Stations(ctx, search.StationQuery{
-			ReferenceSystem: "Sol", Sort: search.SortDistance, Limit: 3,
+			ReferenceSystem: "Sol", Sort: nearestStations, Limit: 3,
 			Market: &search.MarketFilter{Commodity: "Lavian Brandy", Side: search.SideBuy},
 		})
 		if err != nil {
@@ -1435,4 +1446,179 @@ func TestLiveRowFilters(t *testing.T) {
 				below.Total, above.Total, all.Total)
 		}
 	})
+}
+
+// TestLiveSortableFields compares each recorded list of the fields Spansh can
+// sort a kind of search by with Spansh's of today, in a subtest named for the
+// kind. A field an order uses that is gone fails it: every search by that order
+// is refused. A new field, which needs an order or a reason in
+// docs/features.md, and a field with a reason that is gone are logged.
+func TestLiveSortableFields(t *testing.T) {
+	skipUnlessLive(t)
+	for _, kind := range sortedKinds() {
+		t.Run(kind.list.kind, func(t *testing.T) {
+			c, _, ctx := liveClient(t)
+			today, err := c.sortable(ctx, kind.list)
+			if err != nil {
+				t.Fatal(err)
+			}
+			failures, notes := compareSortable(recordedSortableFields(t, kind.list), today, kind.used())
+			for _, f := range failures {
+				t.Errorf("%s: %s", kind.list, f)
+			}
+			for _, n := range notes {
+				t.Logf("%s: %s", kind.list, n)
+			}
+			t.Logf("%s: %d fields, %d of them used by an order", kind.list, len(today), len(kind.used()))
+		})
+	}
+}
+
+// TestLiveSortedSystems runs a system search from Sol by one order of each kind
+// of value, and by distance, farthest first, against the real Spansh through
+// search.Service: each must pass the service's own check of the order and have a
+// row, and each but the one by distance a row with a value. The first asks for a
+// page of 25, so that systems no Power controls, which have no value and must
+// stand last, can be among its rows. It logs how many rows have a value, and the
+// first and last of them.
+func TestLiveSortedSystems(t *testing.T) {
+	skipUnlessLive(t)
+	byNumber := sortedFromSol(11, search.SystemOrderPowerUndermining, search.SortAscending)
+	byNumber.Limit = 25
+	for _, c := range []struct {
+		name  string
+		query search.SystemQuery
+	}{
+		{"by_a_number", byNumber},
+		{"by_a_word", sortedFromSol(15, search.SystemOrderGovernment, search.SortAscending)},
+		{"by_a_list", sortedFromSol(20, search.SystemOrderPowers, search.SortDescending)},
+		{"by_a_time", sortedFromSol(50, search.SystemOrderUpdatedAt, search.SortDescending)},
+		{"by_distance_farthest_first", sortedFromSol(20, search.SystemOrderDistance, search.SortDescending)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, svc, ctx := liveClient(t)
+			page, err := svc.Systems(ctx, c.query)
+			if err != nil {
+				t.Fatalf("Systems: %v", err)
+			}
+			if len(page.Systems) == 0 {
+				t.Fatal("no rows")
+			}
+			var values []search.SortValue
+			for _, s := range page.Systems {
+				if !s.SortValue.IsNone() {
+					values = append(values, s.SortValue)
+				}
+			}
+			t.Logf("%d of %d (capped %t); from %g ly to %g ly", len(page.Systems), page.Total, page.TotalIsCapped,
+				page.Systems[0].DistanceLY, page.Systems[len(page.Systems)-1].DistanceLY)
+			if c.query.Sort.By == search.SystemOrderDistance {
+				if len(values) != 0 {
+					t.Errorf("%d rows have a value to sort by, want none by distance", len(values))
+				}
+				return
+			}
+			if len(values) == 0 {
+				t.Fatalf("no row has a value for %s", c.query.Sort.By)
+			}
+			t.Logf("%d rows have a value for %s, from %s to %s", len(values), c.query.Sort.By, values[0], values[len(values)-1])
+		})
+	}
+}
+
+// TestLiveSortedStations asks the real Spansh for each recorded search by an
+// order again, on the real clock, through search.Service: each must pass the
+// service's check of its filters, its visit limits and its order, and have a
+// row, the first of them with a value, but for the search by price, which gives
+// none. It logs how many rows have a value, and neither a value nor a name,
+// since a player may have chosen either.
+func TestLiveSortedStations(t *testing.T) {
+	skipUnlessLive(t)
+	for _, c := range sortedStationCases {
+		t.Run(c.golden, func(t *testing.T) {
+			_, svc, ctx := liveClient(t)
+			page, err := svc.Stations(ctx, c.query)
+			if err != nil {
+				t.Fatalf("Stations: %v", err)
+			}
+			if len(page.Stations) == 0 {
+				t.Fatal("no rows")
+			}
+			first := page.Stations[0].SortValue
+			if byPrice := c.query.Sort.By == search.SortPrice; first.IsNone() != byPrice {
+				t.Errorf("the first row has a value to sort by: %t", !first.IsNone())
+			}
+			valued := 0
+			for _, s := range page.Stations {
+				if !s.SortValue.IsNone() {
+					valued++
+				}
+			}
+			t.Logf("%d of %d (capped %t); %d rows have a value for %s", len(page.Stations), page.Total, page.TotalIsCapped, valued, c.query.Sort.By)
+		})
+	}
+}
+
+// TestLiveSortedBodies runs seven searches from Sol within 100 ly by an order,
+// one of each kind of value, with a page of 25, against the real Spansh through
+// search.Service: bodies by a figure of their rings, by an angle, by a word, by a
+// time, by a count of a named entry and, deep in the list, by a share, which
+// Spansh orders rounded; and stars by a count in their rings. Each must pass the
+// service's own check of the order and have rows, the first with a value. It
+// logs how many rows have a value, and the first and last of them.
+func TestLiveSortedBodies(t *testing.T) {
+	skipUnlessLive(t)
+	bodies := func(by search.BodyOrder, d search.SortDirection, name string) func(context.Context, *search.Service) ([]search.SortValue, error) {
+		q := bodiesFromSol(100, 25, bodiesBy(by, d, name))
+		if by == search.BodyOrderMaterialPercent {
+			q.Landable, q.Page = landable(true), 80
+		}
+		return func(ctx context.Context, svc *search.Service) ([]search.SortValue, error) {
+			page, err := svc.Bodies(ctx, q)
+			var values []search.SortValue
+			for _, b := range page.Bodies {
+				values = append(values, b.SortValue)
+			}
+			return values, err
+		}
+	}
+	for _, c := range []struct {
+		name string
+		run  func(context.Context, *search.Service) ([]search.SortValue, error)
+	}{
+		{"bodies_by_ring_inner_radius_km", bodies(search.BodyOrderRingInnerRadius, search.SortAscending, "")},
+		{"bodies_by_axis_tilt_deg", bodies(search.BodyOrderAxisTilt, search.SortAscending, "")},
+		{"bodies_by_volcanism", bodies(search.BodyOrderVolcanism, search.SortAscending, "")},
+		{"bodies_by_signals_updated_at", bodies(search.BodyOrderSignalsUpdatedAt, search.SortDescending, "")},
+		{"bodies_by_signals_of_kind", bodies(search.BodyOrderSignalsOfKind, search.SortDescending, miningLocation)},
+		{"landable_bodies_by_material_percent_page_80", bodies(search.BodyOrderMaterialPercent, search.SortDescending, "Iron")},
+		{"stars_by_ring_hotspots", func(ctx context.Context, svc *search.Service) ([]search.SortValue, error) {
+			q := painiteStars()
+			q.Limit = 25
+			page, err := svc.Stars(ctx, q)
+			var values []search.SortValue
+			for _, s := range page.Stars {
+				values = append(values, s.SortValue)
+			}
+			return values, err
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, svc, ctx := liveClient(t)
+			values, err := c.run(ctx, svc)
+			if err != nil {
+				t.Fatalf("the search: %v", err)
+			}
+			if len(values) == 0 {
+				t.Fatal("no rows")
+			}
+			if values[0].IsNone() {
+				t.Error("the first row has no value to sort by")
+			}
+			valued := slices.DeleteFunc(slices.Clone(values), search.SortValue.IsNone)
+			if len(valued) > 0 {
+				t.Logf("%d rows, %d with a value, from %s to %s", len(values), len(valued), valued[0], valued[len(valued)-1])
+			}
+		})
+	}
 }

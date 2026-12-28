@@ -25,6 +25,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | S9 | Which surface outposts and ports within 60 ly of Sol have a criminal government and data reported since 9 December 2026, and on which body is each? | Station types, the government the game calls Criminal and Spansh Anarchy, the time of a station's record; the body a surface station is on |
 | S10 | Which stations within 20 ly of Colonia can repair my ship? Count a fleet carrier only if anyone may dock at it. | Fleet carriers narrowed by who may dock, every other station kept; the carriers left out, one of unknown access among them, counted; a next page that follows the stations looked at |
 | S11 | Which stations are on the surface of Mercury? | The body a station stands on, its name looked up and matched ignoring case; a surface station's body on its row |
+| S12 | Which stations within 50 ly of Sol were visited most in the last six hours? | A sort by one of Spansh's visit figures, the highest first; what each row was sorted by |
 
 ## `find_commodity_markets`
 
@@ -69,6 +70,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | B6 | Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls? | A ring type with the system's controlling Power |
 | B7 | Which bodies within 50 ly of Sol have Bacterium or Fungoida? | Genera by the names exobiology_log gives, sent under Spansh's own names; two genera meaning either; each row's genera |
 | B8 | What is known of the body Shinrarta Dezhra A 1? | One body by its full name, looked up and matched ignoring case |
+| B9 | Which landable bodies within 50 ly of Sol have the highest share of Polonium? | A sort by the share of a named material, the highest first, with no filter on it; the share each row was sorted by |
 
 ## `find_systems`
 
@@ -90,6 +92,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | Y14 | Which systems within 60 ly of Sol have a criminal government and an extraction or refinery economy? | Government and primary economy together; two economies meaning either; the government the game calls Criminal and Spansh Anarchy |
 | Y15 | In which systems within 60 ly of Sol does one minor faction hold at least 70% of the influence? | The least influence of one faction; the faction that has it on each row |
 | Y16 | Which systems within 50 ly of Sol have a shipyard with a large pad within 100 ls of the arrival star? | A service, a large pad and an arrival distance, all of one and the same station; the nearest such station on each row |
+| Y17 | Which systems within 50 ly of Sol are being undermined the most? | A sort by a Powerplay control figure, the highest first; what each row was sorted by |
 
 ## `find_stars`
 
@@ -98,6 +101,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | T1 | Where is the nearest neutron star to Sol that is the main star of its system? | A kind; the main star only |
 | T2 | Which white dwarfs are within 100 ly of Achenar? | A kind that is many subtypes; a distance limit |
 | T3 | Which systems within 15 ly of Barnard's Star have a main star I can scoop fuel from? | The scoopable kinds; the main star only |
+| T4 | Which are the most massive stars within 100 ly of Sol? | A sort by a figure no other property of a row shows, the highest first; what each row was sorted by |
 
 ## `system_factions`
 
@@ -144,21 +148,21 @@ System names are well-known public systems, used as examples, and the minor fact
 
 | Id | Question | What it exercises |
 |---|---|---|
-| PR1 | How many jumps are left on my plotted route, and which stars on it can I scoop fuel from? | Jumps left from the current system; star classes |
+| PR1 | How many jumps are left on my plotted route, and which stars on it can I scoop fuel from? | Jumps left from the current system, which the answer names; star classes |
 
 ## `materials`
 
 | Id | Question | What it exercises |
 |---|---|---|
 | MA1 | How much Arsenic do I have, and how much more can I hold? | A named material; count, cap and room |
-| MA2 | Which of my materials are at their cap? | The clamp; the cap filter |
+| MA2 | Which of my materials are at their cap? | The clamp; the cap filter; a material whose cap is not known, left out and counted |
 | MA3 | Which grade 5 encoded materials do I have? | Category and grade together |
 
 ## `ship_cargo`
 
 | Id | Question | What it exercises |
 |---|---|---|
-| CG1 | What is in my cargo hold, and how much room is left? | The cargo file; capacity from the loadout |
+| CG1 | What is in my cargo hold, and how much room is left? | The cargo file; capacity from the loadout; the ship whose hold it is, by type and id and never by its name |
 | CG2 | Is any of my cargo stolen, and am I wanted? | Stolen goods; the legal state |
 | CG3 | Am I carrying any Powerplay goods? | A row marked from the bundled Powerplay goods table; the units of such goods |
 
@@ -170,12 +174,13 @@ System names are well-known public systems, used as examples, and the minor fact
 | EN2 | How far am I from rank 5 with Felicity Farseer? | A named engineer in full; rank and the percentage toward the next |
 | EN3 | Where is The Dweller, and how do I unlock them? | The engineers table; an engineer not yet unlocked |
 | EN4 | What raises my rank with Felicity Farseer, and with Domino Green? | What raises a rank, the community's reading; an engineer on foot, for whom it is not known |
+| EN5 | Which engineers can work on my generator, and to what grade? | A word read as one kind of module, Shield Generator, which the answer names; the highest grade each engineer offers on it |
 
 ## `engineering_plan`
 
 | Id | Question | What it exercises |
 |---|---|---|
-| EP1 | What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager? | One entry; a start from a half-finished grade; an effect; the shortfall |
+| EP1 | What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager? | One entry; a start from a half-finished grade; an effect; the shortfall; the ship flown, by type and id and not by its name |
 | EP2 | I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls? | Two entries; totals over a plan; an engineer assumed for each |
 | EP3 | What would it take to engineer a frame shift drive to grade 5 Increased Range with Felicity Farseer? | A kind of module; an engineer named; a rank that rises along the plan, by the third roll of the grade equal to it, and a total that is an estimate |
 | EP4 | What would it take to get the frame shift drive of my ship in storage to grade 5 Increased Range? | A plan for a stored ship named by its id; a start from that ship's half-finished grade |
@@ -186,6 +191,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | Id | Question | What it exercises |
 |---|---|---|
 | TR1 | I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold? | A grade up within a group; a source that cannot give the whole count; another category left out |
+| TR2 | I need 3 more Rhenium. What can I trade for it and still have what my frame shift drive needs for grade 5 Increased Range with Mass Manager? | A trade beside a plan that keeps the one material that could pay: no option, and the count of what the plan alone rules out; the ship the plan is for, by type and id |
 
 ## `synthesis`
 
@@ -226,6 +232,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | Id | Question | What it exercises |
 |---|---|---|
 | SM1 | Do I have a 5A frame shift drive in storage, and where? | A list from an older file; the filters; a station the journal named and one it did not |
+| SM2 | Which A-rated modules do I have in storage? | A filter by rating; a beam laser, whose rating the server does not know, left out and counted |
 
 ## `powerplay_status`
 
@@ -277,7 +284,7 @@ System names are well-known public systems, used as examples, and the minor fact
 
 | Id | Question | What it exercises |
 |---|---|---|
-| EX1 | Which bodies have I sampled or mapped for exobiology, how far did I get with each species, and what have I sold? | Every body sampled, or mapped with genera, in two files, the older found only by the walk, newest first, each with its system, its genera and the genera no analysed species has; each species with its genus, its progress among the five words, its base value, a value in doubt marked and a made-up species with none, and whether it was sold; a death that clears an analysis not sold and keeps its body; one sale of two items, one matched to the older of two analyses of its species, the other to none; a species dropped by the Log of another; a body mapped with no genera left out; the unsold count and base value, with the values not known and in doubt counted |
+| EX1 | Which bodies have I sampled or mapped for exobiology, how far did I get with each species, and what have I sold? | Every body sampled, or mapped with genera, in two files, the older found only by the walk, newest first, each with its system, its genera and the genera no analysed species has; each species with its genus, its progress among the five words, its base value, a value in doubt marked and a made-up species with none, and whether it was sold; a death that clears an analysis not sold and keeps its body, with what the server took out for it counted and the death's time; one sale of two items, one matched to the older of two analyses of its species, the other to none; a species dropped by the Log of another; a body mapped with no genera left out; the unsold count and base value, with the values not known and in doubt counted |
 | EX2 | What exobiology data have I not sold yet, and what is it worth? | A filter by what is not sold: the bodies that hold an analysed species not sold, those species alone, and the same figures |
 | EX3 | What exobiology have I done in Alpha Centauri? | A filter by a system, matched ignoring case: its bodies and their figures, and the sale matched to no analysis, of the whole look-back |
 | EX4 | Have I already analysed anything on Mars, Titan or Pluto? | A check of named bodies, matched ignoring case: the bodies found, newest first, with their figures, and the name of no record as typed |

@@ -58,6 +58,7 @@ func livePlainAnswer() map[string]any {
 func liveRouteAnswer() map[string]any {
 	a := liveAnswer()
 	a["has_route"], a["on_route"], a["jumps_left"], a["stops_total"] = true, true, 2.0, 2.0
+	a["player_system"] = "Orange Example"
 	a["stops"] = []any{
 		map[string]any{"system": "Red Example", "star_class": "M"},
 		map[string]any{"system": "Dwarf Example", "star_class": "DA"},
@@ -464,7 +465,8 @@ func liveMarketRow(change map[string]any) map[string]any {
 // give it: one body named and mapped, with one genus not analysed and one
 // species analysed and not sold, whose value is in doubt; one body no line
 // named, not mapped, with a species dropped; the unsold figures, a sale
-// matched to no analysis, and no_record of a question by names.
+// matched to no analysis, what a death took out, and no_record of a question by
+// names.
 func liveExobiologyAnswer() map[string]any {
 	a := liveAnswer()
 	a["counts_from"], a["counts_from_reason"] = "2026-11-02T09:00:00Z", "look_back_limit"
@@ -482,6 +484,9 @@ func liveExobiologyAnswer() map[string]any {
 	a["unsold"] = map[string]any{"species": 1.0, "base_value_cr": 1000000.0, "values_not_known": 0.0, "values_unsure": 1.0}
 	a["unmatched_sales"] = map[string]any{"items": 1.0, "value_cr": 5853800.0, "bonus_cr": 0.0}
 	a["no_record"] = []any{"Pluto"}
+	a["removed_by_deaths"] = map[string]any{
+		"species": 3.0, "base_value_cr": 2000000.0, "values_not_known": 1.0, "values_unsure": 1.0, "last_death_at": "2026-11-20T09:00:00Z",
+	}
 	return a
 }
 
@@ -646,7 +651,7 @@ func TestLiveChecks(t *testing.T) {
 	// known: no record, figure or count, and the log listed.
 	exobiologyNotKnown := map[string]any{
 		"counts_from": nil, "counts_from_reason": nil, "body_records": []any{}, "total": nil, "page": nil,
-		"unsold": nil, "unmatched_sales": nil, "no_record": nil, "not_known": notKnown("body_records"),
+		"unsold": nil, "unmatched_sales": nil, "removed_by_deaths": nil, "no_record": nil, "not_known": notKnown("body_records"),
 	}
 	// exobiologyRecord returns the body records of liveExobiologyAnswer with
 	// a change to the first.
@@ -662,6 +667,9 @@ func TestLiveChecks(t *testing.T) {
 	}
 	exobiologyUnsold := func(change map[string]any) map[string]any {
 		return map[string]any{"unsold": row(liveExobiologyAnswer()["unsold"].(map[string]any), change)}
+	}
+	removedByDeaths := func(change map[string]any) map[string]any {
+		return map[string]any{"removed_by_deaths": row(liveExobiologyAnswer()["removed_by_deaths"].(map[string]any), change)}
 	}
 	unmatchedSales := func(change map[string]any) map[string]any {
 		return map[string]any{"unmatched_sales": row(liveExobiologyAnswer()["unmatched_sales"].(map[string]any), change)}
@@ -972,6 +980,21 @@ func TestLiveChecks(t *testing.T) {
 		{"SM1", "total_above_stored_total", map[string]any{"total": 4.0}, "total"},
 		{"SM1", "stored_total_left_out", map[string]any{"stored_total": nil}, "total"},
 		{"SM1", "totals_left_out_unlisted", map[string]any{"total": nil, "stored_total": nil}, "total"},
+		{"SM1", "left_out_not_known", map[string]any{"left_out_not_known": 2.0}, ""},
+		{"SM1", "left_out_not_known_as_0", map[string]any{"left_out_not_known": 0.0}, "left_out_not_known"},
+		{"SM1", "left_out_not_known_in_part", map[string]any{"left_out_not_known": 1.5}, "left_out_not_known"},
+		{"SM1", "left_out_not_known_as_text", map[string]any{"left_out_not_known": "2"}, "left_out_not_known"},
+		{"SM2", "right", nil, ""},
+		{"SM2", "none_stored", map[string]any{"modules": []any{}, "total": 0.0, "stored_total": 0.0}, ""},
+		{"SM2", "modules_not_known", map[string]any{"modules": []any{}, "total": nil, "stored_total": nil, "not_known": notKnown("modules")}, ""},
+		{"SM2", "another_class", map[string]any{"modules": []any{map[string]any{"name": "Fuel Scoop", "class": 3.0, "rating": "A"}}}, ""},
+		{"SM2", "modules_left_out", map[string]any{"modules": nil}, "modules"},
+		{"SM2", "a_rating_not_known", map[string]any{"modules": []any{map[string]any{"name": "Beam Laser", "class": 1.0}}}, "modules[].rating"},
+		{"SM2", "total_above_stored_total", map[string]any{"total": 4.0}, "total"},
+		{"SM2", "left_out_not_known", map[string]any{"left_out_not_known": 2.0}, ""},
+		{"SM2", "left_out_not_known_as_0", map[string]any{"left_out_not_known": 0.0}, "left_out_not_known"},
+		{"SM2", "left_out_not_known_in_part", map[string]any{"left_out_not_known": 1.5}, "left_out_not_known"},
+		{"SM2", "left_out_not_known_as_text", map[string]any{"left_out_not_known": "2"}, "left_out_not_known"},
 		{"MI1", "right", nil, ""},
 		{"MI1", "no_missions", map[string]any{"missions": []any{}, "total": 0.0}, ""},
 		{"MI1", "more_than_listed", map[string]any{"total": 31.0, "left_out": 29.0}, ""},
@@ -1123,6 +1146,12 @@ func TestLiveChecks(t *testing.T) {
 		{"PR1", "stop_without_a_system", map[string]any{"stops": []any{map[string]any{"star_class": "M"}}}, "stops[].system"},
 		{"PR1", "stop_without_a_class", map[string]any{"stops": []any{map[string]any{"system": "Red Example", "star_class": ""}}}, "stops[].star_class"},
 		{"PR1", "stops_not_a_list", map[string]any{"stops": "Red Example"}, "stops"},
+		{"PR1", "off_the_route", map[string]any{"on_route": false}, ""},
+		{"PR1", "system_not_known", map[string]any{"player_system": nil, "on_route": nil, "not_known": notKnown("player_system")}, ""},
+		{"PR1", "no_route_and_no_system", map[string]any{"has_route": false, "player_system": nil, "stops": []any{}, "stops_total": 0.0, "on_route": nil, "jumps_left": nil}, ""},
+		{"PR1", "system_not_listed", map[string]any{"player_system": nil}, "player_system"},
+		{"PR1", "an_empty_system", map[string]any{"player_system": ""}, "player_system"},
+		{"PR1", "system_not_a_text", map[string]any{"player_system": 1.0}, "player_system"},
 
 		{"MA1", "right", nil, ""},
 		{"MA1", "materials_not_known", map[string]any{"materials": []any{}, "not_known": notKnown("materials")}, ""},
@@ -1134,16 +1163,28 @@ func TestLiveChecks(t *testing.T) {
 		{"MA1", "room_not_cap_less_count", map[string]any{"materials": []any{material(map[string]any{"count": 90.0})}}, "materials[].room"},
 		{"MA1", "no_cap", map[string]any{"materials": []any{material(map[string]any{"cap": nil, "room": nil, "at_cap": nil})}}, ""},
 		{"MA1", "room_without_cap", map[string]any{"materials": []any{material(map[string]any{"cap": nil})}}, "materials[].room"},
+		{"MA1", "left_out_not_known", map[string]any{"left_out_not_known": 2.0}, ""},
+		{"MA1", "left_out_not_known_as_0", map[string]any{"left_out_not_known": 0.0}, "left_out_not_known"},
+		{"MA1", "left_out_not_known_in_part", map[string]any{"left_out_not_known": 1.5}, "left_out_not_known"},
+		{"MA1", "left_out_not_known_as_text", map[string]any{"left_out_not_known": "2"}, "left_out_not_known"},
 
 		{"MA2", "right", nil, ""},
 		{"MA2", "none_at_cap", map[string]any{"materials": []any{}}, ""},
 		{"MA2", "not_at_cap", map[string]any{"materials": []any{material(map[string]any{"at_cap": false})}}, "materials[].at_cap"},
 		{"MA2", "room_left", map[string]any{"materials": []any{material(map[string]any{"count": 90.0, "room": 10.0})}}, "materials[].room"},
+		{"MA2", "left_out_not_known", map[string]any{"left_out_not_known": 2.0}, ""},
+		{"MA2", "left_out_not_known_as_0", map[string]any{"left_out_not_known": 0.0}, "left_out_not_known"},
+		{"MA2", "left_out_not_known_in_part", map[string]any{"left_out_not_known": 1.5}, "left_out_not_known"},
+		{"MA2", "left_out_not_known_as_text", map[string]any{"left_out_not_known": "2"}, "left_out_not_known"},
 
 		{"MA3", "right", nil, ""},
 		{"MA3", "raw_row", map[string]any{"materials": []any{material(map[string]any{"category": "raw"})}}, "materials[].category"},
 		{"MA3", "grade_4_row", map[string]any{"materials": []any{material(map[string]any{"grade": 4.0})}}, "materials[].grade"},
 		{"MA3", "materials_not_listed", map[string]any{"materials": nil}, "materials"},
+		{"MA3", "left_out_not_known", map[string]any{"left_out_not_known": 2.0}, ""},
+		{"MA3", "left_out_not_known_as_0", map[string]any{"left_out_not_known": 0.0}, "left_out_not_known"},
+		{"MA3", "left_out_not_known_in_part", map[string]any{"left_out_not_known": 1.5}, "left_out_not_known"},
+		{"MA3", "left_out_not_known_as_text", map[string]any{"left_out_not_known": "2"}, "left_out_not_known"},
 
 		{"EN1", "right", nil, ""},
 		{"EN1", "none_unlocked", map[string]any{"engineers": []any{}}, ""},
@@ -1177,6 +1218,22 @@ func TestLiveChecks(t *testing.T) {
 		{"EN4", "left_blank", map[string]any{"engineers": append(engineer(nil), engineer(map[string]any{"how_to_raise_rank": ""})...)}, "engineers[].how_to_raise_rank"},
 		{"EN4", "left_out", map[string]any{"engineers": engineer(map[string]any{"how_to_raise_rank": nil})}, "engineers[].how_to_raise_rank"},
 
+		{"EN1", "read_as_not_a_text", map[string]any{"offers_read_as": 1.0}, "offers_read_as"},
+		{"EN2", "read_as_not_a_text", map[string]any{"offers_read_as": 1.0}, "offers_read_as"},
+		{"EN3", "read_as_not_a_text", map[string]any{"offers_read_as": 1.0}, "offers_read_as"},
+		{"EN4", "read_as_not_a_text", map[string]any{"offers_read_as": 1.0}, "offers_read_as"},
+
+		{"EN5", "right", nil, ""},
+		{"EN5", "no_engineer_offers_it", map[string]any{"engineers": []any{}}, ""},
+		{"EN5", "progress_not_known", map[string]any{"progress_as_of": nil, "not_known": notKnown("progress"),
+			"engineers": engineer(map[string]any{"status": nil, "rank": nil, "rank_progress_percent": nil})}, ""},
+		{"EN5", "read_as_left_out", map[string]any{"offers_read_as": nil}, "offers_read_as"},
+		{"EN5", "read_as_a_blank", map[string]any{"offers_read_as": " "}, "offers_read_as"},
+		{"EN5", "read_as_not_a_text", map[string]any{"offers_read_as": 1.0}, "offers_read_as"},
+		{"EN5", "engineers_left_out", map[string]any{"engineers": nil}, "engineers"},
+		{"EN5", "a_row_without_a_name", map[string]any{"engineers": engineer(map[string]any{"name": nil})}, "engineers[].name"},
+		{"EN5", "grade_6", map[string]any{"engineers": engineer(map[string]any{"offers_max_grade": 6.0})}, "engineers[].offers_max_grade"},
+
 		{"EP1", "right", nil, ""},
 		{"EP1", "loadout_not_known", map[string]any{"entries": nil, "materials": nil, "rolls_total": nil, "estimate": nil, "not_known": notKnown("loadout")}, ""},
 		{"EP1", "holdings_not_known", map[string]any{"materials": []any{map[string]any{"symbol": "arsenic", "need": 5.0}}, "not_known": notKnown("holdings")}, ""},
@@ -1193,6 +1250,12 @@ func TestLiveChecks(t *testing.T) {
 		{"EP1", "note_without_an_estimate", map[string]any{"rank_rise_note": "A note."}, "rank_rise_note"},
 		{"EP1", "entry_an_estimate_and_not_the_plan", map[string]any{"entries": liveMarkedEntries()}, "estimate"},
 		{"EP1", "estimate_left_out", map[string]any{"estimate": nil}, "estimate"},
+		{"EP1", "a_ship_by_type_and_id_alone", map[string]any{"ship": map[string]any{"type": "Asp Explorer", "id": 3.0}}, ""},
+		{"EP1", "a_ship_with_no_id", map[string]any{"ship": map[string]any{"type": "Asp Explorer"}, "not_known": notKnown("ship.id")}, ""},
+		{"EP1", "ship_not_known", map[string]any{"ship": nil, "not_known": notKnown("ship")}, ""},
+		{"EP1", "ship_not_listed", map[string]any{"ship": nil}, "ship"},
+		{"EP1", "ship_without_type", map[string]any{"ship": map[string]any{"id": 3.0}}, "ship"},
+		{"EP1", "ship_not_an_object", map[string]any{"ship": "Asp Explorer"}, "ship"},
 
 		{"EP2", "right", nil, ""},
 		{"EP2", "loadout_not_known", map[string]any{"entries": nil, "materials": nil, "rolls_total": nil, "estimate": nil, "not_known": notKnown("loadout")}, ""},
@@ -1202,6 +1265,12 @@ func TestLiveChecks(t *testing.T) {
 		{"EP2", "marked", map[string]any{"entries": liveMarkedEntries(), "estimate": true, "rank_rise_note": "A note."}, ""},
 		{"EP2", "estimate_without_a_note", map[string]any{"entries": liveMarkedEntries(), "estimate": true}, "rank_rise_note"},
 		{"EP2", "estimate_as_text", map[string]any{"estimate": "false"}, "estimate"},
+		{"EP2", "a_ship_by_type_and_id_alone", map[string]any{"ship": map[string]any{"type": "Asp Explorer", "id": 3.0}}, ""},
+		{"EP2", "a_ship_with_no_id", map[string]any{"ship": map[string]any{"type": "Asp Explorer"}, "not_known": notKnown("ship.id")}, ""},
+		{"EP2", "ship_not_known", map[string]any{"ship": nil, "not_known": notKnown("ship")}, ""},
+		{"EP2", "ship_not_listed", map[string]any{"ship": nil}, "ship"},
+		{"EP2", "ship_without_type", map[string]any{"ship": map[string]any{"id": 3.0}}, "ship"},
+		{"EP2", "ship_not_an_object", map[string]any{"ship": "Asp Explorer"}, "ship"},
 
 		{"EP3", "right", nil, ""},
 		{"EP3", "holdings_not_known", map[string]any{"materials": []any{map[string]any{"symbol": "arsenic", "need": 5.0}}, "not_known": notKnown("holdings")}, ""},
@@ -1237,7 +1306,9 @@ func TestLiveChecks(t *testing.T) {
 		{"EP3", "game_state_left_out", map[string]any{"game_state": nil}, "game_state"},
 
 		{"EP4", "right", nil, ""},
-		{"EP4", "no_ship_named", map[string]any{"ship": nil, "ship_in_storage": nil, "loadout_as_of": nil}, ""},
+		{"EP4", "no_ship_named", map[string]any{"ship": map[string]any{"type": "Asp Explorer", "id": 3.0}, "ship_in_storage": nil, "loadout_as_of": nil}, ""},
+		{"EP4", "ship_not_known", map[string]any{"ship": nil, "ship_in_storage": nil, "not_known": notKnown("ship")}, ""},
+		{"EP4", "ship_not_listed", map[string]any{"ship": nil}, "ship"},
 		{"EP4", "the_ship_flown", map[string]any{"ship_in_storage": nil}, ""},
 		{"EP4", "loadout_not_known", map[string]any{"entries": nil, "materials": nil, "rolls_total": nil, "estimate": nil, "loadout_as_of": nil,
 			"not_known": notKnown("loadout")}, ""},
@@ -1273,6 +1344,29 @@ func TestLiveChecks(t *testing.T) {
 		{"TR1", "left_below_zero", map[string]any{"options": tradeOption(map[string]any{"left_after": -1.0})}, "options[].left_after"},
 		{"TR1", "left_out", map[string]any{"options": tradeOption(map[string]any{"left_after": nil})}, "options[].left_after"},
 		{"TR1", "note_without_a_plan", map[string]any{"kept_for_plan_note": "A note."}, "kept_for_plan_note"},
+		{"TR1", "ruled_out_by_plan", map[string]any{"options_ruled_out_by_plan": 2.0}, ""},
+		{"TR1", "ruled_out_by_plan_as_0", map[string]any{"options_ruled_out_by_plan": 0.0}, "options_ruled_out_by_plan"},
+		{"TR1", "ruled_out_by_plan_in_part", map[string]any{"options_ruled_out_by_plan": 1.5}, "options_ruled_out_by_plan"},
+		{"TR1", "ruled_out_by_plan_as_text", map[string]any{"options_ruled_out_by_plan": "2"}, "options_ruled_out_by_plan"},
+
+		{"TR2", "right", nil, ""},
+		{"TR2", "nothing_left_by_the_plan", map[string]any{"options": nil, "no_trade_reason": "nothing_to_pay_with", "options_ruled_out_by_plan": 1.0}, ""},
+		{"TR2", "kept_for_plan", map[string]any{"options": tradeOption(map[string]any{"kept_for_plan": 4.0, "left_after": 4.0}), "kept_for_plan_note": "A note."}, ""},
+		{"TR2", "holdings_not_known", map[string]any{"target": nil, "options": nil, "count_planned": nil, "not_known": notKnown("holdings")}, ""},
+		{"TR2", "loadout_not_known", map[string]any{"target": nil, "options": nil, "count_planned": nil, "not_known": notKnown("loadout")}, ""},
+		{"TR2", "target_not_listed", map[string]any{"target": nil}, "target"},
+		{"TR2", "neither_options_nor_reason", map[string]any{"options": nil}, "options"},
+		{"TR2", "left_below_zero", map[string]any{"options": tradeOption(map[string]any{"left_after": -1.0})}, "options[].left_after"},
+		{"TR2", "ruled_out_by_plan", map[string]any{"options_ruled_out_by_plan": 2.0}, ""},
+		{"TR2", "ruled_out_by_plan_as_0", map[string]any{"options_ruled_out_by_plan": 0.0}, "options_ruled_out_by_plan"},
+		{"TR2", "ruled_out_by_plan_in_part", map[string]any{"options_ruled_out_by_plan": 1.5}, "options_ruled_out_by_plan"},
+		{"TR2", "ruled_out_by_plan_as_text", map[string]any{"options_ruled_out_by_plan": "2"}, "options_ruled_out_by_plan"},
+		{"TR2", "a_ship_by_type_and_id_alone", map[string]any{"ship": map[string]any{"type": "Asp Explorer", "id": 3.0}}, ""},
+		{"TR2", "a_ship_with_no_id", map[string]any{"ship": map[string]any{"type": "Asp Explorer"}, "not_known": notKnown("ship.id")}, ""},
+		{"TR2", "ship_not_known", map[string]any{"ship": nil, "not_known": notKnown("ship")}, ""},
+		{"TR2", "ship_not_listed", map[string]any{"ship": nil}, "ship"},
+		{"TR2", "ship_without_type", map[string]any{"ship": map[string]any{"id": 3.0}}, "ship"},
+		{"TR2", "ship_not_an_object", map[string]any{"ship": "Asp Explorer"}, "ship"},
 
 		{"SY1", "right", map[string]any{"recipes": liveSynthesisRecipe(nil)}, ""},
 		{"SY1", "nothing_can_be_made", map[string]any{"recipes": []any{}, "times_possible_note": nil}, ""},
@@ -1323,6 +1417,12 @@ func TestLiveChecks(t *testing.T) {
 		{"CG1", "room_not_capacity_less_used", map[string]any{"room_t": 50.0}, "room_t"},
 		{"CG1", "room_without_capacity", map[string]any{"capacity_t": nil}, "room_t"},
 		{"CG1", "other_source", map[string]any{"cargo_source": "srv"}, "cargo_source"},
+		{"CG1", "a_ship_by_type_and_id_alone", map[string]any{"ship": map[string]any{"type": "Asp Explorer", "id": 3.0}}, ""},
+		{"CG1", "a_ship_with_no_id", map[string]any{"ship": map[string]any{"type": "Asp Explorer"}, "not_known": notKnown("ship.id")}, ""},
+		{"CG1", "ship_not_known", map[string]any{"ship": nil, "not_known": notKnown("ship")}, ""},
+		{"CG1", "ship_not_listed", map[string]any{"ship": nil}, "ship"},
+		{"CG1", "ship_without_type", map[string]any{"ship": map[string]any{"id": 3.0}}, "ship"},
+		{"CG1", "ship_not_an_object", map[string]any{"ship": "Asp Explorer"}, "ship"},
 
 		{"CG2", "right", nil, ""},
 		{"CG2", "legal_state_not_known", map[string]any{"legal_state": nil, "not_known": notKnown("legal_state")}, ""},
@@ -1330,6 +1430,12 @@ func TestLiveChecks(t *testing.T) {
 		{"CG2", "stolen_below_zero", map[string]any{"stolen_total": -1.0}, "stolen_total"},
 		{"CG2", "stolen_above_used", map[string]any{"stolen_total": 11.0}, "stolen_total"},
 		{"CG2", "stolen_left_out", map[string]any{"stolen_total": nil}, "stolen_total"},
+		{"CG2", "a_ship_by_type_and_id_alone", map[string]any{"ship": map[string]any{"type": "Asp Explorer", "id": 3.0}}, ""},
+		{"CG2", "a_ship_with_no_id", map[string]any{"ship": map[string]any{"type": "Asp Explorer"}, "not_known": notKnown("ship.id")}, ""},
+		{"CG2", "ship_not_known", map[string]any{"ship": nil, "not_known": notKnown("ship")}, ""},
+		{"CG2", "ship_not_listed", map[string]any{"ship": nil}, "ship"},
+		{"CG2", "ship_without_type", map[string]any{"ship": map[string]any{"id": 3.0}}, "ship"},
+		{"CG2", "ship_not_an_object", map[string]any{"ship": "Asp Explorer"}, "ship"},
 
 		{"CG3", "right", nil, ""},
 		{"CG3", "nothing_marked", map[string]any{"powerplay_total": 0.0, "items": []any{liveCargoRow(false)}}, ""},
@@ -1342,6 +1448,12 @@ func TestLiveChecks(t *testing.T) {
 		{"CG3", "total_below_zero", map[string]any{"powerplay_total": -1.0}, "powerplay_total"},
 		{"CG3", "total_as_text", map[string]any{"powerplay_total": "4"}, "powerplay_total"},
 		{"CG3", "total_above_used", map[string]any{"powerplay_total": 11.0}, "powerplay_total"},
+		{"CG3", "a_ship_by_type_and_id_alone", map[string]any{"ship": map[string]any{"type": "Asp Explorer", "id": 3.0}}, ""},
+		{"CG3", "a_ship_with_no_id", map[string]any{"ship": map[string]any{"type": "Asp Explorer"}, "not_known": notKnown("ship.id")}, ""},
+		{"CG3", "ship_not_known", map[string]any{"ship": nil, "not_known": notKnown("ship")}, ""},
+		{"CG3", "ship_not_listed", map[string]any{"ship": nil}, "ship"},
+		{"CG3", "ship_without_type", map[string]any{"ship": map[string]any{"id": 3.0}}, "ship"},
+		{"CG3", "ship_not_an_object", map[string]any{"ship": "Asp Explorer"}, "ship"},
 
 		{"CS1", "right", nil, ""},
 		{"CS1", "starting", map[string]any{"game_state": "starting"}, ""},
@@ -1499,6 +1611,17 @@ func TestLiveChecks(t *testing.T) {
 		{"EX1", "no_record_not_a_list", map[string]any{"no_record": "Pluto"}, "no_record"},
 		{"EX1", "no_record_of_an_empty_name", map[string]any{"no_record": []any{""}}, "no_record"},
 		{"EX1", "game_state_left_out", map[string]any{"game_state": nil}, "game_state"},
+		{"EX1", "nothing_taken_out", map[string]any{"removed_by_deaths": nil}, ""},
+		{"EX1", "taken_out_with_every_value_known", removedByDeaths(map[string]any{"values_not_known": nil, "values_unsure": nil}), ""},
+		{"EX1", "taken_out_not_an_object", map[string]any{"removed_by_deaths": 1.0}, "removed_by_deaths"},
+		{"EX1", "none_taken_out", removedByDeaths(map[string]any{"species": 0.0}), "removed_by_deaths.species"},
+		{"EX1", "species_taken_out_left_out", removedByDeaths(map[string]any{"species": nil}), "removed_by_deaths.species"},
+		{"EX1", "value_taken_out_below_zero", removedByDeaths(map[string]any{"base_value_cr": -1.0}), "removed_by_deaths.base_value_cr"},
+		{"EX1", "values_not_known_taken_out_as_0", removedByDeaths(map[string]any{"values_not_known": 0.0}), "removed_by_deaths.values_not_known"},
+		{"EX1", "more_values_taken_out_not_known_than_species", removedByDeaths(map[string]any{"values_not_known": 4.0}), "removed_by_deaths.values_not_known"},
+		{"EX1", "more_values_taken_out_in_doubt_than_species", removedByDeaths(map[string]any{"values_unsure": 4.0}), "removed_by_deaths.values_unsure"},
+		{"EX1", "no_time_of_the_death", removedByDeaths(map[string]any{"last_death_at": nil}), "removed_by_deaths.last_death_at"},
+		{"EX1", "a_death_at_no_time", removedByDeaths(map[string]any{"last_death_at": "yesterday"}), "removed_by_deaths.last_death_at"},
 
 		{"EX2", "right", oneRecord, ""},
 		{"EX2", "not_known", exobiologyNotKnown, ""},
@@ -1506,10 +1629,12 @@ func TestLiveChecks(t *testing.T) {
 		{"EX2", "a_sold_species", map[string]any{"body_records": exobiologySpecies(map[string]any{
 			"sold": true, "sold_at": "2026-12-01T18:12:00Z", "sale_value_cr": 1000000.0, "sale_bonus_cr": 0.0,
 		})["body_records"].([]any)[:1], "total": 1.0}, "body_records[].species[]"},
+		{"EX2", "none_taken_out", row(oneRecord, removedByDeaths(map[string]any{"species": 0.0})), "removed_by_deaths.species"},
 
 		{"EX3", "right", nil, ""},
 		{"EX3", "not_known", exobiologyNotKnown, ""},
 		{"EX3", "a_body_by_its_id_alone", exobiologyRecord(map[string]any{"system": nil, "body": nil, "body_id": 12.0}), ""},
+		{"EX3", "none_taken_out", removedByDeaths(map[string]any{"species": 0.0}), "removed_by_deaths.species"},
 
 		{"EX4", "right", nil, ""},
 		{"EX4", "not_known", exobiologyNotKnown, ""},
@@ -1517,11 +1642,13 @@ func TestLiveChecks(t *testing.T) {
 		{"EX4", "every_name_not_found", map[string]any{"no_record": []any{"Mars", "Titan", "Pluto"}}, ""},
 		{"EX4", "no_record_left_out", map[string]any{"no_record": nil}, "no_record"},
 		{"EX4", "more_names_than_asked", map[string]any{"no_record": []any{"Mars", "Titan", "Pluto", "Ceres"}}, "no_record"},
+		{"EX4", "none_taken_out", removedByDeaths(map[string]any{"species": 0.0}), "removed_by_deaths.species"},
 
 		{"EX5", "right", nil, ""},
 		{"EX5", "not_known", exobiologyNotKnown, ""},
 		{"EX5", "no_record_left_out", map[string]any{"no_record": nil}, "no_record"},
 		{"EX5", "no_record_left_out_and_not_known_not_a_list", map[string]any{"no_record": nil, "not_known": "body_records"}, "not_known"},
+		{"EX5", "none_taken_out", removedByDeaths(map[string]any{"species": 0.0}), "removed_by_deaths.species"},
 
 		{"ST1", "right", nil, ""},
 		{"ST1", "not_known", careerNotKnown, ""},
@@ -1634,13 +1761,15 @@ func TestLiveChecks(t *testing.T) {
 				base = livePowerplayCargoAnswer()
 			case "EN1", "EN2", "EN3", "EN4":
 				base = liveEngineersAnswer()
+			case "EN5":
+				base = row(liveEngineersAnswer(), map[string]any{"offers_read_as": "Shield Generator"})
 			case "EP1", "EP2":
 				base = livePlanAnswer()
 			case "EP3", "EP5":
 				base = liveRankRiseAnswer()
 			case "EP4":
 				base = liveStoredPlanAnswer()
-			case "TR1":
+			case "TR1", "TR2":
 				base = liveTradeAnswer()
 			case "SY1", "SY2", "SY3":
 				base = liveSynthesisAnswer()
@@ -1648,7 +1777,7 @@ func TestLiveChecks(t *testing.T) {
 				base = liveMissionsAnswer()
 			case "SS1", "SS2":
 				base = liveShipsAnswer()
-			case "SM1":
+			case "SM1", "SM2":
 				base = liveModulesAnswer()
 			case "RK1":
 				base = liveRanksAnswer()

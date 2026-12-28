@@ -33,7 +33,7 @@ func buyTritiumWithin(maxLY float64) search.StationQuery {
 
 func buyTritiumByDistance() search.StationQuery {
 	q := buyTritiumWithin(100)
-	q.Sort = search.SortDistance
+	q.Sort = nearestStations
 	return q
 }
 

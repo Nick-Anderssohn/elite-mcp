@@ -1,0 +1,320 @@
+{
+  "count": 839,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "controlling_minor_faction": "Example Syndicate",
+      "controlling_minor_faction_influence": 0.792864,
+      "distance": 68.7389834923568,
+      "distance_to_arrival": 16289.255238,
+      "economies": [
+        {
+          "name": "Agriculture",
+          "share": 155.0
+        },
+        {
+          "name": "Extraction",
+          "share": 5.0
+        },
+        {
+          "name": "High Tech",
+          "share": 5.0
+        },
+        {
+          "name": "Industrial",
+          "share": 230.0
+        },
+        {
+          "name": "Military",
+          "share": 15.0
+        },
+        {
+          "name": "Refinery",
+          "share": 480.0
+        },
+        {
+          "name": "Terraforming",
+          "share": 140.0
+        },
+        {
+          "name": "Tourism",
+          "share": 5.0
+        }
+      ],
+      "government": "Democracy",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "has_shipyard": true,
+      "id": "4365711107",
+      "is_planetary": false,
+      "large_pads": 6,
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 9600576,
+          "sell_price": 3506,
+          "supply": 0
+        },
+        {
+          "buy_price": 50131,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 49101,
+          "supply": 1248420
+        }
+      ],
+      "market_id": 4365711107,
+      "market_updated_at": "2026-12-27T02:49:38Z",
+      "medium_pads": 13,
+      "name": "Example Folly",
+      "outfitting_updated_at": "2026-12-27T02:49:33Z",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Agriculture",
+      "shipyard_updated_at": "2026-12-27T02:49:33Z",
+      "small_pads": 8,
+      "state": "Construction",
+      "system_controlling_power": "Felicia Winters",
+      "system_id64": 671491499449,
+      "system_is_being_colonised": true,
+      "system_is_colonised": true,
+      "system_name": "LP 855-14",
+      "system_population": 160255253,
+      "system_power": [
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Yuri Grom",
+        "Nakato Kaine",
+        "Jerome Archer"
+      ],
+      "system_power_state": "Exploited",
+      "system_primary_economy": "Refinery",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Industrial",
+      "system_x": 40.875,
+      "system_y": 39.28125,
+      "system_z": 38.875,
+      "technology_broker": "Human",
+      "type": "Dodec Starport",
+      "updated_at": "2026-12-27T02:49:38Z",
+      "visits_12h": 6,
+      "visits_24h": 6,
+      "visits_30d": 51,
+      "visits_6h": 0,
+      "visits_7d": 14,
+      "visits_all_time": 295
+    },
+    {
+      "allegiance": "Alliance",
+      "controlling_minor_faction": "Example Independents",
+      "controlling_minor_faction_influence": 0.695305,
+      "distance": 81.136519309279,
+      "distance_to_arrival": 422.724006,
+      "economies": [
+        {
+          "name": "Agriculture",
+          "share": 340.0
+        },
+        {
+          "name": "Extraction",
+          "share": 80.0
+        },
+        {
+          "name": "High Tech",
+          "share": 15.0
+        },
+        {
+          "name": "Industrial",
+          "share": 385.0
+        },
+        {
+          "name": "Military",
+          "share": 10.0
+        },
+        {
+          "name": "Refinery",
+          "share": 380.0
+        },
+        {
+          "name": "Terraforming",
+          "share": 260.0
+        },
+        {
+          "name": "Tourism",
+          "share": 5.0
+        }
+      ],
+      "government": "Democracy",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "has_shipyard": true,
+      "id": "4317407747",
+      "is_planetary": false,
+      "large_pads": 6,
+      "latitude": -10.445559,
+      "longitude": 129.484863,
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 9096205,
+          "sell_price": 3537,
+          "supply": 0
+        },
+        {
+          "buy_price": 49867,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 48842,
+          "supply": 1219328
+        }
+      ],
+      "market_id": 4317407747,
+      "market_updated_at": "2026-12-26T11:16:12Z",
+      "medium_pads": 13,
+      "name": "Example Hollow",
+      "outfitting_updated_at": "2026-12-26T09:42:00Z",
+      "primary_economy": "Industrial",
+      "secondary_economy": "Agriculture",
+      "shipyard_updated_at": "2026-12-26T15:46:37Z",
+      "small_pads": 7,
+      "state": "Construction",
+      "system_controlling_power": "Edmund Mahon",
+      "system_id64": 9466510910889,
+      "system_is_colonised": true,
+      "system_name": "Bei Dou Sector IH-V b2-4",
+      "system_population": 658689433,
+      "system_power": [
+        "Edmund Mahon"
+      ],
+      "system_power_state": "Exploited",
+      "system_primary_economy": "Industrial",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Refinery",
+      "system_x": -28.40625,
+      "system_y": 76.0,
+      "system_z": 0.46875,
+      "technology_broker": "Human",
+      "type": "Dodec Starport",
+      "updated_at": "2026-12-26T15:46:37Z",
+      "visits_12h": 9,
+      "visits_24h": 12,
+      "visits_30d": 331,
+      "visits_6h": 7,
+      "visits_7d": 37,
+      "visits_all_time": 2206
+    },
+    {
+      "controlling_minor_faction": "Example Syndicate",
+      "controlling_minor_faction_influence": 0.847761,
+      "distance": 90.9059975503542,
+      "distance_to_arrival": 485.683624,
+      "economies": [
+        {
+          "name": "Agriculture",
+          "share": 245.0
+        },
+        {
+          "name": "Extraction",
+          "share": 35.0
+        },
+        {
+          "name": "High Tech",
+          "share": 5.0
+        },
+        {
+          "name": "Industrial",
+          "share": 265.0
+        },
+        {
+          "name": "Military",
+          "share": 20.0
+        },
+        {
+          "name": "Refinery",
+          "share": 460.0
+        },
+        {
+          "name": "Terraforming",
+          "share": 145.0
+        },
+        {
+          "name": "Tourism",
+          "share": 5.0
+        }
+      ],
+      "government": "Democracy",
+      "has_large_pad": true,
+      "has_market": true,
+      "has_outfitting": true,
+      "has_shipyard": true,
+      "id": "4318464515",
+      "is_planetary": false,
+      "large_pads": 6,
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 7584870,
+          "sell_price": 3433,
+          "supply": 0
+        },
+        {
+          "buy_price": 50208,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 49177,
+          "supply": 994373
+        }
+      ],
+      "market_id": 4318464515,
+      "market_updated_at": "2026-12-26T08:38:15Z",
+      "medium_pads": 10,
+      "name": "Example Point",
+      "outfitting_updated_at": "2026-12-19T15:08:26Z",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Agriculture",
+      "shipyard_updated_at": "2026-12-19T15:08:26Z",
+      "small_pads": 9,
+      "state": "Construction",
+      "system_controlling_power": "Edmund Mahon",
+      "system_id64": 7268024526265,
+      "system_is_colonised": true,
+      "system_name": "Col 285 Sector LE-U b18-3",
+      "system_population": 205755377,
+      "system_power": [
+        "Edmund Mahon"
+      ],
+      "system_power_state": "Exploited",
+      "system_primary_economy": "Refinery",
+      "system_region": "Inner Orion Spur",
+      "system_secondary_economy": "Industrial",
+      "system_x": 9.09375,
+      "system_y": 81.625,
+      "system_z": 38.96875,
+      "type": "Orbis Starport",
+      "updated_at": "2026-12-26T08:38:15Z",
+      "visits_12h": 1,
+      "visits_24h": 1,
+      "visits_30d": 33,
+      "visits_6h": 0,
+      "visits_7d": 1,
+      "visits_all_time": 635
+    }
+  ]
+}

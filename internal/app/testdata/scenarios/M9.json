@@ -2,6 +2,7 @@
   "commodity": "Lavian Brandy",
   "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
   "intent": "buy",
+  "max_age_days": 30,
   "page": 0,
   "rare_goods": true,
   "reference_system": "Sol",

@@ -19,6 +19,11 @@ import (
 // (apply) and its hint for an empty answer (widen). How updated_after is read
 // is one rule with the other searches' and stands in updated_after.go.
 //
+// It holds too what a row shows because a filter asked for it: the visit
+// figures the limits of visits name, in all three tools (visitsOut), and what a
+// row of find_commodity_markets or find_ships_and_modules was matched on
+// (matchedOut), which a row of find_stations always shows.
+//
 // carrier_docking_access is the one filter the server applies itself
 // (search.StationQuery.CarrierDockingAccesses), so its answer carries counts
 // and a hint of its own, which are the page envelope's (pageInfoOf), and widen
@@ -26,8 +31,9 @@ import (
 //
 // A sentence here is read in three tools, so it must be true in each: the rows
 // of find_commodity_markets and find_ships_and_modules show no services,
-// government, controlling faction, allegiance or body, and
-// find_ships_and_modules has no include_settlements.
+// controlling faction or body, and a government, an allegiance or a time of
+// record only when the call filters on it, and find_ships_and_modules has no
+// include_settlements.
 
 // stationFilterArgs are the shared station filters. A tool that embeds it
 // embeds stationArgs too. A zero value means any.
@@ -71,6 +77,17 @@ type stationFilterArgs struct {
 	// name (stationBase). The domain refuses it without
 	// include_fleet_carriers and leaves the other carriers out itself.
 	CarrierDockingAccess []search.CarrierDockingAccess `json:"carrier_docking_access,omitempty" jsonschema:"Docking accesses, in the words of a row's carrier_docking_access; a fleet carrier must have one of them. It narrows the fleet carriers alone, every other station stays, and it needs include_fleet_carriers true. A carrier of unknown access is kept only when unknown is given. The server leaves the other carriers out itself, after Spansh has answered, so a page can hold fewer rows than limit, or none, and still have a next_page; stations_scanned and stations_dropped say how many stations the page looked at and left out."`
+	// Visits ends with the sentence on what is not known of the figures that
+	// sort_by holds too (station_sort.go).
+	Visits []visitLimitArg `json:"visits,omitempty" jsonschema:"Limits on Spansh's figures of the visits to a station, each limit on one figure; a station must meet every limit. Both ends are included, and 0 is a limit like any other: for a count, a max of 0 asks for stations with no visit in that time. A station for which Spansh gives no such figure meets no limit on it, a max alone included. Each row then gives the figures the limits name, in a visits of its own. Spansh does not document what it counts as a visit, how trending_24h is worked out, or how far behind the figures are."`
+}
+
+// visitLimitArg is one limit of visits. The ends are pointers, so that a given
+// 0 is a limit.
+type visitLimitArg struct {
+	Figure search.VisitFigure `json:"figure" jsonschema:"The figure to limit, once in a call: visits_6h, visits_12h, visits_24h, visits_7d and visits_30d are Spansh's counts for that many hours or days, visits_all_time its count for all time, and trending_24h a figure of its own that is no count."`
+	Min    *float64           `json:"min,omitempty" jsonschema:"Least value of the figure. A whole number, but for trending_24h, which takes fractions. Give min, max or both."`
+	Max    *float64           `json:"max,omitempty" jsonschema:"Greatest value of the figure. A whole number, but for trending_24h, which takes fractions. Give min, max or both."`
 }
 
 // servicesAfterTheUpdate is what the text of services and the description of
@@ -91,10 +108,11 @@ const blackMarketsAfterTheUpdate = "Since the game's update 4.5.0.0, released on
 
 // stationFiltersSentence is what the descriptions of find_commodity_markets
 // and find_ships_and_modules say of the shared filters, directly before the
-// sentence on fleet carriers. Their rows show none of the three it names, so
-// it sends a question about them to the tool whose rows do.
+// sentence on fleet carriers. Their rows show no services, and the other two
+// only when the call filters on them, so it sends a question about them to the
+// tool whose rows show them all.
 const stationFiltersSentence = "The station filters, such as services, government and material_trader, must hold together with the rest; " +
-	"no row here shows those three, and find_stations with station_name does. "
+	"find_stations with station_name shows all three for a station. "
 
 // carrierAccessSentence is what the descriptions of the three tools say of who
 // may dock at a fleet carrier, directly after the sentence that says fleet
@@ -118,11 +136,23 @@ var stationFilterFields = with(updatedAfterFields, map[string]string{
 	"StationTypes":           "station_types",
 	"ProhibitedCommodity":    "prohibited_commodity",
 	"CarrierDockingAccesses": "carrier_docking_access",
+	"Visits.Figure":          "visits.figure",
+	"Visits.Min":             "visits.min",
+	"Visits.Max":             "visits.max",
 })
+
+// The ends of a limit on a visit figure, the greatest from package search.
+// Normalize refuses a value outside them, so the schema and the domain cannot
+// disagree.
+var (
+	minVisits = 0.0
+	maxVisits = float64(search.MaxVisits)
+)
 
 // stationFilterProps returns the schema refinements of stationFilterArgs.
 // Every closed list comes from package search.
 func stationFilterProps() map[string]toolkit.Prop {
+	visits := toolkit.Prop{Min: &minVisits, Max: &maxVisits}
 	return map[string]toolkit.Prop{
 		"services":               {Enum: strs(search.AllStationServices())},
 		"material_trader":        {Enum: strs(search.AllMaterialTraders())},
@@ -131,6 +161,9 @@ func stationFilterProps() map[string]toolkit.Prop {
 		"allegiance":             {Enum: strs(search.AllStationAllegiances())},
 		"station_types":          {Enum: strs(search.AllStationTypes())},
 		"carrier_docking_access": {Enum: strs(search.AllCarrierDockingAccesses())},
+		"visits.figure":          {Enum: strs(search.AllVisitFigures())},
+		"visits.min":             visits,
+		"visits.max":             visits,
 	}
 }
 
@@ -149,6 +182,9 @@ func (f stationFilterArgs) apply(q *search.StationQuery, updatedAfter time.Time)
 	q.ProhibitedCommodity = f.ProhibitedCommodity
 	q.UpdatedAfter = updatedAfter
 	q.CarrierDockingAccesses = f.CarrierDockingAccess
+	for _, l := range f.Visits {
+		q.Visits = append(q.Visits, search.VisitLimit{Figure: l.Figure, Min: clonePtr(l.Min), Max: clonePtr(l.Max)})
+	}
 }
 
 // widen lists what to change in the filters to widen a search that found
@@ -189,6 +225,7 @@ func (f stationFilterArgs) widen() []string {
 	if strings.TrimSpace(f.ProhibitedCommodity) != "" {
 		widen = append(widen, "leave prohibited_commodity out")
 	}
+	widen = append(widen, widenVisits(f.Visits)...)
 	return append(widen, widenUpdatedAfter(f.UpdatedAfter)...)
 }
 
@@ -207,18 +244,103 @@ func widenStationAllegiance(asked []search.Allegiance) []string {
 	return []string{"allow more allegiance values or leave allegiance out"}
 }
 
+// widenVisits is what a hint suggests for the limits of visits: to lower a
+// least and to raise a most, each only when some limit has one that can move,
+// or to leave them all out, which always widens, since a station with no such
+// figure meets no limit. Nothing for none.
+func widenVisits(limits []visitLimitArg) []string {
+	if len(limits) == 0 {
+		return nil
+	}
+	lower := slices.ContainsFunc(limits, func(l visitLimitArg) bool { return l.Min != nil && *l.Min > minVisits })
+	raise := slices.ContainsFunc(limits, func(l visitLimitArg) bool { return l.Max != nil && *l.Max < maxVisits })
+	switch {
+	case lower && raise:
+		return []string{"lower a min or raise a max of visits, or leave visits out"}
+	case lower:
+		return []string{"lower a min of visits or leave visits out"}
+	case raise:
+		return []string{"raise a max of visits or leave visits out"}
+	}
+	return []string{"leave visits out"}
+}
+
+// visitsOut is the property visits of a row of the three tools.
+type visitsOut struct {
+	Visits []visitCountOut `json:"visits,omitempty" jsonschema:"The figures the limits of the input's visits name, in their order. Present only when visits was given."`
+}
+
+// visitCountOut is one visit figure of a station. A value of 0 is shown.
+type visitCountOut struct {
+	Figure search.VisitFigure `json:"figure" jsonschema:"The figure, as the input's visits names it."`
+	Value  float64            `json:"value" jsonschema:"Spansh's value of the figure for the station."`
+}
+
+// visitsOf shows the visit figures of st, which are those the query's limits
+// name, in their order: search.Service picks them, and nothing is picked here.
+// A value is shown as sort_value shows it, so that a call that limits and sorts
+// by one figure gives one number twice.
+func visitsOf(st search.Station) visitsOut {
+	var out visitsOut
+	for _, v := range st.Visits {
+		out.Visits = append(out.Visits, visitCountOut{Figure: v.Figure, Value: significant(v.Value)})
+	}
+	return out
+}
+
+// matchedOut is what a row of find_commodity_markets or find_ships_and_modules
+// shows of what the call's filters matched it on, each property only when the
+// call filters on it. The request leaves each open, since the filter takes any
+// of several values or any later time. A row of find_stations has properties of
+// the same names, which are always there, so these stand neither in its row nor
+// in stationBase, which is station_market's too.
+//
+// Each text says first when the property is given and then has the words of the
+// same property of stationRow, which TestMatchedOnTexts holds it to.
+type matchedOut struct {
+	Government       search.Government     `json:"government,omitempty" jsonschema:"Given only when the call gives government. The government of what controls the station, most often a minor faction, in the words of the input's government: criminal for what Spansh calls Anarchy. Absent when Spansh gives none, or gives one this server does not know."`
+	Allegiance       search.Allegiance     `json:"allegiance,omitempty" jsonschema:"Given only when the call gives allegiance. The allegiance of what controls the station, most often a minor faction, in the words of find_systems' allegiance. Absent when Spansh gives none, as it does for nearly every station of an independent faction, so an absent allegiance does not mean there is none; absent too when Spansh gives one this server does not know."`
+	MaterialTrader   search.MaterialTrader `json:"material_trader,omitempty" jsonschema:"Given only when the call gives material_trader. The kind of material trader. Absent when the station has none."`
+	TechnologyBroker search.TechBroker     `json:"technology_broker,omitempty" jsonschema:"Given only when the call gives technology_broker. The kind of technology broker. Absent when the station has none."`
+	UpdatedAt        string                `json:"updated_at,omitempty" jsonschema:"Given only when the call gives updated_after. When Spansh's record of the station was last reported, in UTC (RFC 3339). It is one time for the whole record."`
+}
+
+// matchedOn returns what a row for st shows of what f matched it on. A list of
+// every value is a filter, since it leaves out the stations with none; an empty
+// list and a blank updated_after are none, as the domain and readUpdatedAfter
+// read them.
+func (f stationFilterArgs) matchedOn(st search.Station) matchedOut {
+	var out matchedOut
+	if len(f.Government) > 0 {
+		out.Government = st.Government
+	}
+	if len(f.Allegiance) > 0 {
+		out.Allegiance = st.Allegiance
+	}
+	if len(f.MaterialTrader) > 0 {
+		out.MaterialTrader = st.MaterialTrader
+	}
+	if len(f.TechnologyBroker) > 0 {
+		out.TechnologyBroker = st.TechBroker
+	}
+	if strings.TrimSpace(f.UpdatedAfter) != "" {
+		out.UpdatedAt = timestamp(st.UpdatedAt)
+	}
+	return out
+}
+
 // coveredStationFilters are the query fields of the shared filters whose list
 // of the source's a page's notes can speak of (search.UnmappedNote).
 var coveredStationFilters = []string{"Governments", "MaterialTraders", "TechBrokers"}
 
 // stationFilterWarnings returns what the warnings of a tool with the shared
-// filters say that is its own. args is the tool's map of query fields, and
-// rows words what the tool's rows show for a filter's property: rowsShowNo or
-// rowsNeverHaveIt.
-func stationFilterWarnings(args map[string]string, rows func(prop string) string) warningWords {
+// filters say that is its own. args is the tool's map of query fields. Every
+// tool's row has a property for each of these filters, at least when the call
+// filters on it, and leaves it out for a value the server does not map.
+func stationFilterWarnings(args map[string]string) warningWords {
 	w := warningWords{subject: "stations with such a value", args: args, rows: map[string]string{}}
 	for _, field := range coveredStationFilters {
-		w.rows[field] = rows(stationFilterFields[field])
+		w.rows[field] = rowsShowNo(stationFilterFields[field])
 	}
 	return w
 }

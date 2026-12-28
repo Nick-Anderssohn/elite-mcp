@@ -189,46 +189,6 @@ var locationRules = map[search.StationLocation]locationRule{
 	search.LocationPlanetary: {filter: true, planetary: true},
 }
 
-// sortChoice is a station sort together with the trade side of the query's
-// market part. side is empty for a query with no market part.
-type sortChoice struct {
-	sort search.StationSort
-	side search.TradeSide
-}
-
-// sortRule is how one sort choice is written: by a field, or, when
-// perCommodity is set, by a field of the query's commodity.
-type sortRule struct {
-	field, direction string
-	perCommodity     bool
-}
-
-// key returns the sort key for r; commodity is the query's commodity, used
-// only when r is per commodity.
-func (r sortRule) key(commodity string) sortKey {
-	if r.perCommodity {
-		return byCommodity(r.field, r.direction, commodity)
-	}
-	return byField(r.field, r.direction)
-}
-
-// nearestFirst is the sort by distance from the reference system, nearest
-// first: every distance sort of a station search, and the one sort of a body
-// search, a system search and a star search.
-var nearestFirst = sortRule{field: "distance", direction: "asc"}
-
-// sortRules maps each sort choice the domain allows to Spansh's sort. It is
-// the one sort table. A price sort depends on the side: the cheapest first
-// when buying, the best-paying first when selling. There is no price sort
-// without a market part.
-var sortRules = map[sortChoice]sortRule{
-	{search.SortDistance, ""}:              nearestFirst,
-	{search.SortDistance, search.SideBuy}:  nearestFirst,
-	{search.SortDistance, search.SideSell}: nearestFirst,
-	{search.SortPrice, search.SideBuy}:     {field: "market_buy_price", direction: "asc", perCommodity: true},
-	{search.SortPrice, search.SideSell}:    {field: "market_sell_price", direction: "desc", perCommodity: true},
-}
-
 // marketFields maps each trade side to the parts of a market entry its
 // minimum quantity and its price limit are about: the station's supply and
 // buy price when the player buys, its demand and sell price when the player
@@ -418,7 +378,8 @@ var injectionStrengths = map[search.InjectionGrade]float64{
 	search.GradePremium:  2,
 }
 
-// vocabFields is the value list that holds each open vocabulary's names.
+// vocabFields is the value list that holds each open vocabulary's names, in one
+// case among others (see vocabWithout).
 // Hotspot minerals come from ring_signals, not from signals, which also
 // holds the surface signal kinds. Power names come from controlling_power,
 // and faction states from the states of minor_faction_presences. Station
@@ -440,6 +401,17 @@ var vocabFields = map[search.OpenVocabulary]listField{
 	search.VocabFactionState:        fieldFactionStates,
 	search.VocabSpectralClass:       fieldSpectralClass,
 	search.VocabLuminosityClass:     fieldLuminosityClass,
+	search.VocabEconomy:             fieldEconomies,
+	search.VocabAtmosphereGas:       fieldAtmosphereComposition,
+	search.VocabSolidPart:           fieldSolidComposition,
+	search.VocabSurfaceSignal:       fieldSignals,
+}
+
+// vocabWithout is, for an open vocabulary whose list in vocabFields mixes its
+// names with others, the list of the others, which Names leaves out: Spansh's
+// signals hold the kinds of surface signal and the minerals of ring_signals.
+var vocabWithout = map[search.OpenVocabulary]listField{
+	search.VocabSurfaceSignal: fieldRingSignals,
 }
 
 // classOf returns the class of a station of Spansh's type t.

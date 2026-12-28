@@ -51,7 +51,8 @@ var problemText = map[search.Problem]struct{ what, try string }{
 		"is a limit of the other intent: buying takes max_price_cr, the most to pay, and selling min_price_cr, the least to be paid",
 		"Give {other} instead, or correct intent, and call again.",
 	},
-	// Only find_systems reports it, for the least of a pair of limits.
+	// find_systems reports it, for the least of a pair of limits, and the three
+	// station searches, for a limit of visits.
 	search.ProblemLeastAboveMost: {
 		"is above {other}, so nothing can meet both",
 		"Lower it, raise {other}, or leave one of the two out, and call again.",
@@ -67,6 +68,38 @@ var problemText = map[search.Problem]struct{ what, try string }{
 	search.ProblemOnlyAlone: {
 		"is given together with another allegiance, and " + sourceName + " cannot look for both at once",
 		"Search twice, once with independent alone and once with the others.",
+	},
+	// Every sorted search reports it, for sort_by, whose value is then an order
+	// that has no direction of its own.
+	search.ProblemNeedsDirection: {
+		"needs {other}, since it has no direction of its own",
+		fmt.Sprintf("Give {other} too and call again: %s puts the lowest number, the earliest time or the first word first, "+
+			"and %s the highest number, the latest time or the last word first.", search.SortAscending, search.SortDescending),
+	},
+	// The next two are for sort_by, whose value is then the order, and hold no
+	// word that is true of one kind of search alone.
+	search.ProblemNeedsName: {
+		"needs {other}, which says which one to sort by",
+		"Give {other} too and call again; its text in the tool's input schema says what it names.",
+	},
+	// The order can be the search's default, when the call gives no sort_by.
+	search.ProblemTakesNoName: {
+		"takes no {other}, whether it was given or is the default",
+		"Leave {other} out, or give sort_by an order that takes one, and call again.",
+	},
+	// Only the three station searches report the next three, for visits: the
+	// first two for a figure, the third for an end of a limit.
+	search.ProblemNoLimit: {
+		"has neither a min nor a max, so it limits nothing",
+		"Give it a min, a max or both, or leave that limit out, and call again.",
+	},
+	search.ProblemRepeated: {
+		"is given more than once, and each figure takes one limit",
+		"Give the figure once, with its min and its max together, and call again.",
+	},
+	search.ProblemNotWhole: {
+		"has a fraction, and the figure it limits is a count",
+		"Use a whole number and call again; of the figures, trending_24h alone takes fractions.",
 	},
 	// Only plan_route reports it, for plot_id.
 	search.ProblemNotAnID: {
@@ -102,6 +135,7 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 		noRow    *search.NoStationOfTheNameError
 		unavail  *search.SourceUnavailableError
 		missing  *search.SourceValueMissingError
+		unsorted *search.SourceOrderMissingError
 		contract *search.SourceContractError
 	)
 	switch {
@@ -131,10 +165,12 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 		// The one failure that a later call will not fix: an answer too
 		// large to read.
 		return toolkit.UserError(sourceName + "'s answer to this search was too large to read, so nothing is shown. Narrow the search or ask for a smaller limit, and call again."), true
-	// A value missing from the source's list wraps a contract error, so it
-	// comes before the text of any other.
+	// A value or an order's field missing from the source's list wraps a
+	// contract error, so the two come before the text of any other.
 	case errors.As(err, &missing):
 		return toolkit.UserErrorWithCause(valueMissingText(missing), contractCause(&missing.SourceContractError)), true
+	case errors.As(err, &unsorted):
+		return toolkit.UserErrorWithCause(orderMissingText(unsorted), contractCause(&unsorted.SourceContractError)), true
 	case errors.As(err, &contract):
 		return toolkit.UserErrorWithCause(contractText, contractCause(contract)), true
 	default:

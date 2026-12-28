@@ -39,8 +39,19 @@ type Source interface {
 	// SearchedStationNames: a row named any of them answers. Its controlling
 	// faction, when set, is read through SearchedFactionNames: a row controlled
 	// by any of its spellings answers. A query with a market part, ships or
-	// modules carries its freshness window. It returns the rows, Total and
-	// TotalIsCapped; Service fills in Reference, Page, Limit and Market. A row
+	// modules carries its freshness window. It returns the rows in the order of
+	// the query's Sort, with Total and TotalIsCapped; Service fills in
+	// Reference, Page, Limit, Market, RareGood, MaxAgeDays, NoSortValueFound and
+	// CarrierScan. Sorted by any order but distance and price, the rows and
+	// their SortValue are as those of Systems, and so is the error for an order
+	// its own list lacks; an order that takes a name is by the entry of that
+	// name, the source's own spelling, and one by quantity by the supply of the
+	// query's commodity when buying and its demand when selling. Sorted by
+	// distance or price, no row holds a SortValue, and rows of one price stand
+	// in any order. A limit of Visits finds no station without the figure, and a
+	// row of a query with such limits holds in Station.Visits each figure they
+	// name that the source has for it. A source reads those figures, and the
+	// field it sorts by, for such a query alone. A row
 	// holds only the offers that answer the query: the market offer for its
 	// commodity, an offer for each ship asked for, and the module offers that
 	// match one of its filters. ModuleFilter.Matches is the rule. A row of a
@@ -76,10 +87,17 @@ type Source interface {
 	// name, whose open names are the source's own spellings and whose body name,
 	// when set, is read through SearchedBodyNames: a row named any of them
 	// answers. A query with an UpdatedAfter carries its window
-	// (BodyQuery.UpdatedWindow), as a station query does. It returns the rows,
-	// nearest first, with Total and TotalIsCapped; Service fills in Reference,
-	// Page and Limit. A row holds every material, ring and ring hotspot the
-	// source lists for the body, and every surface signal of a kind the domain
+	// (BodyQuery.UpdatedWindow), as a station query does. It returns the rows in
+	// the order of the query's Sort, with Total and TotalIsCapped; Service fills
+	// in Reference, Page, Limit and NoSortValueFound. The rows and their
+	// SortValue are as those of Systems, and so is the error for an order its own
+	// list lacks. An order that takes a name is by the entry of that name, the
+	// source's own spelling. Where a record has several rings, belts or entries
+	// of one name, the value is the lowest of theirs when ascending and the
+	// highest when descending, and one without the figure does not count. Rows of
+	// one share may stand in any order of distance, and two whose shares round to
+	// one either way (see verifySorted). A row holds every material, ring and
+	// ring hotspot the source lists for the body, and every surface signal of a kind the domain
 	// knows, with signal kinds and ring types as the domain's values. The page's
 	// Unmapped holds a note for the filter of the system's Powerplay state when
 	// the source sent it and its list, as the source already holds it, has
@@ -95,8 +113,14 @@ type Source interface {
 	// PledgeRole filters nothing. Service never hands it an absent faction. A
 	// query with an UpdatedAfter carries its window
 	// (SystemQuery.UpdatedWindow), as a station query does. It returns the
-	// rows, nearest first, with Total and TotalIsCapped; Service fills in
-	// Reference, Page, Limit, RolePower and each row's PledgeRole. Its
+	// rows in the order of the query's Sort, with Total and TotalIsCapped;
+	// Service fills in Reference, Page, Limit, RolePower, NoSortValueFound and
+	// each row's PledgeRole. Sorted by any order but distance, rows of one value
+	// stand nearest first, rows the source has no value for stand last, and each
+	// row holds what it was sorted by in SortValue, read from the very field the
+	// source sorted by; sorted by distance, no row holds any. A source that may
+	// skip an order it does not know without an error asks for none its own list
+	// lacks, and returns a *SourceOrderMissingError instead. Its
 	// conditions on one faction (SystemQuery.AsksOfOneFaction) are asked of one
 	// and the same faction, one of SearchedConditionFactions when that names
 	// any; SystemQuery.MatchesFaction is the rule. A limit of a control figure
@@ -121,9 +145,10 @@ type Source interface {
 	Systems(ctx context.Context, q SystemQuery) (SystemPage, error)
 	// Stars runs a normalised star query whose ReferenceSystem is the canonical
 	// name, whose classes are the source's own spellings and whose star name and
-	// UpdatedAfter are read as a body query's are. It returns stars only,
-	// nearest first, with Total and TotalIsCapped; Service fills in Reference,
-	// Page and Limit. Each row's Kind is the domain's value for the source's
+	// UpdatedAfter are read as a body query's are. It returns stars only, in
+	// the order of the query's Sort, with their SortValue, as Bodies does, and
+	// with Total and TotalIsCapped; Service fills in Reference, Page, Limit and
+	// NoSortValueFound. Each row's Kind is the domain's value for the source's
 	// subtype, empty when the domain does not know it. The source answers for
 	// every row being a star: the domain's Star has no type to check.
 	Stars(ctx context.Context, q StarQuery) (StarPage, error)
@@ -206,11 +231,12 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 // (see resolveFactionName), sets the freshness window from the clock when q
 // has a market part, HomeRareGoods, ships or modules, and the window of
 // UpdatedAfter, from UpdatedAfter to now, when q has one, runs the search
-// through the source, verifies the result, leaves out the fleet carriers of a
+// through the source, verifies the result, judges whether the source has a
+// value to sort by for anything found, leaves out the fleet carriers of a
 // docking access q does not ask for, trims each row's ship, module and rare
-// goods offers (see trimOffers), and bounds the page's notes (see
-// boundNotes). Rows reach the caller only when they pass verification; on any
-// error the page is empty.
+// goods offers and its visit figures (see trimOffers and trimVisits), and
+// bounds the page's notes (see boundNotes). Rows reach the caller only when they
+// pass verification; on any error the page is empty.
 //
 // The source is never asked for a docking access: it is handed the query
 // without them (see withoutDockingAccesses), the very query a call without
@@ -218,12 +244,15 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 // another access is left out (see dropCarriers). Page and Limit keep their
 // meaning, so a page can then hold fewer rows than Limit, or none, while the
 // source's answer goes on; CarrierScan says how many rows the page looked at
-// and left out, and Total is the source's count, before any was left out.
+// and left out, and Total is the source's count, before any was left out. The
+// order is verified on the whole page too, and NoSortValueFound judged on it: a
+// page can lose exactly the rows that had a value, as carriers sorted by their
+// own name.
 //
 // A window of UpdatedAfter that holds no whole second, UpdatedAfter later
 // than now among them, is never sent: the source is asked for no search, and
-// the answer is an empty page, with its reference, page, limit and market
-// part set, no row and a total of 0, and, when q has docking accesses, a
+// the answer is an empty page, with its reference, page, limit, market part and
+// age limit set, no row and a total of 0, and, when q has docking accesses, a
 // CarrierScan of 0 and 0.
 func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, error) {
 	n, err := q.Normalize()
@@ -267,7 +296,7 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	}
 	var some bool
 	if n.updated, some = updatedSince(n.UpdatedAfter, now); !some {
-		empty := StationPage{Reference: ref, Page: n.Page, Limit: n.Limit, Market: marketOf(n), RareGood: rareGoodOf(n)}
+		empty := n.headed(StationPage{}, ref)
 		empty.Stations, empty.CarrierScan = n.dropCarriers(nil)
 		return empty, nil
 	}
@@ -280,17 +309,33 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	if err != nil {
 		return StationPage{}, err
 	}
-	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
-	p.Market, p.RareGood = marketOf(n), rareGoodOf(n)
+	p = n.headed(p, ref)
 	if err := VerifyStations(sent, p); err != nil {
 		return StationPage{}, err
 	}
-	// Carriers are left out, offers trimmed, and notes bounded, only after
-	// every row passed verification.
+	// Judged from the source's whole page, before any carrier is left out.
+	p.NoSortValueFound = n.Sort.By != SortDistance && n.Sort.By != SortPrice &&
+		noSortValueFound(n.Page, p.Stations, Station.sortValue)
+	// Carriers are left out, rows trimmed, and notes bounded, only after every
+	// row passed verification.
 	p.Stations, p.CarrierScan = n.dropCarriers(p.Stations)
-	p.Stations = sent.trimOffers(p.Stations)
+	p.Stations = sent.trimVisits(sent.trimOffers(p.Stations))
 	p.Unmapped = boundNotes(p.Unmapped)
 	return p, nil
+}
+
+// headed returns p with what a page says of the search q that gave it: the
+// reference system, the page and its size, and, as the search ran them, the
+// market part, the rare good and the age limit. It is the one place they are
+// filled in, for a page with rows and for one no search was made for.
+func (q StationQuery) headed(p StationPage, ref System) StationPage {
+	p.Reference, p.Page, p.Limit = ref, q.Page, q.Limit
+	p.Market, p.RareGood = marketOf(q), rareGoodOf(q)
+	p.MaxAgeDays = 0
+	if q.needsWindow() {
+		p.MaxAgeDays = q.MaxAgeDays
+	}
+	return p
 }
 
 // withoutDockingAccesses returns q as it is handed to the source: with no
@@ -401,7 +446,8 @@ func boundNotes(notes []UnmappedNote) []UnmappedNote {
 // its canonical name, resolves every open name to the source's own spelling,
 // then the body's name to every body of it (see resolveBody), sets the window
 // of UpdatedAfter from the clock, runs the search through the source, verifies
-// the result, trims each row's materials and rings to what q asked about (see
+// the result, judges whether the source has a value to sort by for anything
+// found, trims each row's materials and rings to what q asked about (see
 // trimBodies), and bounds the page's notes (see boundNotes). Rows reach the
 // caller only when they pass verification; on any error the page is empty. A
 // window that holds no whole second makes no search, as in Stations, and gives
@@ -436,6 +482,7 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 	if err := VerifyBodies(n, p); err != nil {
 		return BodyPage{}, err
 	}
+	p.NoSortValueFound = n.Sort.By != BodyOrderDistance && noSortValueFound(n.Page, p.Bodies, Body.sortValue)
 	// Rows are trimmed, and notes bounded, only after the whole of every row
 	// passed verification.
 	p.Bodies = n.trimBodies(p.Bodies)
@@ -464,7 +511,9 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 // keep their meaning, so a page can then hold fewer rows than Limit, or
 // none, while Spansh's answer goes on; Absent says how many rows the page
 // looked at and left out, and Total is the source's count, before any was
-// left out.
+// left out. The order is verified on the whole page too, and whether the source
+// has a value to sort by for anything found is judged on it (see
+// SystemPage.NoSortValueFound); what is then kept is in order still.
 //
 // A window of UpdatedAfter that holds no whole second makes no search, as in
 // Stations: the page is empty and still gives RolePower, and Absent, 0 and 0,
@@ -511,6 +560,9 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 	if err := VerifySystems(sent, p); err != nil {
 		return SystemPage{}, err
 	}
+	// Judged from the source's whole page: with the rows an absent faction
+	// leaves out gone, a first page could look as if nothing had a value.
+	p.NoSortValueFound = n.Sort.By != SystemOrderDistance && noSortValueFound(n.Page, p.Systems, SystemInfo.sortValue)
 	// Rows are left out, and trimmed, only after the whole of every row
 	// passed verification.
 	if len(n.FactionsAbsent) > 0 {
@@ -524,10 +576,11 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 }
 
 // Stars runs a star search: it normalises q, resolves the reference system to
-// its canonical name, resolves each spectral class and then each luminosity
-// class to the source's own spelling, then the star's name to every body of
-// it (see resolveBody), sets the window of UpdatedAfter from the clock, runs
-// the search through the source and verifies the result. A star row has no
+// its canonical name, resolves each spectral class, then each luminosity class
+// and then the name of the order to the source's own spelling, then the star's
+// name to every body of it (see resolveBody), sets the window of UpdatedAfter
+// from the clock, runs the search through the source, verifies the result and
+// judges whether the source has a value to sort by for anything found. A star row has no
 // list to trim. Rows reach the caller only when they pass verification; on
 // any error the page is empty. A window that holds no whole second makes no
 // search, as in Stations, and gives an empty page.
@@ -561,6 +614,7 @@ func (s *Service) Stars(ctx context.Context, q StarQuery) (StarPage, error) {
 	if err := VerifyStars(n, p); err != nil {
 		return StarPage{}, err
 	}
+	p.NoSortValueFound = n.Sort.By != StarOrderDistance && noSortValueFound(n.Page, p.Stars, Star.sortValue)
 	return p, nil
 }
 
@@ -610,6 +664,7 @@ func (s *Service) SystemFactions(ctx context.Context, name string) (SystemFactio
 	if err != nil {
 		return SystemFactions{}, err
 	}
+	// It names no order, so this one row is asked for nearest first.
 	q, err := SystemQuery{ReferenceSystem: sys.Name, ReferenceSystemOnly: true, Limit: 1}.Normalize()
 	if err != nil {
 		return SystemFactions{}, err
@@ -859,13 +914,13 @@ func preferring[T any](preferred func(T) bool) func(a, b T) int {
 
 // resolveBodyNames replaces every open name in n, a normalised body query,
 // with the source's own spelling: each material, each hotspot mineral, each
-// subtype, each volcanism, each atmosphere and, after them all, each
-// controlling Power of the body's system, in that order, fetching each list
-// only when n uses it. Normalize gave n its own slices, so writing into them
-// changes nothing of the caller's. Two names that resolve to one are then
-// asked for once, keeping the larger minimum. Every unknown name of the six
-// lists is one *UnknownNamesError (see nameResolver); n is then never
-// searched with.
+// subtype, each volcanism, each atmosphere, each controlling Power of the body's
+// system and, after them all, the name of the order (SortOrder.Name), in that
+// order, fetching each list only when n uses it. Normalize gave n its own slices,
+// so writing into them changes nothing of the caller's. Two names that resolve to
+// one are then asked for once, keeping the larger minimum. Every unknown name of
+// the call is one *UnknownNamesError (see nameResolver); n is then never searched
+// with.
 func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
 	r := s.nameResolver()
 	if len(n.Materials) > 0 {
@@ -909,14 +964,17 @@ func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
 	if n.SystemControllingPowers, err = r.distinct(ctx, VocabPower, n.SystemControllingPowers); err != nil {
 		return r.stop(err)
 	}
+	if err := resolveSortName(ctx, r, &n.Sort, BodyOrder.NameVocabulary); err != nil {
+		return r.stop(err)
+	}
 	return r.err()
 }
 
-// resolveClasses replaces every class in n, a normalised star query, with the
-// source's own spelling: each spectral class, then each luminosity class,
-// fetching each list only when n uses it. Two that resolve to one are then
-// asked for once. Every unknown one of both lists is one *UnknownNamesError
-// (see nameResolver).
+// resolveClasses replaces every open name in n, a normalised star query, with
+// the source's own spelling: each spectral class, then each luminosity class,
+// then the name of the order (SortOrder.Name), fetching each list only when n
+// uses it. Two classes that resolve to one are then asked for once. Every
+// unknown name of the call is one *UnknownNamesError (see nameResolver).
 func (s *Service) resolveClasses(ctx context.Context, n *StarQuery) error {
 	r := s.nameResolver()
 	var err error
@@ -924,6 +982,9 @@ func (s *Service) resolveClasses(ctx context.Context, n *StarQuery) error {
 		return r.stop(err)
 	}
 	if n.LuminosityClasses, err = r.distinct(ctx, VocabLuminosityClass, n.LuminosityClasses); err != nil {
+		return r.stop(err)
+	}
+	if err := resolveSortName(ctx, r, &n.Sort, StarOrder.NameVocabulary); err != nil {
 		return r.stop(err)
 	}
 	return r.err()
@@ -959,7 +1020,9 @@ func (q BodyQuery) keptMaterials(shares []MaterialShare) []MaterialShare {
 // keptRings returns at most MaxRings of rings, and how many answering rings
 // it left out. Only rings that answer q are kept: a ring of a type q asked
 // for, or one with a hotspot of a mineral q asked for. Each kept ring holds
-// only the hotspots of the minerals q asked for. Kept first is, for each
+// only the hotspots of the minerals q asked for; when q asked for ring types
+// and no mineral, it holds its most numerous ones (see mostHotspots), and which
+// rings answer is decided by the type alone. Kept first is, for each
 // hotspot filter in q's order, the ring with the most hotspots of its
 // mineral; then, when no ring kept so far is of a type q asked for, the
 // first that is; then the rest in the source's order. The kept rings stay in
@@ -972,9 +1035,15 @@ func (q BodyQuery) keptRings(rings []Ring) ([]Ring, int) {
 	var answering []Ring
 	for _, r := range rings {
 		c := Ring{Name: r.Name, Type: r.Type, Hotspots: q.askedHotspots(r.Hotspots)}
-		if slices.Contains(q.RingTypes, r.Type) || len(c.Hotspots) > 0 {
-			answering = append(answering, c)
+		// Asked before the hotspots of a search by type alone are filled in:
+		// they name no mineral that was asked for.
+		if !slices.Contains(q.RingTypes, r.Type) && len(c.Hotspots) == 0 {
+			continue
 		}
+		if len(q.Hotspots) == 0 {
+			c.Hotspots, c.HotspotsOmitted = mostHotspots(r.Hotspots)
+		}
+		answering = append(answering, c)
 	}
 
 	keep := make([]bool, len(answering))
@@ -1027,13 +1096,31 @@ func (q BodyQuery) askedHotspots(hotspots []HotspotCount) []HotspotCount {
 	return out
 }
 
+// mostHotspots returns the MaxRingHotspots most numerous of hotspots, the most
+// numerous first and those of one count in the order of hotspots, in a new
+// slice, nil for none, and how many more minerals hotspots holds. A mineral
+// listed twice counts once, by its larger count, as Ring.hotspots reads it.
+func mostHotspots(hotspots []HotspotCount) ([]HotspotCount, int) {
+	ranked := slices.Clone(hotspots)
+	slices.SortStableFunc(ranked, func(a, b HotspotCount) int { return cmp.Compare(b.Count, a.Count) })
+	var kinds []HotspotCount
+	for _, h := range ranked {
+		if !slices.ContainsFunc(kinds, func(k HotspotCount) bool { return k.Mineral == h.Mineral }) {
+			kinds = append(kinds, h)
+		}
+	}
+	kept := min(len(kinds), MaxRingHotspots)
+	return slices.Clip(kinds[:kept]), len(kinds) - kept
+}
+
 // resolveOpenNames replaces every open name in n, a normalised query, with the
 // source's own spelling: the commodity, or the rare good, each ship and each
-// module name, and then the prohibited commodity, in that order. Normalize
+// module name, then the prohibited commodity, and then the name of the order
+// (SortOrder.Name), in that order. Normalize
 // gave n its own copies of the market part, the rare good, the ships and the
 // module filters, so writing into them changes nothing of the caller's. Two
 // names that resolve to one are then asked for once. Every unknown name of the
-// four lists is one *UnknownNamesError (see nameResolver); n is then never
+// five lists is one *UnknownNamesError (see nameResolver); n is then never
 // searched with.
 func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
 	r := s.nameResolver()
@@ -1080,6 +1167,9 @@ func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
 		}
 		n.ProhibitedCommodity = names[0]
 	}
+	if err := resolveSortName(ctx, r, &n.Sort, StationSort.NameVocabulary); err != nil {
+		return r.stop(err)
+	}
 	return r.err()
 }
 
@@ -1102,6 +1192,24 @@ func (q StationQuery) trimOffers(rows []Station) []Station {
 		out[i].Ships = q.keptShips(out[i].Ships)
 		out[i].Modules, out[i].ModulesOmitted = q.keptModules(out[i].Modules)
 		out[i].RareGoods, out[i].RareGoodsOmitted = q.keptRareGoods(out[i].RareGoods)
+	}
+	return out
+}
+
+// trimVisits returns rows with each row's visit figures cut to those q's limits
+// name, in the order of the limits, and none when q has no limit. It is the one
+// place that picks the figures a row shows. rows have passed verification, so
+// every row has each. The rows are copied; the source's are not changed.
+func (q StationQuery) trimVisits(rows []Station) []Station {
+	out := slices.Clone(rows)
+	for i := range out {
+		var kept []VisitCount
+		for _, l := range q.Visits {
+			if v, ok := out[i].visits(l.Figure); ok {
+				kept = append(kept, VisitCount{Figure: l.Figure, Value: v})
+			}
+		}
+		out[i].Visits = kept
 	}
 	return out
 }

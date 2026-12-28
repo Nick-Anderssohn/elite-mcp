@@ -59,6 +59,42 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		namesMapped(t, search.AllRouteStyles(), routeStyleNames,
 			[]string{"beam", "fuel", "fuel_jumps", "guided", "optimistic", "pessimistic"})
 	})
+	t.Run("SystemOrder", func(t *testing.T) {
+		fields := map[search.SystemOrder]string{}
+		for by, field := range systemSortFields {
+			fields[by] = field.name
+			if (field.read == nil) != (by == search.SystemOrderDistance) {
+				t.Errorf("%s has a way to read its value: %t; every order but distance has one", by, field.read != nil)
+			}
+		}
+		namesMapped(t, search.AllSystemOrders(), fields, recordedSortableFields(t, sortableSystems))
+	})
+	t.Run("BodyOrder", func(t *testing.T) {
+		fields := map[search.BodyOrder]string{}
+		for by, field := range bodySortFields {
+			fields[by] = field.name
+			if (field.read == nil) != (by == search.BodyOrderDistance) {
+				t.Errorf("%s has a way to read its value: %t; every order but distance has one", by, field.read != nil)
+			}
+		}
+		namesMapped(t, search.AllBodyOrders(), fields, recordedSortableFields(t, sortableBodies))
+	})
+	t.Run("StarOrder", func(t *testing.T) {
+		// A star's order is sent as the body's of the same name, so it must be
+		// one, and take a name of the same vocabulary.
+		for _, by := range search.AllStarOrders() {
+			body := recordSort(search.SortOrder[search.StarOrder]{By: by}).By
+			if _, ok := bodySortFields[body]; !ok {
+				t.Errorf("%s has no field", by)
+			}
+			if got, want := body.NameVocabulary(), by.NameVocabulary(); got != want {
+				t.Errorf("%s takes a name of %q and is checked against %q", by, want, got)
+			}
+		}
+	})
+	t.Run("SortDirection", func(t *testing.T) {
+		namesMapped(t, search.AllSortDirections(), sortDirections, []string{"asc", "desc"})
+	})
 	t.Run("InjectionGrade", func(t *testing.T) {
 		if len(injectionStrengths) != len(search.AllInjectionGrades()) {
 			t.Errorf("%d strengths, the domain has %d grades", len(injectionStrengths), len(search.AllInjectionGrades()))
@@ -175,37 +211,51 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		}
 	})
 	t.Run("StationSort", func(t *testing.T) {
-		// A sort is written by the trade side too, so the table is keyed by
-		// both. Every pair the domain accepts, with each side and with no
-		// market part, has one rule; every pair it refuses has none; and the
-		// table holds nothing else.
+		// An order by a figure of the query's commodity is written by the trade
+		// side too. Every pair of an order and a side the domain accepts, with
+		// each side and with no market part, has a field of Spansh's list, and a
+		// way to read its value unless it is distance or price; every pair it
+		// refuses has none; and the tables hold no order twice and no other.
+		listed := recordedSortableFields(t, sortableStations)
 		sides := append([]search.TradeSide{""}, search.AllTradeSides()...)
-		accepted := 0
 		for _, s := range search.AllStationSorts() {
 			for _, side := range sides {
-				q := search.StationQuery{ReferenceSystem: "Sol", Sort: s}
+				q := search.StationQuery{ReferenceSystem: "Sol", Sort: search.SortOrder[search.StationSort]{By: s, Direction: search.SortAscending}}
+				if s.NameVocabulary() != "" {
+					q.Sort.Name = "Refinery"
+				}
 				if side != "" {
 					q.Market = &search.MarketFilter{Commodity: "Tritium", Side: side}
 				}
-				_, err := q.Normalize()
-				rule, ok := sortRules[sortChoice{sort: s, side: side}]
-				switch {
-				case err == nil && !ok:
-					t.Errorf("%v with side %q has no sort rule", s, side)
-				case err != nil && ok:
-					t.Errorf("%v with side %q has a sort rule, but the domain refuses it: %v", s, side, err)
+				_, refused := q.Normalize()
+				order, err := stationOrderOf(q)
+				if (refused == nil) != (err == nil) {
+					t.Errorf("%v with side %q: the domain says %v and the adapter %v", s, side, refused, err)
 				}
-				if err == nil {
-					accepted++
+				if err != nil {
+					continue
 				}
-				// Only a price is per commodity: it is the commodity's price.
-				if ok && rule.perCommodity != (s == search.SortPrice) {
-					t.Errorf("%v with side %q: per commodity is %t", s, side, rule.perCommodity)
+				if !slices.Contains(listed, order.field) {
+					t.Errorf("%v with side %q is by %q, which the recorded list lacks", s, side, order.field)
+				}
+				if byNone := s == search.SortDistance || s == search.SortPrice; (order.value.read == nil) != byNone {
+					t.Errorf("%v with side %q has a way to read its value: %t", s, side, order.value.read != nil)
+				}
+				// Only a commodity's figure and an order that takes a name are by
+				// one entry of a list.
+				if entry := s.NeedsMarket() || s.NameVocabulary() != ""; (order.entry != "") != entry {
+					t.Errorf("%v with side %q is by the entry %q", s, side, order.entry)
 				}
 			}
 		}
-		if len(sortRules) != accepted {
-			t.Errorf("the table has %d rules; the domain accepts %d sort choices", len(sortRules), accepted)
+		of := 0
+		for _, s := range search.AllStationSorts() {
+			if s.NeedsMarket() {
+				of++
+			}
+		}
+		if n := len(stationSortFields) + len(stationEntryFields) + of; n != len(search.AllStationSorts()) {
+			t.Errorf("the tables hold %d orders; the domain has %d", n, len(search.AllStationSorts()))
 		}
 	})
 	t.Run("TradeSide", func(t *testing.T) {
@@ -242,6 +292,15 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 			search.VocabProhibitedCommodity: fieldProhibitedCommodities,
 			search.VocabSpectralClass:       fieldSpectralClass,
 			search.VocabLuminosityClass:     fieldLuminosityClass,
+			search.VocabEconomy:             fieldEconomies,
+			// The kinds of surface signal come from signals too, less the
+			// minerals of ring_signals.
+			search.VocabAtmosphereGas: fieldAtmosphereComposition,
+			search.VocabSolidPart:     fieldSolidComposition,
+			search.VocabSurfaceSignal: fieldSignals,
+		}
+		if others := (map[search.OpenVocabulary]listField{search.VocabSurfaceSignal: fieldRingSignals}); !maps.Equal(vocabWithout, others) {
+			t.Errorf("the lists whose names a vocabulary leaves out are %v, want %v", vocabWithout, others)
 		}
 		for v, field := range want {
 			if got := vocabFields[v]; got != field {

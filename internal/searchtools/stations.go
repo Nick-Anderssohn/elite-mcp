@@ -18,7 +18,7 @@ const findStationsName = "find_stations"
 // in.
 const findStationsDescription = "Finds Elite Dangerous stations near a reference system that offer given services, " +
 	"a material trader or technology broker of a given kind, a large landing pad, a given location, type or government, " +
-	"or that prohibit a commodity, nearest first, a station by its name, or the stations on a given body's surface. " +
+	"or that prohibit a commodity, nearest first or in another order, such as by the visits " + sourceName + " counts, a station by its name, or the stations on a given body's surface. " +
 	servicesAfterTheUpdate +
 	blackMarketsAfterTheUpdate +
 	criminalGovernmentSentence +
@@ -62,19 +62,20 @@ const criminalGovernmentSentence = "criminal is the government the game has show
 	"which " + sourceName + " and the game's symbol still call Anarchy. "
 
 // findStationsInput is the tool's arguments: the shared station arguments,
-// the settlements switch and the shared station filters. It has none of its
-// own.
+// the settlements switch, the shared station filters and the shared order. It
+// has none of its own.
 type findStationsInput struct {
 	stationArgs
 	settlementArg
 	stationFilterArgs
+	stationSortArgs
 }
 
 // findStationsOutput is the tool's answer.
 type findStationsOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
 	playerLocation
-	Stations []stationRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched, or when carrier_docking_access left out every station of the page."`
+	Stations []stationRow `json:"stations" jsonschema:"The stations found, in the order asked for. Empty when nothing matched, or when carrier_docking_access left out every station of the page."`
 	unmappedWarnings
 	pageInfo
 }
@@ -96,16 +97,16 @@ type stationRow struct {
 	ControllingFaction string `json:"controlling_faction,omitempty" jsonschema:"What Spansh names as controlling the station: most often a minor faction, and it can be a name that is no faction of the station's system, such as the word FleetCarrier on a fleet carrier. Absent when Spansh gives none."`
 	UpdatedAt          string `json:"updated_at" jsonschema:"When Spansh's record of the station was last reported, in UTC (RFC 3339). It is one time for the whole record."`
 	AgeHours           *int64 `json:"age_hours,omitempty" jsonschema:"Whole hours since updated_at. Absent when updated_at lies more than five minutes in the future: the age is then unknown."`
+	visitsOut
+	sortValueOut
 }
 
 // stationQueryFields maps each StationQuery field find_stations sets, by its
 // Go name, to the property that sets it, for error wording.
-var stationQueryFields = with(stationArgFields, stationFilterFields)
+var stationQueryFields = with(stationArgFields, stationFilterFields, stationSortFields)
 
-// stationWarnings is what find_stations' warnings say that is its own: a row
-// has a property for each covered filter, and leaves it out for a value the
-// server does not map.
-var stationWarnings = stationFilterWarnings(stationQueryFields, rowsShowNo)
+// stationWarnings is what find_stations' warnings say that is its own.
+var stationWarnings = stationFilterWarnings(stationQueryFields)
 
 // findStationsDef returns the tool's Def. Every enum list, limit and default
 // comes from package search.
@@ -114,7 +115,7 @@ func findStationsDef() toolkit.Def {
 		Name:        findStationsName,
 		Description: findStationsDescription,
 		OpenWorld:   true,
-		Props:       with(stationArgProps(), settlementArgProps(), stationFilterProps()),
+		Props:       with(stationArgProps(), settlementArgProps(), stationFilterProps(), sortArgProps(search.StationSortsFor(false))),
 	}
 }
 
@@ -155,6 +156,7 @@ func stationQuery(in findStationsInput, updatedAfter time.Time) search.StationQu
 	q := in.stationArgs.query()
 	in.settlementArg.apply(&q)
 	in.stationFilterArgs.apply(&q, updatedAfter)
+	q.Sort = in.stationSortArgs.order()
 	return q
 }
 
@@ -169,7 +171,7 @@ func stationsOutput(in findStationsInput, p search.StationPage, now time.Time) (
 		ReferenceSystem:  p.Reference.Name,
 		Stations:         make([]stationRow, 0, len(p.Stations)), // never nil: nil encodes as null
 		unmappedWarnings: unmappedWarnings{Warnings: warnings},
-		pageInfo:         pageInfoOf(p, widenStations(in)),
+		pageInfo:         pageInfoOf(p, widenStations(in), in.stationSortArgs.order()),
 	}
 	for _, st := range p.Stations {
 		out.Stations = append(out.Stations, stationRowOf(st, now))
@@ -191,6 +193,8 @@ func stationRowOf(st search.Station, now time.Time) stationRow {
 		ControllingFaction: st.ControllingFaction,
 		UpdatedAt:          timestamp(st.UpdatedAt),
 		AgeHours:           ageHours(st.UpdatedAt, now),
+		visitsOut:          visitsOf(st),
+		sortValueOut:       sortValueOf(st.SortValue),
 	}
 }
 

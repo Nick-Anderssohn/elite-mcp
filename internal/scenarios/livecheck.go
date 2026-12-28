@@ -121,7 +121,6 @@ const (
 	checkGivenWithRebuy     = "is_given_exactly_with_rebuy_cost_cr"
 	checkListedWhenRowLacks = "is_listed_in_not_known_exactly_when_a_row_lacks_it"
 	checkNoteWithRowZero    = "is_given_exactly_when_a_row_has_rebuy_cost_cr_0"
-	checkGivenIsTypedObject = "is_an_object_with_a_type_when_given"
 )
 
 // The names of the live checks of an answer of synthesis, as a finding
@@ -203,18 +202,11 @@ func noDrawForAShipInStorage(result map[string]any) *Finding {
 	return nil
 }
 
-// givenObjectWithType returns a rule that requires the result's field, when
-// given, to be an object whose type is a text that is not empty: a ship an
-// answer gives only when it was named by its id.
-func givenObjectWithType(field string) liveRule {
-	ok := objectWithText("type")
-	return func(result map[string]any) *Finding {
-		if raw, present := result[field]; present && !ok(raw) {
-			return &Finding{Check: checkGivenIsTypedObject, Field: field}
-		}
-		return nil
-	}
-}
+// shipKnownOrListed requires the ship an answer is of to be an object whose
+// type is a text that is not empty, or else to be listed in not_known. It says
+// nothing of a name or an ident: the Checks on the hand-built folders hold
+// where an answer may give one.
+var shipKnownOrListed = knownOrListed("ship", "ship", objectWithText("type"))
 
 // storedRebuyIsSound requires, of every row of ships, its rebuy_cost_cr,
 // when given, to be a whole number not below zero, and its rebuy_as_of, a
@@ -761,6 +753,16 @@ func routeIsSound(result map[string]any) *Finding {
 		}
 	}
 	return nil
+}
+
+// playerSystemGivenWithARoute requires, of a route that is plotted,
+// player_system to be a text that is not empty, or else to be listed in
+// not_known: the system the jumps left are counted from.
+func playerSystemGivenWithARoute(result map[string]any) *Finding {
+	if result["has_route"] != true {
+		return nil
+	}
+	return knownOrListed("player_system", "player_system", nonEmptyText)(result)
 }
 
 // rowCountUnlessListed requires the list under key to hold exactly n rows,
@@ -1748,6 +1750,7 @@ const (
 	checkNotAboveSpecies = "is_not_above_species"
 	checkAnalysedNotSold = "is_an_analysed_species_not_sold"
 	checkAtMostNames     = "has_at_most_the_names_asked_for"
+	checkIsATime         = "is_a_time_in_utc"
 )
 
 // exobiologyLeftOutFields are the counts of a record of exobiology_log of
@@ -1921,6 +1924,54 @@ func unmatchedSalesAreSound(result map[string]any) *Finding {
 		}
 	}
 	return nil
+}
+
+// removedByDeathsAreSound requires removed_by_deaths of exobiology_log, when
+// given, to be an object whose species is a whole number above 0, whose
+// base_value_cr is a whole number not below 0, whose values_not_known and
+// values_unsure, when given, are each a whole number above 0 and not above
+// species, and whose last_death_at is a time in UTC: it is given only when a
+// death took out an analysed species.
+func removedByDeathsAreSound(result map[string]any) *Finding {
+	const at = "removed_by_deaths"
+	raw, present := result[at]
+	if !present {
+		return nil
+	}
+	removed, ok := raw.(map[string]any)
+	if !ok {
+		return &Finding{Check: checkIsAnObject, Field: at}
+	}
+	species := removed["species"]
+	if !wholeNumberNotBelowZero(species) || !numberAboveZero(species) {
+		return &Finding{Check: checkWholeAboveZero, Field: at + ".species"}
+	}
+	if !wholeNumberNotBelowZero(removed["base_value_cr"]) {
+		return &Finding{Check: checkWholeNotBelowZero, Field: at + ".base_value_cr"}
+	}
+	for _, f := range []string{"values_not_known", "values_unsure"} {
+		if bad := wholeAboveZeroWhenGiven(f)(removed); bad != nil {
+			return &Finding{Check: bad.Check, Field: at + "." + f}
+		}
+		if n, given := removed[f].(float64); given && n > species.(float64) {
+			return &Finding{Check: checkNotAboveSpecies, Field: at + "." + f}
+		}
+	}
+	if _, ok := utcTime(removed["last_death_at"]); !ok {
+		return &Finding{Check: checkIsATime, Field: at + ".last_death_at"}
+	}
+	return nil
+}
+
+// textWhenGiven requires the result's field, when given, to be a text that is
+// not empty.
+func textWhenGiven(field string) liveRule {
+	return func(result map[string]any) *Finding {
+		if v, given := result[field]; given && !nonEmptyText(v) {
+			return &Finding{Check: checkIsText, Field: field}
+		}
+		return nil
+	}
 }
 
 // textsWhenGiven requires the result's field, when given, to be a list of

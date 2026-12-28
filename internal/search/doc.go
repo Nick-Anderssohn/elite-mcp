@@ -15,7 +15,7 @@
 //
 // # Reading typed names
 //
-// A typed name of each of the thirteen open vocabularies with a list is read
+// A typed name of each of the seventeen open vocabularies with a list is read
 // as typed alone: `resolveName` finds a name of the source's list only as
 // `match.Match` does, equal once case, spaces and punctuation are set aside,
 // and a final `s` dropped or an abbreviation written out finds none. A name
@@ -230,6 +230,181 @@
 // Of each pair, a faction's influence among them, a least above its most is
 // refused (`ProblemLeastAboveMost`, for the least, its `Other` the most).
 //
+// # Sort orders
+//
+// Each kind of search owns the closed list of what it can be sorted by, the
+// names it gives them, a source's names for them, and how a source reads its
+// rows' values: there is no one list of every order with marks for where each
+// applies, so an order added to one search touches no other, though two lists
+// hold the same name. That is meant, and is no repetition to remove. A system
+// search's is `SystemOrder` (`AllSystemOrders`: `distance` and 25 more), a
+// station search's `StationSort` (`AllStationSorts`: `distance`, `price`,
+// `quantity` and 42 more), a body search's `BodyOrder` (`AllBodyOrders`:
+// `distance` and 50 more), and a star search's `StarOrder` (`AllStarOrders`:
+// `distance` and 34 more). A star is a body, and the last two give one name to
+// one thing, so a source can share its names and its reading between them; but
+// each list is written out, so an order added for bodies is not offered for
+// stars, which have no gravity, surface, materials or surface signals.
+//
+// What sorted searches share is in `sort.go`, and it is no more than this: the
+// shape of an order, `SortOrder`, which order, which `SortDirection` and, for an
+// order that takes one, which name; the rule for its default and its refusals;
+// the value a row was sorted by, `SortValue`; the order check, `verifySorted`,
+// which `verifyOrder` runs for a search whose own order is by distance; and the
+// rule that says whether anything found has a value, `noSortValueFound`.
+//
+// The rule for defaults: a query that names no order has its search's own,
+// distance, but price for a station search with a market part. An order either
+// has a direction of its own when the query gives none, as distance has,
+// ascending, which is nearest first, and price, the best first, or needs one,
+// and is refused without it (`ProblemNeedsDirection`, for `Sort.By`, with
+// `Sort.Direction` in `Other`), since a guessed one would answer "the
+// highest" with the lowest. An order outside the search's list and a direction
+// outside `AllSortDirections` are `ProblemNotInSet`. A direction given with no
+// order applies to the search's own. `Normalize` applies the rule, so a refusal
+// comes before the source is asked anything.
+//
+// An order says itself whether it takes a name, and of which open vocabulary:
+// the `NameVocabulary` of `StationSort`, `BodyOrder` and `StarOrder`, which
+// gives none for an order that takes none. `economy_share`, a station's share of
+// one economy, takes one of `VocabEconomy`; no system order takes any. Five
+// orders of a body search take one: `material_percent` of `VocabMaterial`,
+// `ring_hotspots` of `VocabRingHotspot`, the two lists the filters read too,
+// `atmosphere_percent` of `VocabAtmosphereGas`, `solid_percent` of
+// `VocabSolidPart` and `signals_of_kind` of `VocabSurfaceSignal`, which holds
+// every kind of surface signal the source has, also those `BodySignal` lacks,
+// and no mineral of a hotspot. Of those a star search has `ring_hotspots` alone.
+// Without a name, a blank one included, such an order is refused
+// (`ProblemNeedsName`), and so is a name beside any other order, or with no order
+// given (`ProblemTakesNoName`); both are for `Sort.By`, with the order as the
+// value and `Sort.Name` in `Other`.
+// `resolveSortName` resolves the name through the call's `nameResolver`, after
+// the other names, so one refusal holds every unknown name of the call.
+//
+// Two orders of a station search are figures of the commodity a query's market
+// part names, `price` and `quantity`, the supply when buying and the demand when
+// selling. `StationSort.NeedsMarket` is the one rule of which, and
+// `StationSortsFor` the list a query with or without a market part takes: 45
+// orders or 43. `Normalize` refuses the two without one, for a query with
+// `HomeRareGoods` too (`ProblemNotInSet`), and a tool lists its orders from the
+// same function. Price alone but distance has a direction of its own, best
+// first: the cheapest when buying and the best-paying when selling.
+//
+// A `SortValue` is a number in the unit the order's name gives, a time, one
+// word of the source's exactly as it writes it, or none. A source gives it with
+// each row of a search by any order but distance, read from the very field it
+// sorted by: a row's own field would not do, since it holds the domain's word
+// for the source's, and a 0 for a figure the source does not give, as the three
+// control figures of a system no Power controls. A 0 is a value; an empty word
+// is none.
+//
+// `VerifySystems` checks the order. By distance, rows stand nearest or farthest
+// first, within the tolerance of every distance. By any other order, rows with
+// a value stand in the direction asked for, numbers by size, times by time and
+// words by their bytes, capitals before small letters; rows with none stand
+// after every row with one, in both directions, in any order among themselves;
+// rows of one value, equal exactly and with no tolerance, stand nearest first;
+// and values of two kinds on a page are a breach. The page is checked as the
+// source returned it, before absent factions leave rows out, so a row out of
+// order refuses the page also when it would have been left out.
+//
+// `VerifyStations` checks a station page in the same way, before a docking
+// access leaves carriers out, with two differences. By price it reads the price
+// of the row's own offer (`verifyPriceOrder`): a source gives no `SortValue` for
+// it, and rows of one price stand in any order of distance, since such a search
+// asks for no second key. By quantity the value a source gives must be the
+// quantity of the row's offer on the query's side.
+//
+// `VerifyBodies` and `VerifyStars` check a page as `VerifySystems` does. Three
+// orders of a body search, and no other order of any search, have an allowance:
+// `material_percent`, `atmosphere_percent` and `solid_percent`. The source orders
+// a share rounded to four decimals and then by distance, while a row shows up to
+// six, so a row may stand before one whose share is better by up to
+// `ShareAllowance`, 0.0001 of a percentage point, and rows of equal share in any
+// order of distance. Each row is held against the furthest of those before it,
+// not the last alone, so that rows cannot drift the wrong way within the
+// allowance. Rows with no value stand last here too. The tolerance of a filter's
+// limit is wider and is not used: it would let real disorder through.
+//
+// Where a body has several rings, belts or entries of one name, its value is the
+// lowest of theirs when ascending and the highest when descending, whichever
+// rings the query asked about. The value is the source's own record's and never
+// the row's: `Service` cuts a row's materials and rings to what the query asked
+// about, so the material or the ring a row was sorted by is not on it unless a
+// filter names it.
+//
+// The `NoSortValueFound` of `SystemPage`, `StationPage`, `BodyPage` and
+// `StarPage` says that the source has no value to sort by for anything of the
+// whole search. `Service` judges it from the first page as the source returned
+// it, before any row is left out, since a page can lose exactly the rows that had a value, as fleet
+// carriers sorted by their own name: rows without a value stand last, so a first
+// row without one means that no row has any. A later page, a page with no row
+// and an order by distance or price say nothing of it.
+//
+// A source that may skip a sort key it does not know, without an error, asks
+// for no field its own list of sortable fields lacks, and returns a
+// `*SourceOrderMissingError`: the list, the order as a caller writes it, the
+// field, and the `SourceContractError` it is, which `Unwrap` returns. It is one
+// type for every kind of search, and no `*SourceValueMissingError`, since the
+// field can still be filtered on.
+//
+// `Service` makes two system searches of its own, `Service.SystemFactions`' and
+// the one that looks for a faction the lookup does not offer
+// (`Service.factionListed`). Each builds a query of its own that names no order,
+// so both stay nearest first whatever order the caller asked for. So does the
+// station search of `Service.StationMarket`, which takes no order and no visit
+// limit.
+//
+// # The hotspots of a ring
+//
+// A body's row keeps the rings that answer the query, at most `MaxRings`
+// (`BodyQuery.keptRings`), and what a kept ring lists depends on what the query
+// asked. With hotspot filters, with or without ring types, a ring lists the
+// minerals asked for alone, in the source's order, and `Ring.HotspotsOmitted` is
+// 0, though the ring can have others. With ring types and no hotspot filter the
+// request leaves open what the rings hold, so each lists its hotspots: at most
+// `MaxRingHotspots`, 4, kinds, the most numerous first and those of one count in
+// the source's order, with `HotspotsOmitted` how many more kinds the source
+// lists. Which rings answer is then decided by the type alone. With neither, a
+// row keeps no ring, whatever the search sorts by. The source's own rows are
+// never changed.
+//
+// # Visits
+//
+// A source gives up to seven figures of the visits to a station, the closed set
+// `VisitFigure` (`AllVisitFigures`: `visits_6h`, `visits_12h`, `visits_24h`,
+// `visits_7d`, `visits_30d`, `visits_all_time`, `trending_24h`), and says of none
+// what it counts. The first six are counts, whole numbers
+// (`VisitFigure.IsCount`). Each figure's name is also an order of a station
+// search, which `StationSort` takes from this list.
+//
+// `StationQuery.Visits` is a list of `VisitLimit`s, every one of which a station
+// must meet, whatever else the query asks for. Each has a figure and a least, a
+// most or both, ends included and each a pointer, so a given 0 is a limit: a
+// most of 0 asks for a station with no visit in that time. `Normalize` keeps
+// their order and refuses a figure outside the set (`ProblemNotInSet`), one given
+// twice (`ProblemRepeated`), a limit with neither end (`ProblemNoLimit`), an end
+// below 0 or above `MaxVisits`, 999,999,999, one with a fraction for a count
+// (`ProblemNotWhole`), and a least above its most (`ProblemLeastAboveMost`).
+//
+// A station the source gives no such figure meets no limit on it, a most of 0
+// included: no figure is not 0. Verification rejects a row that breaks a limit
+// or lacks its figure, comparing a count exactly and `trending_24h` with the
+// tolerance. A source leaves a figure it has not out of `Station.Visits`, and
+// reads figures only for a query that limits them, so one it writes otherwise one
+// day fails no other search. A row then keeps the figures the query's limits
+// name, in the order of the limits, and none without a limit, also when the
+// query sorts by one: `trimVisits` is the one place that picks them.
+//
+// # The age limit of a search
+//
+// `StationPage.MaxAgeDays` is the age limit the search ran with on the data the
+// query asks about, the query's own or the default of its kind, so that no tool
+// works the default out again; 0 for a query with no market part,
+// `HomeRareGoods`, ships or modules, which has none. `StationQuery.headed` fills
+// it in with the rest that a page says of its search, for a page with rows and
+// for one no search was made for.
+//
 // # Values a source no longer lists
 //
 // A string a source maps a value to that the source's own list no longer holds
@@ -293,10 +468,10 @@
 // `StationQuery.HomeRareGoods` asks for the stations that some rare good comes
 // from: `Normalize` refuses it with a market part, ships or modules
 // (`ProblemNotInSet`, for the field `HomeRareGoods`), since each kind of data
-// has its own age limit, and with no market part its sort is by distance and a
-// sort by price is refused by the rule that exists; a `MaxAgeDays` of 0 is
-// `DefaultRareGoodsMaxAgeDays`, 30, since where a rare good comes from still
-// answers the question when the market is weeks old. Such a query runs only
+// has its own age limit, and with no market part its sort is by distance unless
+// the query names another, and one by price or by quantity is refused by the
+// rule that exists; a `MaxAgeDays` of 0 is `DefaultRareGoodsMaxAgeDays`, 30,
+// since where a rare good comes from still answers the question when the market is weeks old. Such a query runs only
 // inside a freshness window on the market data, set by `Service` alone, which
 // `MarketWindow` gives as for a market query.
 //
@@ -307,8 +482,8 @@
 // order, and a row of any other search none. Verification rejects a row of
 // such a search that lists no such offer, which proves the source ignored the
 // filter, or one not so marked, or whose market data lies outside the window,
-// and a row of any other search that lists one; the rows are in order of
-// distance, and every rule of any station query holds as before.
+// and a row of any other search that lists one; every rule of any station query
+// holds as before, that of its order too.
 //
 // `StationQuery.RareGood`, a `RareGoodFilter`, narrows such a search to a good
 // of one name, resolved through `VocabCommodity`, a least supply and a most to
@@ -458,7 +633,7 @@
 // later than now among them, the service asks for no search, after resolving
 // the call's names, and answers an empty page: its reference, page and limit
 // set, no row and a total of 0, with what the page otherwise says of the query:
-// a station page's market part, rare good and, for a query with docking
+// a station page's market part, rare good, age limit and, for a query with docking
 // accesses, the two counts of `CarrierScan`, both 0; and a system page's
 // `RolePower` and, for a query with absent factions, the two counts of
 // `Absent`, both 0. So no request ever carries a range whose start is after

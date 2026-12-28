@@ -78,7 +78,7 @@ func TestNormalizeMarketDefaults(t *testing.T) {
 				Market:          &search.MarketFilter{Commodity: "Tritium", Side: search.SideBuy, MinQuantity: search.DefaultMinSupply},
 				MaxAgeDays:      search.DefaultMarketMaxAgeDays,
 				Location:        search.LocationAny,
-				Sort:            search.SortPrice,
+				Sort:            stationsBy(search.SortPrice, search.SortAscending),
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -91,7 +91,7 @@ func TestNormalizeMarketDefaults(t *testing.T) {
 				Market:          &search.MarketFilter{Commodity: "Tritium", Side: search.SideSell, MinQuantity: search.DefaultMinDemand},
 				MaxAgeDays:      search.DefaultMarketMaxAgeDays,
 				Location:        search.LocationAny,
-				Sort:            search.SortPrice,
+				Sort:            stationsBy(search.SortPrice, search.SortDescending),
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -100,7 +100,7 @@ func TestNormalizeMarketDefaults(t *testing.T) {
 			in: func() search.StationQuery {
 				q := marketQuery("Platinum", search.SideSell, 500)
 				q.MaxAgeDays = search.MaxAgeDaysLimit
-				q.Sort = search.SortDistance
+				q.Sort.By = search.SortDistance
 				return q
 			}(),
 			want: search.StationQuery{
@@ -108,7 +108,7 @@ func TestNormalizeMarketDefaults(t *testing.T) {
 				Market:          &search.MarketFilter{Commodity: "Platinum", Side: search.SideSell, MinQuantity: 500},
 				MaxAgeDays:      search.MaxAgeDaysLimit,
 				Location:        search.LocationAny,
-				Sort:            search.SortDistance,
+				Sort:            nearestStations,
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -124,7 +124,7 @@ func TestNormalizeMarketDefaults(t *testing.T) {
 				Market:          &search.MarketFilter{Commodity: "Gold", Side: search.SideBuy, MinQuantity: 1},
 				MaxAgeDays:      1,
 				Location:        search.LocationAny,
-				Sort:            search.SortPrice,
+				Sort:            stationsBy(search.SortPrice, search.SortAscending),
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -135,7 +135,7 @@ func TestNormalizeMarketDefaults(t *testing.T) {
 				ReferenceSystem: "Sol",
 				MaxAgeDays:      7,
 				Location:        search.LocationAny,
-				Sort:            search.SortDistance,
+				Sort:            nearestStations,
 				Limit:           search.DefaultLimit,
 			},
 		},
@@ -201,10 +201,10 @@ func TestNormalizeMarketRejects(t *testing.T) {
 			"MaxAgeDays", search.ProblemNegative, "-1"},
 		{"age limit above the greatest", market(func(q *search.StationQuery) { q.MaxAgeDays = search.MaxAgeDaysLimit + 1 }),
 			"MaxAgeDays", search.ProblemAboveMax, "366"},
-		{"unknown sort", market(func(q *search.StationQuery) { q.Sort = "profit" }),
-			"Sort", search.ProblemNotInSet, "profit"},
-		{"price sort with no market part", search.StationQuery{ReferenceSystem: "Sol", Sort: search.SortPrice},
-			"Sort", search.ProblemNotInSet, "price"},
+		{"unknown sort", market(func(q *search.StationQuery) { q.Sort.By = "profit" }),
+			"Sort.By", search.ProblemNotInSet, "profit"},
+		{"price sort with no market part", search.StationQuery{ReferenceSystem: "Sol", Sort: stationsBy(search.SortPrice, "")},
+			"Sort.By", search.ProblemNotInSet, "price"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -232,7 +232,7 @@ func TestMarketQueryAlwaysHasFreshnessWindow(t *testing.T) {
 			for _, age := range []int{0, 1, 30, search.MaxAgeDaysLimit} {
 				for _, sort := range []search.StationSort{"", search.SortPrice, search.SortDistance} {
 					q := marketQuery("tritium", side, 0)
-					q.MaxAgeDays, q.Sort = age, sort
+					q.MaxAgeDays, q.Sort.By = age, sort
 					got := windowed(t, q, fixedNow)
 					if _, ok := got.MarketWindow(); !ok {
 						t.Errorf("side %s, age %d, sort %q: the source got a market query with no window", side, age, sort)
@@ -256,7 +256,7 @@ func TestMarketQueryAlwaysHasFreshnessWindow(t *testing.T) {
 		if want := fixedNow().Add(24 * time.Hour); !w.To.Equal(want) {
 			t.Errorf("window ends %v, want %v from the service's own clock", w.To, want)
 		}
-		old.Market, old.Sort = nil, search.SortDistance
+		old.Market, old.Sort = nil, nearestStations
 		src := marketSource(goodPage())
 		if _, err := search.NewService(src, fixedNow).Stations(context.Background(), old); err != nil {
 			t.Fatal(err)
@@ -578,7 +578,7 @@ func TestVerifyMarketAccepts(t *testing.T) {
 	})
 	t.Run("sorted by distance, prices in any order", func(t *testing.T) {
 		q := marketQuery("Tritium", search.SideBuy, 1000)
-		q.Sort, q.Limit = search.SortDistance, 5
+		q.Sort, q.Limit = nearestStations, 5
 		p := buyPage()
 		slices.SortFunc(p.Stations, func(a, b search.Station) int { return int(a.DistanceLY - b.DistanceLY) })
 		if err := search.VerifyStations(windowed(t, q, fixedNow), p); err != nil {
@@ -651,7 +651,7 @@ func TestVerifyMarketRejects(t *testing.T) {
 
 func TestVerifyPriceSortNeedsAMarketPart(t *testing.T) {
 	q := strictQuery(t)
-	q.Sort = search.SortPrice
+	q.Sort.By = search.SortPrice
 	err := search.VerifyStations(q, strictPage())
 	var ce *search.SourceContractError
 	if err == nil || errors.As(err, &ce) {

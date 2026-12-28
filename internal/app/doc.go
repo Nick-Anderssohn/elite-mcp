@@ -18,7 +18,9 @@
 // tool, since a model sees every tool's
 // name and description before it loads any, and a tool a later change adds
 // is covered by an area, not by a clause of its own. They keep the rules a
-// model needs before it calls a tool: where search data comes from and how
+// model needs before it calls a tool: that a search near a system lists the
+// nearest first, or a commodity's best price, and can be sorted by many other
+// fields instead, `sortedSearchesSentence`; where search data comes from and how
 // old it can be; that the player's state is read from the journal files on
 // this PC, and that every answer says how old it is and what it could not
 // find; to tell the user what an answer says refreshes a value the question
@@ -34,7 +36,10 @@
 // instructions, that no tool's name with an underscore is, and the length;
 // `TestInstructionsRules` holds the key words first and the rules on search
 // data, the state and where a search starts; `TestInstructionsSayToPassOnARefresh`
-// the words to pass on a refresh, in the sentence on the player's state; and
+// the words to pass on a refresh, in the sentence on the player's state;
+// `TestInstructionsSayTheSearchesCanBeSorted` `sortedSearchesSentence`, to its
+// words, once, between the overview of the searches and the sentence on where
+// search data comes from; and
 // `TestInstructionsSayWhereTheRolePowerComesFrom` `rolePowerSentence`, to its
 // words, once, right after the sentence on where a search starts, and to at
 // most 100 characters.
@@ -107,9 +112,11 @@
 // exactly one entry, either the argument, in the test's own table, or a reason
 // why there is none, in docs/features.md under "Row fields no argument filters
 // on". The reasons stand in that document and nowhere else, and each starts
-// with one of two openings: Spansh cannot, for a filter a live search showed
-// Spansh ignores, or the server's own, for a count of what the row leaves out.
+// with one of three openings: Spansh cannot, for a filter a live search showed
+// Spansh ignores; the server's own, for a count of what the row leaves out; or
+// the sort's own, which the test takes for the field `sort_value` alone, what
+// the row was sorted by, shown only because the search sorted by it.
 // That a filter is not built, or that nothing asked for it, is no reason, and
 // the test refuses it. So a change that adds a field to a row adds its
-// argument with it, unless one of the two reasons holds.
+// argument with it, unless one of the three reasons holds.
 package app

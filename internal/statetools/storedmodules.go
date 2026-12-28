@@ -3,6 +3,7 @@ package statetools
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
@@ -58,8 +59,8 @@ func lastModuleRating() string {
 // storedModulesInput is the tool's arguments.
 type storedModulesInput struct {
 	Module string `json:"module,omitempty" jsonschema:"Only the modules of this kind (frame shift drive) or this model, by its full name (Bi-Weave Shield Generator), matched loosely. A kind's name keeps every module of that kind, whatever its model: a plain frame shift drive and one with supercruise overcharge alike. A full name keeps that model alone. A word several kinds share (limpet controller) keeps the modules of all of them. Any module when absent."`
-	Class  *int   `json:"class,omitempty" jsonschema:"Only the modules of this class: the number of their size, 0 for a utility. Any class when absent."`
-	Rating string `json:"rating,omitempty" jsonschema:"Only the modules of this rating letter, A being the best. Any rating when absent."`
+	Class  *int   `json:"class,omitempty" jsonschema:"Only the modules of this class: the number of their size, 0 for a utility. One whose class the server does not know, such as a docking computer or Supercruise Assist, is left out; left_out_not_known counts it unless another filter rules it out. Any class when absent."`
+	Rating string `json:"rating,omitempty" jsonschema:"Only the modules of this rating letter, A being the best. One whose rating the server does not know, such as most weapons or a docking computer, is left out; left_out_not_known counts it unless another filter rules it out. Any rating when absent."`
 	Limit  int    `json:"limit,omitempty" jsonschema:"Most modules on one page."`
 	Page   int    `json:"page,omitempty" jsonschema:"Which page of modules, from 0. Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows."`
 }
@@ -73,6 +74,7 @@ type storedModulesOutput struct {
 	Modules           []storedModuleOutput `json:"modules" jsonschema:"One page of the stored modules the filters keep: those at a station first, by system, station and name; then those in transit. Empty when none passes, or when they are not known."`
 	StoredTotal       *int                 `json:"stored_total,omitempty" jsonschema:"How many modules are stored, whatever the filters. Absent when they are not known."`
 	Total             *int                 `json:"total,omitempty" jsonschema:"How many stored modules the filters keep, on every page. Absent when they are not known."`
+	LeftOutNotKnown   *int                 `json:"left_out_not_known,omitempty" jsonschema:"How many stored modules, on every page, were left out because the server does not know what a filter asks about, and nothing it knows of them rules them out: they may be what was asked for. It does not know the rating of most weapons, the class and the rating of a few modules such as a docking computer, Supercruise Assist or the Detailed Surface Scanner, or what a module its tables lack is. Present only above 0; a call without the filters lists them."`
 	Page              int                  `json:"page" jsonschema:"This page, from 0."`
 	NextPage          *int                 `json:"next_page,omitempty" jsonschema:"The page to ask for next. Absent when there are no more modules."`
 	envelope
@@ -156,8 +158,8 @@ func storedModulesOut(v commander.StoredModulesView, in storedModulesInput) stor
 	out.TransfersQuotedTo = quotedToOut(l.QuotedTo)
 	out.StoredTotal = ptr(len(l.Modules))
 
-	kept := keptStoredModules(l.Modules, in)
-	out.Total = ptr(len(kept))
+	kept, leftOutNotKnown := keptStoredModules(l.Modules, in)
+	out.Total, out.LeftOutNotKnown = ptr(len(kept)), aboveZero(leftOutNotKnown)
 	shown, next := pageOf(kept, storedLimit(in.Limit), in.Page)
 	out.NextPage = next
 
@@ -189,30 +191,31 @@ func storedModulesOut(v commander.StoredModulesView, in storedModulesInput) stor
 	return out
 }
 
-// keptStoredModules returns the stored modules each filter of the arguments
-// passes, in their order: the modules the word in module names, as
-// findModules reads it for ship_loadout too; those of the class; those of
-// the rating. A module the tables do not know passes none of them.
-func keptStoredModules(all []commander.StoredModule, in storedModulesInput) []commander.StoredModule {
-	modules := all
+// keptStoredModules returns the stored modules every filter of the arguments
+// keeps, in their order, and how many of the others are left out only because
+// the server does not know what a filter asks about. Each filter judges a
+// module once: the word in module, as findModules reads it for ship_loadout
+// too, and the class and the rating, by what the module's code tells. A module
+// the tables do not know can be judged by none of the three.
+func keptStoredModules(all []commander.StoredModule, in storedModulesInput) (kept []commander.StoredModule, leftOutNotKnown int) {
+	var named []int
 	if in.Module != "" {
-		f := findModules(in.Module, len(all), func(i int) (gamedata.Module, bool) { return all[i].Module, all[i].InTable })
-		modules = make([]commander.StoredModule, len(f.found))
-		for i, k := range f.found {
-			modules[i] = all[k]
-		}
+		named = findModules(in.Module, len(all), func(i int) (gamedata.Module, bool) { return all[i].Module, all[i].InTable }).found
 	}
-	var kept []commander.StoredModule
-	for _, m := range modules {
-		if in.Class != nil && !(m.InTable && m.Module.HasClass && m.Module.Class == *in.Class) {
-			continue
+	return sift(all, func(i int) verdict {
+		m, inTable := all[i].Module, all[i].InTable
+		var verdicts []verdict
+		if in.Module != "" {
+			verdicts = append(verdicts, matches(inTable, slices.Contains(named, i)))
 		}
-		if in.Rating != "" && !(m.InTable && m.Module.Rating == in.Rating) {
-			continue
+		if in.Class != nil {
+			verdicts = append(verdicts, matches(inTable && m.HasClass, m.Class == *in.Class))
 		}
-		kept = append(kept, m)
-	}
-	return kept
+		if in.Rating != "" {
+			verdicts = append(verdicts, matches(inTable && m.Rating != "", m.Rating == in.Rating))
+		}
+		return judgedBy(verdicts...)
+	})
 }
 
 // storedModuleOut maps one stored module to its row: by the rule of

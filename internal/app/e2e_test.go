@@ -501,8 +501,8 @@ func TestOutageEndToEnd(t *testing.T) {
 // rare goods call with an argument that means nothing there, are refused by
 // the tool's own rules. The domain's rules refuse a commodity with no intent,
 // a price limit of the wrong side or without what it limits, a least above
-// its most, independent beside another allegiance, and carrier_docking_access
-// with no fleet carriers included, each still before any request. plan_route
+// its most, independent beside another allegiance, an order with no direction,
+// and carrier_docking_access with no fleet carriers included, each still before any request. plan_route
 // requires nothing in its schema, since a call that collects a route gives only
 // its plot_id: a new route that lacks what one needs, arguments that do not go
 // together and a ship whose figures are missing are refused by its own rules
@@ -692,6 +692,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"bodies_genera_not_a_list", bodiesTool, bodies(map[string]any{"genera": "bacterium"})},
 		// A moon is a planet to Spansh, and so to the tool.
 		{"bodies_unknown_body_type", bodiesTool, bodies(map[string]any{"body_type": "moon"})},
+		// The orders of a body search: the schema refuses one it lacks,
+		// Spansh's own name for one among them, and the domain one that lacks
+		// its direction or its name, and a name that no order takes.
+		{"bodies_unknown_sort_by", bodiesTool, bodies(map[string]any{"sort_by": "ring_signal", "sort_direction": "descending", "sort_name": "Painite"})},
+		{"bodies_sort_by_without_sort_direction", bodiesTool, bodies(map[string]any{"sort_by": "gravity_g"})},
+		{"bodies_sort_by_material_percent_without_sort_name", bodiesTool, bodies(map[string]any{"sort_by": "material_percent", "sort_direction": "descending"})},
+		{"bodies_sort_name_beside_another_order", bodiesTool, bodies(map[string]any{"sort_by": "surface_temperature_k", "sort_direction": "descending", "sort_name": "Polonium"})},
+		{"bodies_sort_name_without_sort_by", bodiesTool, bodies(map[string]any{"sort_name": "Polonium"})},
 		{"station_name_not_a_string", "", map[string]any{"reference_system": "Sol", "station_name": 5}},
 		{"systems_no_reference_system", systemsTool, map[string]any{"faction_states": []string{"Boom"}}},
 		{"systems_unknown_allegiance", systemsTool, systems(map[string]any{"allegiance": []string{"Empire"}})},
@@ -720,6 +728,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"systems_influence_above_100", systemsTool, systems(map[string]any{"min_faction_influence_percent": 100.1})},
 		{"systems_influence_least_above_most", systemsTool, systems(map[string]any{"min_faction_influence_percent": 60, "max_faction_influence_percent": 40})},
 		{"systems_faction_government_anarchy", systemsTool, systems(map[string]any{"faction_government": []string{"anarchy"}})},
+		// The domain refuses an order with no direction; an unknown order or
+		// direction, Spansh's own names for them among them, is outside the
+		// schema, and no order of this tool takes a name.
+		{"systems_sort_by_without_sort_direction", systemsTool, systems(map[string]any{"sort_by": "power_undermining"})},
+		{"systems_unknown_sort_by", systemsTool, systems(map[string]any{"sort_by": "power_state_undermining", "sort_direction": "descending"})},
+		{"systems_unknown_sort_direction", systemsTool, systems(map[string]any{"sort_by": "power_undermining", "sort_direction": "desc"})},
+		{"systems_unknown_sort_direction_alone", systemsTool, systems(map[string]any{"sort_direction": "desc"})},
+		{"systems_sort_name", systemsTool, systems(map[string]any{"sort_by": "power_undermining", "sort_direction": "descending", "sort_name": "Jerome Archer"})},
 		{"systems_station_arrival_zero", systemsTool, systems(map[string]any{"max_station_arrival_ls": 0})},
 		{"station_controlling_faction_not_a_string", "", map[string]any{"reference_system": "Sol", "controlling_faction": 5}},
 		// The new filters of find_stations: anarchy is no government (the
@@ -744,6 +760,26 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"ships_carrier_access_without_carriers", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "carrier_docking_access": []string{"all"}})},
 		{"stations_carrier_access_unknown_word", "", map[string]any{"reference_system": "Sol", "include_fleet_carriers": true, "carrier_docking_access": []string{"Squadron Friends"}}},
 		{"stations_carrier_access_not_a_list", "", map[string]any{"reference_system": "Sol", "include_fleet_carriers": true, "carrier_docking_access": "all"}},
+		// The order and the visit limits of the station searches: the schema
+		// refuses an order of another search, one that needs a commodity in a
+		// tool that takes none, and an end below 0; the tool the two a rare
+		// goods search has no figure for; and the domain the rest.
+		{"stations_sort_by_without_sort_direction", "", map[string]any{"reference_system": "Sol", "sort_by": "visits_6h"}},
+		{"stations_sort_by_price", "", map[string]any{"reference_system": "Sol", "sort_by": "price"}},
+		{"stations_sort_by_of_systems", "", map[string]any{"reference_system": "Sol", "sort_by": "population", "sort_direction": "descending"}},
+		{"stations_sort_by_economy_share_without_sort_name", "", map[string]any{"reference_system": "Sol", "sort_by": "economy_share", "sort_direction": "descending"}},
+		{"stations_sort_name_without_sort_by", "", map[string]any{"reference_system": "Sol", "sort_name": "Refinery"}},
+		{"stations_visits_without_an_end", "", map[string]any{"reference_system": "Sol", "visits": []any{map[string]any{"figure": "visits_6h"}}}},
+		{"stations_visits_unknown_figure", "", map[string]any{"reference_system": "Sol", "visits": []any{map[string]any{"figure": "visits_1h", "min": 1}}}},
+		{"market_sort_by_quantity_without_sort_direction", "find_commodity_markets", market(map[string]any{"sort_by": "quantity"})},
+		{"market_rare_goods_by_quantity", "find_commodity_markets", rareGoods(map[string]any{"sort_by": "quantity", "sort_direction": "descending"})},
+		{"market_visits_least_above_most", "find_commodity_markets", market(map[string]any{"visits": []any{map[string]any{"figure": "visits_6h", "min": 20, "max": 5}}})},
+		{"rare_goods_visits_below_0", "find_commodity_markets", rareGoods(map[string]any{"visits": []any{map[string]any{"figure": "visits_6h", "min": -1}}})},
+		{"ships_sort_name_beside_another_order", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "sort_by": "name", "sort_direction": "ascending", "sort_name": "Refinery"})},
+		{"ships_visits_figure_twice", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"},
+			"visits": []any{map[string]any{"figure": "visits_6h", "min": 5}, map[string]any{"figure": "visits_6h", "max": 20}}})},
+		{"ships_visits_fraction_of_a_count", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "visits": []any{map[string]any{"figure": "visits_6h", "max": 1.5}}})},
+		{"station_market_sort_by", marketTool, stationMarket(map[string]any{"sort_by": "distance"})},
 		{"station_market_carrier_access", marketTool, stationMarket(map[string]any{"include_fleet_carriers": true, "carrier_docking_access": []string{"all"}})},
 		{"system_factions_system_not_a_string", "system_factions", map[string]any{"system": 5}},
 		{"system_factions_unknown_property", "system_factions", map[string]any{"system": "Sol", "limit": 5}},
@@ -755,6 +791,12 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"stars_zero_distance", starsTool, stars(map[string]any{"max_distance_ly": 0})},
 		{"stars_scoopable_only", starsTool, stars(map[string]any{"scoopable_only": true})},
 		{"stars_too_many_spectral_classes", starsTool, stars(map[string]any{"spectral_class": []string{"M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "K0"}})},
+		// The orders of a star search are its own: one that only a body search
+		// has is outside its schema.
+		{"stars_sort_by_of_bodies", starsTool, stars(map[string]any{"sort_by": "gravity_g", "sort_direction": "descending"})},
+		{"stars_sort_by_without_sort_direction", starsTool, stars(map[string]any{"sort_by": "solar_masses"})},
+		{"stars_sort_by_ring_hotspots_without_sort_name", starsTool, stars(map[string]any{"sort_by": "ring_hotspots", "sort_direction": "descending"})},
+		{"stars_sort_name_beside_another_order", starsTool, stars(map[string]any{"sort_by": "solar_masses", "sort_direction": "descending", "sort_name": "Painite"})},
 		{"station_market_no_station_name", marketTool, map[string]any{"reference_system": "Sol"}},
 		{"station_market_station_name_not_a_string", marketTool, stationMarket(map[string]any{"station_name": 5})},
 		// A name of only spaces passes the schema and is refused by the

@@ -57,7 +57,7 @@ func TestRareGoodsQuery(t *testing.T) {
 			HomeRareGoods:   true,
 			MaxAgeDays:      search.DefaultRareGoodsMaxAgeDays,
 			Location:        search.LocationAny,
-			Sort:            search.SortDistance,
+			Sort:            nearestStations,
 			Limit:           search.DefaultLimit,
 		}
 		if !reflect.DeepEqual(got, want) {
@@ -116,11 +116,11 @@ func TestRareGoodsQuery(t *testing.T) {
 	})
 	t.Run("by_price", func(t *testing.T) {
 		q := rareGoodsQuery()
-		q.Sort = search.SortPrice
+		q.Sort.By = search.SortPrice
 		_, err := q.Normalize()
-		wantInvalid(t, err, "Sort", search.ProblemNotInSet, "price")
+		wantInvalid(t, err, "Sort.By", search.ProblemNotInSet, "price")
 
-		q.Sort = search.SortDistance
+		q.Sort = nearestStations
 		if _, err := q.Normalize(); err != nil {
 			t.Errorf("a sort by distance: %v", err)
 		}
@@ -172,8 +172,8 @@ func TestRareGoodsSearch(t *testing.T) {
 			if !w.From.Equal(wantFrom) || !w.To.Equal(wantTo) {
 				t.Errorf("age %d: window %v to %v, want %v to %v", tc.age, w.From, w.To, wantFrom, wantTo)
 			}
-			if got.Market != nil || got.Sort != search.SortDistance {
-				t.Errorf("age %d: market part %+v, sort %q; want none, by distance", tc.age, got.Market, got.Sort)
+			if got.Market != nil || got.Sort != nearestStations {
+				t.Errorf("age %d: market part %+v, sort %+v; want none, nearest first", tc.age, got.Market, got.Sort)
 			}
 			if _, ok := got.ShipyardWindow(); ok {
 				t.Errorf("age %d: a shipyard window", tc.age)

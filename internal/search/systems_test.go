@@ -127,6 +127,9 @@ func strictSystemPage() search.SystemPage {
 	}
 }
 
+// nearestSystems is the order Normalize gives a system query that names none.
+var nearestSystems = search.SortOrder[search.SystemOrder]{By: search.SystemOrderDistance, Direction: search.SortAscending}
+
 func TestNormalizeSystemDefaults(t *testing.T) {
 	tests := []struct {
 		name string
@@ -136,7 +139,7 @@ func TestNormalizeSystemDefaults(t *testing.T) {
 		{
 			name: "bare query",
 			in:   search.SystemQuery{ReferenceSystem: "Sol"},
-			want: search.SystemQuery{ReferenceSystem: "Sol", Limit: search.DefaultLimit},
+			want: search.SystemQuery{ReferenceSystem: "Sol", Limit: search.DefaultLimit, Sort: nearestSystems},
 		},
 		{
 			name: "names trimmed",
@@ -150,6 +153,7 @@ func TestNormalizeSystemDefaults(t *testing.T) {
 				FactionStates:     []string{"boom"},
 				ControllingPowers: []string{"Jerome Archer"},
 				Limit:             search.DefaultLimit,
+				Sort:              nearestSystems,
 			},
 		},
 		{
@@ -177,6 +181,7 @@ func TestNormalizeSystemDefaults(t *testing.T) {
 				MinPopulation:     1_000_000_000,
 				Limit:             search.MaxLimit,
 				Page:              3,
+				Sort:              nearestSystems,
 			},
 		},
 		{
@@ -197,6 +202,7 @@ func TestNormalizeSystemDefaults(t *testing.T) {
 				ControllingPowers: []string{"Yuri Grom"},
 				PowerStates:       []search.PowerState{search.PowerStateFortified},
 				Limit:             search.DefaultLimit,
+				Sort:              nearestSystems,
 			},
 		},
 	}
@@ -663,6 +669,7 @@ func TestServiceSystemsSteps(t *testing.T) {
 			MinPopulation:     1000,
 			Limit:             3,
 			Page:              2,
+			Sort:              nearestSystems,
 		}
 		if len(src.systemQueries) != 1 || !reflect.DeepEqual(src.systemQueries[0], want) {
 			t.Errorf("source query =\n%+v\nwant\n%+v", src.systemQueries, want)

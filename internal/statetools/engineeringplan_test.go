@@ -1490,8 +1490,9 @@ var engineeringPlanFields = append([]string{
 
 // onlyListedEngineeringPlan fills the inputs with a marker in every text the
 // tool could show, and checks that the answer holds only engineering_plan's
-// fields, each marker only where its field goes, and nothing of the ship, the
-// journal's names or the engineering in place that the answer does not show.
+// fields, each marker only where its field goes, and nothing of the journal's
+// names, the engineering in place or, without ship_id, the ship's code, name
+// and ident that the answer does not show.
 func onlyListedEngineeringPlan(t *testing.T) {
 	v := planInputsView()
 	v.Ship = commander.ShipIdentity{
@@ -1516,7 +1517,7 @@ func onlyListedEngineeringPlan(t *testing.T) {
 	entry["fitted_module"], entry["label"] = "M-slotname", "M-entrylabel"
 	text, got := planAnswer(t, v, entry, map[string]any{"blueprint": "Dirty Drive Tuning", "target_grade": 2, "module_kind": "thrusters"})
 	onlyListed(t, text, got, engineeringPlanFields, map[string]string{
-		"M-slotname": "entries[].slot", "M-modname": "entries[].module",
+		"M-slotname": "entries[].slot", "M-modname": "entries[].module", "M-shiptypename": "ship.type",
 	})
 	// The label is the entry's, and names it where a material is used.
 	for path, value := range leaves(got, "") {
@@ -1524,7 +1525,7 @@ func onlyListedEngineeringPlan(t *testing.T) {
 			t.Errorf("%s holds the label", path)
 		}
 	}
-	for _, hidden := range []string{"M-shiptypecode", "M-shiptypename", "M-shipname", "M-shipident", "M-fittedcode", "M-blueprint",
+	for _, hidden := range []string{"M-shiptypecode", "M-shipname", "M-shipident", "M-fittedcode", "M-blueprint",
 		"M-label", "M-valuetext", "M-engineer", "M-effectcode", "M-effectname", "M-journalname"} {
 		if strings.Contains(text, hidden) {
 			t.Errorf("the answer holds %s, which no field shows", hidden)
@@ -1548,7 +1549,9 @@ func onlyListedEngineeringPlan(t *testing.T) {
 	first["label"], first["engineer"] = "M-firstlabel", "Felicity Farseer"
 	for field, entries := range map[string][]any{"extra_rolls": {entry}, "do_first": {entry, first}} {
 		text, got := planAnswer(t, marked, entries...)
-		onlyListed(t, text, got, engineeringPlanFields, map[string]string{"M-slotname": "entries[].slot", "M-modname": "entries[].module"})
+		onlyListed(t, text, got, engineeringPlanFields, map[string]string{
+			"M-slotname": "entries[].slot", "M-modname": "entries[].module", "M-shiptypename": "ship.type",
+		})
 		row := rowsOf(t, got, "entries")[0]
 		if row[field] == nil {
 			t.Errorf("the entry has no %s: the test no longer reaches it", field)

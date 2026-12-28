@@ -113,13 +113,13 @@ func TestProcess(t *testing.T) {
 
 		// Each of these asks every scenario of its tool, from the folder
 		// they share moved in time, of one child process: SL1 to SL6 each
-		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN4, EP1
-		// and EP2, TR1, SY1 to SY3, MI1, UV1, SS1 and SM1. EP3 and EP5 are
-		// asked against the folder of EN1 to EN4, and CG3 against its own
-		// folder, powerplay_cargo, so each folder has a child of its own; SL7,
-		// EP4 and SS2 are asked against the folder hangar, in
-		// another_ship_answers. EP5 and EN4 are also asked each in a subtest
-		// named for its id.
+		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN5, EP1
+		// and EP2, TR1, SY1 to SY3, MI1, UV1, SS1, and SM1 and SM2. EP3 and
+		// EP5 are asked against the folder of EN1 to EN5, TR2 against that of
+		// EP1 and EP2, and CG3 against its own folder, powerplay_cargo, so each
+		// folder has a child of its own; SL7, EP4 and SS2 are asked against the
+		// folder hangar, in another_ship_answers. EP5, EN4, EN5, TR2 and SM2
+		// are asked each in a subtest named for its id.
 		t.Run("ship_loadout_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "ship_loadout", "SL1")
 		})
@@ -137,7 +137,7 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("engineers_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "engineers", "EN1")
-			askEachOfOneFolder(t, p, "EN4")
+			askEachOfOneFolder(t, p, "EN4", "EN5")
 		})
 		t.Run("engineering_plan_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "engineering_plan", "EP1")
@@ -148,6 +148,7 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("material_trade_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "material_trade", "TR1")
+			askEachOfOneFolder(t, p, "TR2")
 		})
 		t.Run("synthesis_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "synthesis", "SY1")
@@ -196,6 +197,7 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("stored_modules_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "stored_modules", "SM1")
+			askEachOfOneFolder(t, p, "SM2")
 		})
 		// The scenarios of a ship named by its id, and of a stored ship's
 		// rebuy cost, share the folder hangar: each is asked of one child
@@ -449,6 +451,86 @@ func TestProcess(t *testing.T) {
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
 			}
 		})
+
+		// A sorted search takes one request more than a plain one, the first
+		// time a process sorts: the system lookup, Spansh's list of the fields
+		// it can sort systems by, and the one system search. The set is served
+		// a year earlier for the same reason as B1's.
+		t.Run("find_systems_sorted_answers_Y17", func(t *testing.T) {
+			sc := scenarioByID(t, "Y17")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/systems/sortable_fields"); n != 1 {
+				t.Errorf("%d requests for the list of sortable fields reached the replay server, want 1", n)
+			}
+			if n := srv.RequestsTo("/api/systems/search"); n != 1 {
+				t.Errorf("%d system searches reached the replay server, want 1", n)
+			}
+			if n := srv.Requests(); n != 3 {
+				t.Errorf("%d requests reached the replay server, want the system lookup, the list of sortable fields and the one search", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A sorted station search asks for the list of the stations' sortable
+		// fields, never the systems', beside the system lookup, the list of
+		// station types and the one search. The set is served a year earlier
+		// for the same reason as B1's.
+		t.Run("find_stations_sorted_answers_S12", func(t *testing.T) {
+			sc := scenarioByID(t, "S12")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/stations/sortable_fields"); n != 1 {
+				t.Errorf("%d requests for the list of sortable fields reached the replay server, want 1", n)
+			}
+			if n := srv.RequestsTo("/api/stations/search"); n != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", n)
+			}
+			if n := srv.Requests(); n != 4 {
+				t.Errorf("%d requests reached the replay server, want the system lookup, the list of station types, the list of sortable fields and the one search", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A sorted body search and a sorted star search each ask for the one
+		// list of the bodies' sortable fields, beside the system lookup, one
+		// list of names, the materials for the name the order takes or the
+		// types that hold Star, and the one search. The sets are served a year
+		// earlier for the same reason as B1's.
+		for _, c := range []struct{ name, id, list string }{
+			{"find_bodies_sorted_answers_B9", "B9", "/api/bodies/field_values/materials"},
+			{"find_stars_sorted_answers_T4", "T4", "/api/bodies/field_values/type"},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				sc := scenarioByID(t, c.id)
+				srv := replayScenario(t, sc, asIfRecordedEarlier)
+				proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+				cs := proc.Connect(p)
+				got, _ := callScenario(t, proc, cs, sc)
+				checkAnswer(t, sc, got)
+				for _, path := range []string{"/api/bodies/sortable_fields", c.list, "/api/bodies/search"} {
+					if n := srv.RequestsTo(path); n != 1 {
+						t.Errorf("%d requests for %s reached the replay server, want 1", n, path)
+					}
+				}
+				if n := srv.Requests(); n != 4 {
+					t.Errorf("%d requests reached the replay server, want the system lookup, the two lists and the one search", n)
+				}
+				if err := proc.Stop(); err != nil {
+					t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+				}
+			})
+		}
 
 		// The factions of one system take the system lookup and one system
 		// search kept inside it, and no faction lookup: the call names no

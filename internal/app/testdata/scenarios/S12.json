@@ -1,0 +1,89 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "stations": [
+    {
+      "age_hours": 0,
+      "arrival_ls": 9,
+      "body": "Wyrd A 2",
+      "controlling_faction": "The Dweller",
+      "distance_ly": 33.84,
+      "government": "engineer",
+      "kind": "station",
+      "largest_pad": "large",
+      "name": "Black Hide",
+      "planetary": true,
+      "services": [
+        "market",
+        "outfitting",
+        "restock",
+        "refuel",
+        "repair",
+        "search_and_rescue"
+      ],
+      "sort_value": 23,
+      "system": "Wyrd",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-27T14:52:34Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "federation",
+      "arrival_ls": 28,
+      "controlling_faction": "Example Heavy Industries Ltd",
+      "distance_ly": 44.2,
+      "government": "corporate",
+      "kind": "station",
+      "largest_pad": "large",
+      "name": "Bacon Port",
+      "planetary": false,
+      "services": [
+        "market",
+        "universal_cartographics",
+        "outfitting",
+        "restock",
+        "refuel",
+        "repair",
+        "shipyard",
+        "search_and_rescue",
+        "bartender",
+        "vista_genomics",
+        "pioneer_supplies",
+        "apex_interstellar",
+        "frontline_solutions"
+      ],
+      "sort_value": 17,
+      "system": "Gliese 868",
+      "type": "Coriolis Starport",
+      "updated_at": "2026-12-27T14:06:26Z"
+    },
+    {
+      "age_hours": 2,
+      "arrival_ls": 4547,
+      "body": "Lucifer",
+      "controlling_faction": "Marco Qwent",
+      "distance_ly": 8.59,
+      "government": "engineer",
+      "kind": "station",
+      "largest_pad": "large",
+      "name": "Qwent Research Base",
+      "planetary": true,
+      "services": [
+        "market",
+        "outfitting",
+        "restock",
+        "refuel",
+        "repair",
+        "search_and_rescue"
+      ],
+      "sort_value": 16,
+      "system": "Sirius",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-27T13:19:26Z"
+    }
+  ],
+  "total": 4301,
+  "total_is_capped": false
+}

@@ -3,6 +3,7 @@ package spansh
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"path"
 	"reflect"
@@ -46,6 +47,23 @@ func seeds(t testing.TB, set, kind string) []seed {
 	return out
 }
 
+// orderSeeds returns the numbers that pick each of a search's orders in each
+// direction, for a fuzz target that takes the order from the remainder of the
+// number by orders, how many there are, and the direction from the quotient. It
+// fails when they are more than a uint8 holds.
+func orderSeeds(t testing.TB, orders int) []uint8 {
+	t.Helper()
+	n := orders * len(search.AllSortDirections())
+	if n > math.MaxUint8+1 {
+		t.Fatalf("%d orders in every direction are %d seeds, more than a uint8 holds", orders, n)
+	}
+	out := make([]uint8, n)
+	for i := range out {
+		out[i] = uint8(i)
+	}
+	return out
+}
+
 // FuzzDecodeStations checks that no input makes the station decoder panic,
 // that a failure is always a contract error, and that a decoded row only
 // ever holds values of the domain's closed sets, its government, allegiance,
@@ -56,7 +74,11 @@ func seeds(t testing.TB, set, kind string) []seed {
 // unless they were asked for, the entries of the whole market only when it
 // was asked for, the prohibited goods only when they were read, none of them
 // without text, offers for the ship, and module offers that answer the
-// module filter.
+// module filter. sort picks an order, a direction and a trade side, and visit a
+// visit figure or none (see seedOrder and seedVisits): a row holds a value it
+// was sorted by only for an order that has one, never an empty word, and no
+// figure but the one asked for; and an answer that decodes with them decodes
+// without them, since no other search reads those keys.
 func FuzzDecodeStations(f *testing.F) {
 	answers := seeds(f, replayDir, kindStations)
 	// One recorded answer, prohibited_narcotics.json, holds prohibited lists;
@@ -67,19 +89,30 @@ func FuzzDecodeStations(f *testing.F) {
 	}
 	for _, s := range answers {
 		for _, sel := range seedSelections {
-			f.Add(s.data, sel.commodity, sel.homeRareGoods, sel.wholeMarket, sel.prohibited, sel.ship, sel.module, sel.class, sel.rating)
+			f.Add(s.data, sel.commodity, sel.homeRareGoods, sel.wholeMarket, sel.prohibited, sel.ship, sel.module, sel.class, sel.rating, uint8(0), uint8(0))
+		}
+		for _, n := range orderSeeds(f, len(search.AllStationSorts())) {
+			f.Add(s.data, "Tritium", false, false, false, "", "", -1, "", n, n)
 		}
 	}
-	f.Fuzz(func(t *testing.T, data []byte, commodity string, homeRareGoods, wholeMarket, prohibited bool, ship, module string, class int, rating string) {
+	f.Fuzz(func(t *testing.T, data []byte, commodity string, homeRareGoods, wholeMarket, prohibited bool, ship, module string, class int, rating string, sort, visit uint8) {
 		sel := seedSelection{commodity, homeRareGoods, wholeMarket, prohibited, ship, module, class, rating}
 		want := sel.selection()
+		_, plainErr := decodeStations(data, want)
+		order, d := seedOrder(t, sort, commodity)
+		want.sorted, want.direction, want.visits = order.value, d, seedVisits(visit)
 		page, err := decodeStations(data, want)
-		if err != nil {
+		for _, err := range []error{plainErr, err} {
 			var ce *search.SourceContractError
-			if !errors.As(err, &ce) {
+			if err != nil && !errors.As(err, &ce) {
 				t.Fatalf("error %v (%T) is not a contract error", err, err)
 			}
+		}
+		if err != nil {
 			return
+		}
+		if plainErr != nil {
+			t.Errorf("the answer decodes with a sort by %s and the figures %v and not without them: %v", order.field, want.visits, plainErr)
 		}
 		if page.TotalIsCapped != (page.Total >= countCap) {
 			t.Errorf("total %d, capped %t", page.Total, page.TotalIsCapped)
@@ -113,6 +146,15 @@ func FuzzDecodeStations(f *testing.F) {
 				if !slices.Contains(search.AllStationServices(), svc) || slices.Contains(s.Services[:i], svc) {
 					t.Errorf("services %q", s.Services)
 				}
+			}
+			if order.value.read == nil && !s.SortValue.IsNone() {
+				t.Errorf("sorted by %s, which no row's value is read for, and by %s", order.field, s.SortValue)
+			}
+			if w, ok := s.SortValue.Word(); ok && w == "" {
+				t.Errorf("sorted by an empty word of %s", order.field)
+			}
+			if len(s.Visits) > len(want.visits) || (len(s.Visits) == 1 && s.Visits[0].Figure != want.visits[0]) {
+				t.Errorf("visits %v, when %v were asked for", s.Visits, want.visits)
 			}
 			if s.Market != nil && (commodity == "" || s.Market.Commodity != commodity) {
 				t.Errorf("offer for %q, when %q was asked for", s.Market.Commodity, commodity)
@@ -166,6 +208,33 @@ func FuzzDecodeStations(f *testing.F) {
 			}
 		}
 	})
+}
+
+// seedOrder is the order, the direction and, for a figure of commodity, the side
+// that n picks: the orders come first, then the directions, then the sides, so a
+// small n is an ascending order by its place in search.AllStationSorts.
+func seedOrder(t *testing.T, n uint8, commodity string) (spanshOrder, search.SortDirection) {
+	orders, directions, sides := search.AllStationSorts(), search.AllSortDirections(), search.AllTradeSides()
+	i := int(n)
+	q := search.StationQuery{Sort: search.SortOrder[search.StationSort]{By: orders[i%len(orders)], Name: "Refinery"}}
+	i /= len(orders)
+	q.Sort.Direction = directions[i%len(directions)]
+	i /= len(directions)
+	q.Market = &search.MarketFilter{Commodity: commodity, Side: sides[i%len(sides)]}
+	order, err := stationOrderOf(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return order, q.Sort.Direction
+}
+
+// seedVisits is the visit figure n picks, or none.
+func seedVisits(n uint8) []search.VisitFigure {
+	figures := search.AllVisitFigures()
+	if i := int(n) % (len(figures) + 1); i < len(figures) {
+		return figures[i : i+1]
+	}
+	return nil
 }
 
 // seedSelection is a selection in the fuzz target's arguments: a commodity,
@@ -241,17 +310,22 @@ var writtenStationAnswers = []string{
 // the domain knows or none, and genera each of the domain's set, none twice.
 // It decodes each input both ways, for a query that reads genera and for one
 // that does not: the second never holds a genus and fails on no answer the
-// first decodes, and the two give the same rows apart from their genera.
+// first decodes, and the two give the same rows apart from their genera. It
+// also reads what each row was sorted by, for one order, which which picks (see
+// fuzzedBodySort): one value for each row.
 func FuzzDecodeBodies(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindBodies) {
-		f.Add(s.data)
+		for _, n := range orderSeeds(f, len(search.AllBodyOrders())) {
+			f.Add(s.data, n)
+		}
 	}
 	// The recorded answers with genera hold neither a repeated nor an
 	// unknown name, nor a genuses of another shape; these written ones do.
 	for _, data := range writtenBodyAnswers {
-		f.Add([]byte(data))
+		f.Add([]byte(data), uint8(0))
 	}
-	f.Fuzz(func(t *testing.T, data []byte) {
+	f.Fuzz(func(t *testing.T, data []byte, which uint8) {
+		sorted, sortedErr := fuzzedBodySort(t, data, which)
 		withGenera, generaErr := decodeBodies(data, true)
 		if generaErr != nil {
 			var ce *search.SourceContractError
@@ -275,6 +349,9 @@ func FuzzDecodeBodies(f *testing.F) {
 		}
 		if page.Bodies == nil {
 			t.Error("rows are nil, not an empty list")
+		}
+		if sortedErr == nil && sorted != nil && len(sorted) != len(page.Bodies) {
+			t.Errorf("%d sort values for %d rows", len(sorted), len(page.Bodies))
 		}
 		for i, b := range page.Bodies {
 			if b.Genera != nil {
@@ -317,6 +394,40 @@ func FuzzDecodeBodies(f *testing.F) {
 	})
 }
 
+// fuzzedBodySort reads what each row of data was sorted by, for the order and
+// the direction which picks, by the body search's list, which holds every order
+// of a star search too. It checks that a failure is a contract error with no
+// value beside it, and that no value is an empty word; by distance there is
+// none.
+func fuzzedBodySort(t *testing.T, data []byte, which uint8) ([]search.SortValue, error) {
+	t.Helper()
+	orders, directions := search.AllBodyOrders(), search.AllSortDirections()
+	o := search.SortOrder[search.BodyOrder]{
+		By:        orders[int(which)%len(orders)],
+		Direction: directions[int(which)/len(orders)%len(directions)],
+	}
+	o.Name = map[search.OpenVocabulary]string{
+		search.VocabMaterial: "Iron", search.VocabRingHotspot: "Painite", search.VocabAtmosphereGas: "Helium",
+		search.VocabSolidPart: "Rock", search.VocabSurfaceSignal: "Human",
+	}[o.By.NameVocabulary()]
+	sorted, err := decodeBodySortValues(data, o)
+	if err != nil {
+		var ce *search.SourceContractError
+		if !errors.As(err, &ce) || sorted != nil {
+			t.Fatalf("error %v (%T) is not a contract error, or has %d values beside it", err, err, len(sorted))
+		}
+	}
+	if o.By == search.BodyOrderDistance && sorted != nil {
+		t.Errorf("%d values of a search by distance", len(sorted))
+	}
+	for i, v := range sorted {
+		if w, ok := v.Word(); ok && w == "" {
+			t.Errorf("row %d was sorted by an empty word", i)
+		}
+	}
+	return sorted, err
+}
+
 // writtenBodyAnswers are body search answers written by hand, with made-up
 // names, that seed what no recorded answer holds: genera with a name given
 // twice, a name the mapping lacks, an entry of another shape and null, and a
@@ -336,12 +447,30 @@ var writtenBodyAnswers = []string{
 // A list Spansh sends empty is no list. It runs the systems search's
 // decoder, not the name lookup's, both for a search with a station service,
 // which reads the stations, and for one without, which never reads them and
-// so fails on no answer the other decodes.
+// so fails on no answer the other decodes. It also reads what each row was
+// sorted by, for one order and direction, which which picks: one value for each
+// row, each none or of the kind the order's field is read as.
 func FuzzDecodeSystems(f *testing.F) {
+	orders, directions := search.AllSystemOrders()[1:], search.AllSortDirections()
 	for _, s := range seeds(f, replayDir, kindSystemSearch) {
-		f.Add(s.data)
+		for _, n := range orderSeeds(f, len(orders)) {
+			f.Add(s.data, n)
+		}
 	}
-	f.Fuzz(func(t *testing.T, data []byte) {
+	f.Fuzz(func(t *testing.T, data []byte, which uint8) {
+		field, d := systemSortFields[orders[int(which)%len(orders)]], directions[int(which)/len(orders)%len(directions)]
+		sorted, sortedErr := decodeSortValues(data, field, d)
+		if sortedErr != nil {
+			var ce *search.SourceContractError
+			if !errors.As(sortedErr, &ce) || sorted != nil {
+				t.Fatalf("error %v (%T) is not a contract error, or has %d values beside it", sortedErr, sortedErr, len(sorted))
+			}
+		}
+		for i, v := range sorted {
+			if w, ok := v.Word(); ok && w == "" {
+				t.Errorf("row %d was sorted by an empty word", i)
+			}
+		}
 		withStations, stationsErr := decodeSystems(data, true)
 		if stationsErr != nil {
 			var ce *search.SourceContractError
@@ -359,6 +488,9 @@ func FuzzDecodeSystems(f *testing.F) {
 				t.Errorf("the answer decodes with its stations and not without them: %v", err)
 			}
 			return
+		}
+		if sortedErr == nil && len(sorted) != len(page.Systems) {
+			t.Errorf("%d sort values for %d rows", len(sorted), len(page.Systems))
 		}
 		for i, s := range page.Systems {
 			if s.Stations != nil {
@@ -436,12 +568,16 @@ func FuzzDecodeSystems(f *testing.F) {
 // a kind of the domain's closed set, the one its subtype maps to, or none for
 // a subtype the mapping lacks. Its seeds are the body search answers, the
 // star answers among them: a star search is a body search, and its answers
-// are kept in the same folder.
+// are kept in the same folder. It also reads what each row was sorted by, as
+// FuzzDecodeBodies does.
 func FuzzDecodeStars(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindBodies) {
-		f.Add(s.data)
+		for _, n := range orderSeeds(f, len(search.AllBodyOrders())) {
+			f.Add(s.data, n)
+		}
 	}
-	f.Fuzz(func(t *testing.T, data []byte) {
+	f.Fuzz(func(t *testing.T, data []byte, which uint8) {
+		sorted, sortedErr := fuzzedBodySort(t, data, which)
 		page, err := decodeStars(data)
 		if err != nil {
 			var ce *search.SourceContractError
@@ -458,6 +594,9 @@ func FuzzDecodeStars(f *testing.F) {
 		}
 		if page.Stars == nil {
 			t.Error("rows are nil, not an empty list")
+		}
+		if sortedErr == nil && sorted != nil && len(sorted) != len(page.Stars) {
+			t.Errorf("%d sort values for %d rows", len(sorted), len(page.Stars))
 		}
 		for _, s := range page.Stars {
 			if s.Kind != "" && !slices.Contains(search.AllStarKinds(), s.Kind) {
@@ -500,6 +639,32 @@ func FuzzDecodeValueList(f *testing.F) {
 					t.Errorf("%s: %q is not a whole number", field, v)
 				}
 			}
+		}
+	})
+}
+
+// FuzzDecodeSortableFields checks that no input makes the decoder of a list of
+// sortable fields panic, that a failure is always a contract error with no
+// fields, and that a list it returns holds some, each with a name. Its seeds are
+// the recorded lists, which have a folder of their own.
+func FuzzDecodeSortableFields(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindSortableFields) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		fields, err := decodeSortableFields(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			if fields != nil {
+				t.Errorf("%d fields returned with the error", len(fields))
+			}
+			return
+		}
+		if len(fields) == 0 || slices.Contains(fields, "") {
+			t.Errorf("fields = %q, want some, each with a name", fields)
 		}
 	})
 }
@@ -638,13 +803,13 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		byKind := map[string][]string{}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
 			kindBodyNames, kindSystemLookup, kindSystemSearch, kindSystemFieldValues, kindFactionNames,
-			kindRouteStarts, kindRoutePlots, kindErrors} {
+			kindSortableFields, kindRouteStarts, kindRoutePlots, kindErrors} {
 			for _, s := range seeds(t, replayDir, kind) {
 				byKind[kind] = append(byKind[kind], s.name)
 			}
 		}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
-			kindBodyNames, kindSystemSearch, kindSystemFieldValues, kindFactionNames, kindRoutePlots} {
+			kindBodyNames, kindSystemSearch, kindSystemFieldValues, kindFactionNames, kindSortableFields, kindRoutePlots} {
 			if len(byKind[kind]) == 0 {
 				t.Errorf("no %s seeds", kind)
 			}
@@ -751,6 +916,8 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindFactionNames
 	case strings.HasPrefix(r.Path, systemFieldValuesPath):
 		return kindSystemFieldValues
+	case r.Path == sortableSystems.path, r.Path == sortableStations.path, r.Path == sortableBodies.path:
+		return kindSortableFields
 	case r.Path == routeStartPath:
 		return kindRouteStarts
 	case strings.HasPrefix(r.Path, plotResultsPath):

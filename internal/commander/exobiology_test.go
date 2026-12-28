@@ -913,6 +913,124 @@ func TestExobiologyQuery(t *testing.T) {
 	})
 }
 
+func TestExobiologyRemovedByDeaths(t *testing.T) {
+	// sum returns what deaths took out, asked of the pilot's whole ledger.
+	sum := func(events ...Event) ExobiologyRemoved { return ledger(events...).RemovedByDeaths }
+	want := func(t *testing.T, got, want ExobiologyRemoved) {
+		t.Helper()
+		if got != want {
+			t.Errorf("removed by deaths %+v, want %+v", got, want)
+		}
+	}
+	t.Run("an_analysed_species", func(t *testing.T) {
+		l := ledger(append(fullRun(1, tubus, bodyA), Died{Stamp: st(6)})...)
+		if b := bodyOf(t, l, bodyA); len(b.Runs) != 0 || l.Totals != (ExobiologyTotals{}) {
+			t.Errorf("runs %+v, totals %+v; want none", b.Runs, l.Totals)
+		}
+		want(t, l.RemovedByDeaths, ExobiologyRemoved{Species: 1, Value: tubusValue, LastDeathAt: at(6)})
+	})
+	t.Run("the_last_death_that_took_one", func(t *testing.T) {
+		// The third death, with nothing analysed since the second, takes none.
+		want(t, sum(slices.Concat(fullRun(1, tubus, bodyA), []Event{Died{Stamp: st(6)}},
+			fullRun(10, stratum, bodyC), []Event{Died{Stamp: st(16)}, organic(18, "Log", tubus, bodyA), Died{Stamp: st(20)}})...),
+			ExobiologyRemoved{Species: 2, Value: tubusValue + stratumValue, LastDeathAt: at(16)})
+	})
+	t.Run("a_species_the_table_lacks", func(t *testing.T) {
+		want(t, sum(slices.Concat(fullRun(1, tubus, bodyA), fullRun(5, madeUpSpecies, bodyA), []Event{Died{Stamp: st(10)}})...),
+			ExobiologyRemoved{Species: 2, Value: tubusValue, ValuesNotKnown: 1, LastDeathAt: at(10)})
+	})
+	t.Run("a_value_in_doubt", func(t *testing.T) {
+		row, ok := gamedata.SpeciesBySymbol(concha)
+		if !ok || row.Unsure == "" {
+			t.Fatalf("the row of %s is %+v, want one in doubt", concha, row)
+		}
+		want(t, sum(append(fullRun(1, concha, bodyA), Died{Stamp: st(6)})...),
+			ExobiologyRemoved{Species: 1, Value: row.Value, ValuesUnsure: 1, LastDeathAt: at(6)})
+	})
+	t.Run("a_species_sold_before_the_death", func(t *testing.T) {
+		want(t, sum(append(fullRun(1, tubus, bodyA), sale(5, item(tubus, tubusValue, 0)), Died{Stamp: st(6)})...), ExobiologyRemoved{})
+	})
+	t.Run("an_unfinished_run", func(t *testing.T) {
+		want(t, sum(organic(1, "Log", tubus, bodyA), organic(2, "Sample", tubus, bodyA), organic(3, "Sample", tubus, bodyA),
+			Died{Stamp: st(4)}), ExobiologyRemoved{})
+	})
+	t.Run("a_dropped_run_with_three_samples", func(t *testing.T) {
+		events := []Event{organic(1, "Log", tubus, bodyA), organic(2, "Sample", tubus, bodyA), organic(3, "Sample", tubus, bodyA),
+			organic(4, "Log", bacterium, bodyA)}
+		wantRuns(t, ledger(events...), gamedata.Normalize(bacterium)+" logged", gamedata.Normalize(tubus)+" dropped")
+		// Nor does an Analyse after the death make it one taken.
+		want(t, sum(append(events, Died{Stamp: st(5)}, organic(6, "Analyse", tubus, bodyA))...), ExobiologyRemoved{})
+	})
+	t.Run("a_death_with_nothing_else", func(t *testing.T) {
+		want(t, sum(Died{Stamp: st(1)}), ExobiologyRemoved{})
+	})
+	t.Run("a_sale_after_the_death", func(t *testing.T) {
+		events := append(fullRun(1, tubus, bodyA), Died{Stamp: st(6)})
+		before := sum(events...)
+		l := ledger(append(events, sale(8, item(tubus, tubusValue, 7)))...)
+		if l.Unmatched != (ExobiologyUnmatched{Items: 1, Value: tubusValue, Bonus: 7}) {
+			t.Errorf("unmatched %+v, want the item sold after the death", l.Unmatched)
+		}
+		want(t, before, ExobiologyRemoved{Species: 1, Value: tubusValue, LastDeathAt: at(6)})
+		want(t, l.RemovedByDeaths, before)
+	})
+	t.Run("another_commanders_deaths", func(t *testing.T) {
+		s := exoState(append(fullRun(1, tubus, bodyA), Died{Stamp: st(6)}, login(10, other, otherFID))...)
+		want(t, s.Exobiology(ExobiologyQuery{}).RemovedByDeaths, ExobiologyRemoved{})
+		s.Apply(Died{Stamp: st(11)})
+		s.Apply(login(12, pilot, pilotFID))
+		want(t, s.Exobiology(ExobiologyQuery{}).RemovedByDeaths, ExobiologyRemoved{Species: 1, Value: tubusValue, LastDeathAt: at(6)})
+	})
+
+	// One species taken on a body of Testa Prime, and two, by a later death,
+	// on a body of Testb. A third body, of Testb, has a run not sold.
+	s := exoState(slices.Concat(
+		[]Event{approached(1, "Testa Prime", "Testa 3", bodyA), approached(1, "Testb", "Testb 3", bodyC)},
+		fullRun(2, tubus, bodyA), []Event{Died{Stamp: st(7)}},
+		fullRun(10, stratum, bodyC), fullRun(14, bacterium, bodyC), []Event{Died{Stamp: st(19)}},
+		fullRun(20, bacterium, bodyE),
+	)...)
+	first := ExobiologyRemoved{Species: 1, Value: tubusValue, LastDeathAt: at(7)}
+	second := ExobiologyRemoved{Species: 2, Value: stratumValue + bacteriumValue, LastDeathAt: at(19)}
+	both := ExobiologyRemoved{Species: 3, Value: tubusValue + stratumValue + bacteriumValue, LastDeathAt: at(19)}
+	for _, c := range []struct {
+		name string
+		q    ExobiologyQuery
+		want ExobiologyRemoved
+	}{
+		{"by_system", ExobiologyQuery{System: " testa  PRIME "}, first},
+		{"by_body", ExobiologyQuery{Bodies: []string{"testb 3"}}, second},
+		{"by_a_name_of_neither", ExobiologyQuery{Bodies: []string{"Nowhere 1"}}, ExobiologyRemoved{}},
+		{"by_a_system_of_neither", ExobiologyQuery{System: "Nowhere"}, ExobiologyRemoved{}},
+		{"by_the_system_of_one_and_the_body_of_the_other", ExobiologyQuery{System: "Testa Prime", Bodies: []string{"Testb 3"}}, ExobiologyRemoved{}},
+		{"everything", ExobiologyQuery{}, both},
+	} {
+		t.Run(c.name, func(t *testing.T) { want(t, s.Exobiology(c.q).RemovedByDeaths, c.want) })
+	}
+	for _, c := range []struct {
+		name   string
+		q      ExobiologyQuery
+		want   ExobiologyRemoved
+		bodies []BodyID
+	}{
+		{"unsold_only_by_system", ExobiologyQuery{System: "Testa Prime", UnsoldOnly: true}, first, []BodyID{}},
+		{"unsold_only_everything", ExobiologyQuery{UnsoldOnly: true}, both, []BodyID{bodyE.body}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l := s.Exobiology(c.q)
+			want(t, l.RemovedByDeaths, c.want)
+			if got := ids(l); !slices.Equal(got, c.bodies) {
+				t.Errorf("bodies %v, want %v: none whose only analyses a death took", got, c.bodies)
+			}
+		})
+	}
+	t.Run("sums_never_wrap", func(t *testing.T) {
+		d := ExobiologyRemoved{Value: math.MaxInt64}
+		d.add([]removedRun{{run: &heldRun{species: gamedata.Normalize(tubus), progress: ExobiologyAnalysed}, died: at(1)}})
+		want(t, d, ExobiologyRemoved{Species: 1, Value: math.MaxInt64, LastDeathAt: at(1)})
+	})
+}
+
 func TestExobiologyProgressWords(t *testing.T) {
 	want := []ExobiologyProgress{"logged", "sampled_once", "sampled_twice", "analysed", "dropped"}
 	got := AllExobiologyProgress()

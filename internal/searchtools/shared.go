@@ -16,7 +16,7 @@ import (
 // tool. The settlements switch is shared too, but only by the tools whose
 // data settlements can have. The filters on the station itself that
 // find_stations, find_commodity_markets and find_ships_and_modules share are
-// in station_filters.go. What every search tool shares, stations or not, is in
+// in station_filters.go, and their order in station_sort.go. What every search tool shares, stations or not, is in
 // common.go.
 
 // stationArgs are the arguments every station tool takes. A zero value means
@@ -180,8 +180,11 @@ const carriersLeftOut = "fleet carriers whose docking access is not among those 
 // pageInfoOf describes p. widen is what the tool suggests to widen the
 // search, used only when p has no rows. When p's CarrierScan says that
 // carriers were left out by their docking access, the envelope follows the
-// rows Spansh returned, by the rule of pageFacts.scanNav.
-func pageInfoOf(p search.StationPage, widen []string) pageInfo {
+// rows Spansh returned, by the rule of pageFacts.scanNav. When p says that
+// nothing found has a value to sort by, the hint says that too, of order, the
+// one the call asked for; it is the domain's to say, from the rows before any
+// was left out.
+func pageInfoOf(p search.StationPage, widen []string, order search.SortOrder[search.StationSort]) pageInfo {
 	f := pageFacts{
 		reference: p.Reference.Name,
 		total:     p.Total, totalIsCapped: p.TotalIsCapped,
@@ -189,7 +192,26 @@ func pageInfoOf(p search.StationPage, widen []string) pageInfo {
 		rows: len(p.Stations),
 	}
 	nav, scanned, dropped := f.scanNav(stationKind, widen, p.CarrierScan, carriersLeftOut)
+	if p.NoSortValueFound {
+		nav.Hint = addHint(nav.Hint, noSortValueHint(orderWords(order), stationKind))
+	}
 	return pageInfo{Total: p.Total, StationsScanned: scanned, StationsDropped: dropped, pageNav: nav}
+}
+
+// ageLimitOut is the property max_age_days of an answer of the two tools that
+// take the argument of that name.
+type ageLimitOut struct {
+	MaxAgeDays int `json:"max_age_days,omitempty" jsonschema:"The greatest age, in days, of the data the search took, given because the call named none. Absent when the call gave max_age_days."`
+}
+
+// ageLimitOf returns the age limit p's search ran with, when asked, the call's
+// max_age_days, is 0 for none. The number is the page's: no tool works a default
+// out.
+func ageLimitOf(asked int, p search.StationPage) ageLimitOut {
+	if asked != 0 {
+		return ageLimitOut{}
+	}
+	return ageLimitOut{MaxAgeDays: p.MaxAgeDays}
 }
 
 // The ends of every price limit, from package search. Normalize refuses a

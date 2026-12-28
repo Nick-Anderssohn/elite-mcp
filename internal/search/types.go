@@ -19,7 +19,7 @@ const (
 	// because the tools and their tests read it from search.
 	MaxSuggestions = match.MaxSuggestions
 	// MaxNamesListed is the most names a list may hold for a refusal to give
-	// it whole, in UnknownNameError.Listed. Eleven of the thirteen open
+	// it whole, in UnknownNameError.Listed. Fifteen of the seventeen open
 	// vocabularies with a list have one so short; the commodity list and the
 	// list of spectral classes, 220 names on 2026-12-26, are longer.
 	MaxNamesListed = 200
@@ -61,6 +61,10 @@ const (
 	// has MaxPriceCR as its open end.
 	MinPriceCR = 1
 	MaxPriceCR = 999999999
+
+	// MaxVisits is the greatest limit a query may give on a station's visit
+	// figure (VisitLimit). The least is 0.
+	MaxVisits = 999999999
 
 	// DefaultMarketEntries is the page size of a station market query
 	// (StationMarketQuery) that gives none, and MaxMarketEntries the largest
@@ -109,10 +113,16 @@ const (
 	// MaxMaterials is the most material filters one body query may give,
 	// and MaxHotspots the most ring hotspot filters. With MaxRings they bound
 	// how long a body row's lists can be, so that a full page of answers
-	// stays small: a row keeps only the materials asked for, and only the
-	// hotspots of the minerals asked for.
+	// stays small: a row keeps only the materials asked for, and a ring only
+	// the hotspots of the minerals asked for or, in a search by ring type
+	// alone, which names none, those of at most MaxRingHotspots.
 	MaxMaterials = 3
 	MaxHotspots  = 2
+	// MaxRingHotspots is the most hotspots a ring keeps in a search by ring type
+	// alone, each of its own mineral. Service keeps the most numerous and counts
+	// the rest in Ring.HotspotsOmitted. Of 329 rings with hotspots measured on
+	// 2026-12-27 none had more than six kinds, and 86 more than four.
+	MaxRingHotspots = 4
 	// MaxStarClasses is the most spectral classes one star query may give,
 	// and the most luminosity classes. It is enough for every digit of one
 	// letter.
@@ -510,6 +520,33 @@ func spellingsOf(name string, found []NamedBody) []string {
 	return out
 }
 
+// VisitLimit asks for a station with one visit figure from Min to Max, both
+// ends included. A station for which the source gives no such figure meets no
+// limit on it, a most alone included.
+type VisitLimit struct {
+	Figure VisitFigure
+	// Min and Max are from 0 to MaxVisits, whole numbers for a figure that is a
+	// count (VisitFigure.IsCount). nil means no such end, so a given 0 is a
+	// limit: a most of 0 asks for stations nobody visited. Normalize refuses a
+	// limit with neither.
+	Min, Max *float64
+}
+
+// admits reports whether v, a value the source gives for l's figure, is within
+// l: a count exactly, and any other figure give or take the tolerance.
+func (l VisitLimit) admits(v float64) bool {
+	if l.Figure.IsCount() {
+		return (l.Min == nil || v >= *l.Min) && (l.Max == nil || v <= *l.Max)
+	}
+	return withinLimits(v, l.Min, l.Max)
+}
+
+// VisitCount is the value the source gives for one visit figure of a station.
+type VisitCount struct {
+	Figure VisitFigure
+	Value  float64
+}
+
 // StationQuery is a search for stations by the services they offer. A zero
 // number or an empty value means "no limit" or "the default"; Normalize
 // fills in the defaults.
@@ -524,8 +561,16 @@ type StationQuery struct {
 	Location             StationLocation // empty means any
 	IncludeFleetCarriers bool            // default false
 	IncludeSettlements   bool            // default false
-	Sort                 StationSort     // empty means price with a market part, distance without
-	Limit, Page          int             // Limit 0 means DefaultLimit; Page is 0-based
+	// Sort is the order of the rows, of StationSortsFor. An empty By means by
+	// price with a market part and by distance without one, and an empty
+	// Direction then means best price first or nearest first; every other order
+	// needs a Direction, and one of them a Name (see Normalize). Rows of one
+	// value stand nearest first, but for rows of one price, which stand in any
+	// order. A source gives each row's SortValue for every order but distance
+	// and price, and has none for some rows, which stand last in both
+	// directions.
+	Sort        SortOrder[StationSort]
+	Limit, Page int // Limit 0 means DefaultLimit; Page is 0-based
 
 	// Market, when set, asks for stations that trade one commodity. A query
 	// with a market part only runs inside a freshness window.
@@ -626,6 +671,10 @@ type StationQuery struct {
 	// Service leaves the other carriers out itself, once the page is verified
 	// (see StationPage.CarrierScan).
 	CarrierDockingAccesses []CarrierDockingAccess
+	// Visits asks for stations whose visit figures meet every one of these
+	// limits, each figure given once; empty means any. A row shows the figures
+	// they name, in their order, and no other (Station.Visits).
+	Visits []VisitLimit
 
 	// window is the span the data the query asks about must lie in. One is
 	// enough: Normalize refuses a market part or HomeRareGoods with ships or
@@ -930,6 +979,30 @@ type Station struct {
 	// OutfittingUpdatedAt is when the station's outfitting data was last
 	// updated.
 	OutfittingUpdatedAt time.Time
+
+	// Visits are the station's visit figures. For a query with visit limits
+	// (StationQuery.Visits) a source gives each figure the limits name that it
+	// has for the station, and leaves out one it has not, which is never a 0;
+	// Service keeps those figures alone, in the order of the limits, and none
+	// for any other query.
+	Visits []VisitCount
+	// SortValue is what the source sorted the row by, for a query sorted by any
+	// order but distance and price and for no other, read from the field it
+	// sorted by (see SortValue). By quantity it is the quantity of Market on
+	// the query's side.
+	SortValue SortValue
+}
+
+// sortValue returns s's SortValue, for the rules every sorted search shares.
+func (s Station) sortValue() SortValue { return s.SortValue }
+
+// visits returns the value the source gives for f, and whether it gives one.
+func (s Station) visits(f VisitFigure) (float64, bool) {
+	i := slices.IndexFunc(s.Visits, func(c VisitCount) bool { return c.Figure == f })
+	if i < 0 {
+		return 0, false
+	}
+	return s.Visits[i].Value, true
 }
 
 // HasNoAllegiance reports whether the source gives s no allegiance at all,
@@ -977,6 +1050,18 @@ type StationPage struct {
 	// source's exact spelling of the commodity it names. Service fills it in,
 	// rows or none; it is nil for a query with none.
 	RareGood *RareGoodFilter
+	// MaxAgeDays is the age limit, in days, the search ran with on the data the
+	// query asks about (StationQuery.MaxAgeDays), the query's own or the
+	// default. Service fills it in, rows or none; it is 0 for a query with no
+	// market part, HomeRareGoods, ships or modules, which has none.
+	MaxAgeDays int
+	// NoSortValueFound says that the source has no value to sort by for any
+	// station of the whole search, as SystemPage.NoSortValueFound does. Service
+	// sets it, whatever the source set, from the first page as the source
+	// returned it, before CarrierDockingAccesses left any carrier out; it is
+	// false for a later page, for a page with no row and for a query sorted by
+	// distance or price.
+	NoSortValueFound bool
 	// CarrierScan is set by Service only for a query with
 	// CarrierDockingAccesses, and is nil otherwise, whatever the source set: a
 	// caller reads whether carriers were left out by their docking access from
@@ -1022,7 +1107,8 @@ type HotspotFilter struct {
 
 // BodyQuery is a search for bodies near a system: planets, moons and stars.
 // A zero number or an empty value means "no limit" or "the default";
-// Normalize fills in the defaults. Bodies are always sorted by distance, nearest first.
+// Normalize fills in the defaults. Bodies are sorted by Sort: nearest first when
+// it is left empty.
 type BodyQuery struct {
 	ReferenceSystem string
 	MaxDistanceLY   float64 // 0 means no limit
@@ -1071,7 +1157,15 @@ type BodyQuery struct {
 	// ReferenceSystemOnly asks only for bodies in the reference system
 	// itself. verifyInReference holds the rule.
 	ReferenceSystemOnly bool
-	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
+	// Sort is the order of the rows, of AllBodyOrders. An empty By means by
+	// distance, and by distance an empty Direction means ascending, nearest
+	// first; every other order needs a Direction, and five of them a Name (see
+	// Normalize). Rows of one value stand nearest first, but for those of one
+	// share, which stand in any order (see verifySorted). A source gives each
+	// row's SortValue for every order but distance, and has none for some rows,
+	// which stand last in both directions.
+	Sort        SortOrder[BodyOrder]
+	Limit, Page int // Limit 0 means DefaultLimit; Page is 0-based
 
 	// updated is the window of UpdatedAfter. Only Service sets it (see
 	// StationQuery). Read it through UpdatedWindow.
@@ -1138,16 +1232,26 @@ type Body struct {
 	// the source lists none.
 	Genera []Genus
 	// Rings are the body's rings that answer the query's ring types or
-	// hotspot filters, each with only the hotspots of the minerals the query
-	// asked for. Nil when the query asked about neither. A source returns
-	// every ring with every hotspot; Service cuts them after verification and
-	// keeps at most MaxRings.
+	// hotspot filters: each with only the hotspots of the minerals the query
+	// asked for, or, when it asked for ring types and no mineral, with its most
+	// numerous ones (see Ring.HotspotsOmitted). Nil when the query asked about
+	// neither, whatever it sorts by. A source returns every ring with every
+	// hotspot; Service cuts them after verification and keeps at most MaxRings.
 	Rings []Ring
 	// RingsOmitted is how many rings answering the query Service left out of
 	// Rings to keep within MaxRings.
 	RingsOmitted int
 	UpdatedAt    time.Time
+	// SortValue is what the source sorted the row by, for a query sorted by any
+	// order but distance and for no other. A source reads it from its own record,
+	// never from this row, which holds a 0 or an empty word where the source
+	// gives nothing and lacks what the query did not ask about, such as the
+	// material or the ring the row was sorted by.
+	SortValue SortValue
 }
+
+// sortValue returns b's SortValue, for the rules every sorted search shares.
+func (b Body) sortValue() SortValue { return b.SortValue }
 
 // MaterialShare is the share of a body's surface one raw material makes up.
 type MaterialShare struct {
@@ -1172,6 +1276,12 @@ type Ring struct {
 	Name     string
 	Type     RingType // empty when the source names a type the domain does not know
 	Hotspots []HotspotCount
+	// HotspotsOmitted is how many more kinds of hotspot the source lists for the
+	// ring than Hotspots holds. Service sets it for a query with ring types and
+	// no hotspot filter alone, whose rings keep their most numerous
+	// MaxRingHotspots; it is 0 for any other, whose rings hold only the minerals
+	// it asked for, whatever others the ring has.
+	HotspotsOmitted int
 }
 
 // hotspots returns how many hotspots of mineral r has: the largest count r
@@ -1193,6 +1303,10 @@ type BodyPage struct {
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int
+	// NoSortValueFound says that the source has no value to sort by for any
+	// body of the whole search, as SystemPage.NoSortValueFound does. Service
+	// sets it, whatever the source set.
+	NoSortValueFound bool
 	// Unmapped are the source's notes of the values its list of a system's
 	// Powerplay state holds that its mapping lacks, when the search sent that
 	// filter; nil when there is none. Service bounds each (see
@@ -1202,8 +1316,8 @@ type BodyPage struct {
 
 // SystemQuery is a search for star systems near a system. A zero number or
 // an empty value means "no limit" or "the default"; Normalize fills in the
-// defaults. Several values in one list mean any of them. Systems are always
-// sorted by distance, nearest first.
+// defaults. Several values in one list mean any of them. Systems are sorted by
+// Sort: nearest first when it is left empty.
 type SystemQuery struct {
 	ReferenceSystem string
 	MaxDistanceLY   float64      // 0 means no limit
@@ -1326,7 +1440,14 @@ type SystemQuery struct {
 	// ReferenceSystemOnly asks only for the reference system's own row.
 	// verifyInReference holds the rule.
 	ReferenceSystemOnly bool
-	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
+	// Sort is the order of the rows, of AllSystemOrders. An empty By means by
+	// distance, and by distance an empty Direction means ascending, nearest
+	// first; every other order needs a Direction (see Normalize). Rows of one
+	// value stand nearest first. A source gives each row's SortValue for every
+	// order but distance, and has none for some rows, which stand last in both
+	// directions.
+	Sort        SortOrder[SystemOrder]
+	Limit, Page int // Limit 0 means DefaultLimit; Page is 0-based
 
 	// updated is the window of UpdatedAfter. Only Service sets it (see
 	// StationQuery). Read it through UpdatedWindow.
@@ -1549,7 +1670,16 @@ type SystemInfo struct {
 	MatchingStation  *SystemStation
 	MatchingStations int
 	UpdatedAt        time.Time
+	// SortValue is what the source sorted the row by, for a query sorted by
+	// any order but distance and for no other. A source reads it from the
+	// field it sorted by, so it is no value where the source gives none, also
+	// where the row's own field then holds a 0, as the three control figures of
+	// a system no Power controls do.
+	SortValue SortValue
 }
+
+// sortValue returns s's SortValue, for the rules every sorted search shares.
+func (s SystemInfo) sortValue() SortValue { return s.SortValue }
 
 // SystemStation is a station a system row embeds: fewer facts than a row of a
 // station search holds.
@@ -1663,6 +1793,13 @@ type SystemPage struct {
 	// holds the Scanned - Dropped rows it kept. A page that follows this one
 	// starts after the rows the source returned, not after the rows kept.
 	Absent *AbsentScan
+	// NoSortValueFound says that the source has no value to sort by for any
+	// system of the whole search, not of this page alone, so the rows are in no
+	// order of it. Service sets it, whatever the source set, from the first page
+	// as the source returned it, before any row was left out; it is false for a
+	// later page, which cannot tell, for a page with no row and for a query
+	// sorted by distance.
+	NoSortValueFound bool
 	// Unmapped are the source's notes of the values its lists for the
 	// filters the search sent hold that its mapping lacks, of the
 	// allegiance, the security, the Powerplay state, the government and the
@@ -1685,7 +1822,7 @@ type AbsentScan struct {
 
 // StarQuery is a search for stars near a system. A zero number or an empty
 // value means "no limit" or "the default"; Normalize fills in the defaults.
-// Stars are always sorted by distance, nearest first.
+// Stars are sorted by Sort: nearest first when it is left empty.
 type StarQuery struct {
 	ReferenceSystem string
 	MaxDistanceLY   float64 // 0 means no limit
@@ -1718,7 +1855,14 @@ type StarQuery struct {
 	// ReferenceSystemOnly asks only for stars in the reference system
 	// itself. verifyInReference holds the rule.
 	ReferenceSystemOnly bool
-	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
+	// Sort is the order of the rows, of AllStarOrders. An empty By means by
+	// distance, and by distance an empty Direction means ascending, nearest
+	// first; every other order needs a Direction, and one of them a Name (see
+	// Normalize). Rows of one value stand nearest first. A source gives each row's
+	// SortValue for every order but distance, and has none for some rows, which
+	// stand last in both directions.
+	Sort        SortOrder[StarOrder]
+	Limit, Page int // Limit 0 means DefaultLimit; Page is 0-based
 
 	// updated is the window of UpdatedAfter. Only Service sets it (see
 	// StationQuery). Read it through UpdatedWindow.
@@ -1753,7 +1897,14 @@ type Star struct {
 	DistanceLY      float64
 	ArrivalLS       float64
 	UpdatedAt       time.Time
+	// SortValue is what the source sorted the row by, as Body.SortValue is. Most
+	// of what a star can be sorted by, such as its mass, no field of the row
+	// holds.
+	SortValue SortValue
 }
+
+// sortValue returns s's SortValue, for the rules every sorted search shares.
+func (s Star) sortValue() SortValue { return s.SortValue }
 
 // StarPage is one page of a star search.
 type StarPage struct {
@@ -1762,4 +1913,8 @@ type StarPage struct {
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int
+	// NoSortValueFound says that the source has no value to sort by for any
+	// star of the whole search, as SystemPage.NoSortValueFound does. Service
+	// sets it, whatever the source set.
+	NoSortValueFound bool
 }

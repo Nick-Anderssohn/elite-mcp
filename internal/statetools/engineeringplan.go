@@ -70,16 +70,17 @@ const rankRiseSentences = "The count lets the rank rise by one on the third roll
 // engineeringPlanInput is the tool's arguments. ShipID is nil when ship_id
 // is left out or null; 0 is a ship's id.
 type engineeringPlanInput struct {
-	ShipID  *uint64          `json:"ship_id,omitempty" jsonschema:"The id of one of the player's ships, as stored_ships gives it in id and in flying.id, to plan for that ship in place of the ship the player flies: every fitted_module of the plan is then a module of that ship, as the game last wrote its loadout, with every change the journal logged while it was flown since. The answer then gives ship and, when that loadout is known, loadout_as_of, and ship_in_storage for a ship in storage. The materials and the ranks with the engineers are the player's, whatever the ship. An id that is not one of the player's ships, such as that of a ship that was sold, is refused, and so is an id the server cannot place for want of the game's list of stored ships. Leave it out for the ship flown: 0 is a ship's id."`
+	ShipID  *uint64          `json:"ship_id,omitempty" jsonschema:"The id of one of the player's ships, as stored_ships gives it in id and in flying.id, to plan for that ship in place of the ship the player flies: every fitted_module of the plan is then a module of that ship, as the game last wrote its loadout, with every change the journal logged while it was flown since. The ship of the answer then has its name and ident too, and the answer gives loadout_as_of, when that loadout is known, and ship_in_storage for a ship in storage. The materials and the ranks with the engineers are the player's, whatever the ship. An id that is not one of the player's ships, such as that of a ship that was sold, is refused, and so is an id the server cannot place for want of the game's list of stored ships. Leave it out for the ship flown: 0 is a ship's id."`
 	Entries []planEntryInput `json:"entries" jsonschema:"The plan: one entry for each blueprint to apply to one module, at least one. Each gives blueprint, target_grade, and exactly one of fitted_module and module_kind."`
 }
 
 // engineeringPlanOutput is the tool's answer. When an entry names a fitted
 // module and the loadout is not known, it holds no plan: entries and the
-// totals are absent, and not_known names the loadout. ship, loadout_as_of
-// and ship_in_storage are given only when ship_id was.
+// totals are absent, and not_known names the loadout. ship is given with
+// ship_id, whole, and without it, by type and id alone, when an entry names a
+// fitted module; loadout_as_of and ship_in_storage are given only with ship_id.
 type engineeringPlanOutput struct {
-	Ship             *shipOutput          `json:"ship,omitempty" jsonschema:"The ship the plan is for. Present only when ship_id was given."`
+	Ship             *planShipOutput      `json:"ship,omitempty" jsonschema:"The ship the plan is for: the ship of ship_id, or else the ship the player flies. Given when ship_id was given or an entry names a fitted_module; a plan of module_kind entries alone uses no ship. Without ship_id it holds type and id alone. Absent and listed in not_known when the ship is not known."`
 	LoadoutAsOf      string               `json:"loadout_as_of,omitempty" jsonschema:"When the game last wrote that ship's loadout, in UTC, RFC 3339. It writes the next one when the player leaves outfitting, boards the ship or logs in aboard it. A fitted_module entry starts from the engineering of that loadout, with every change the journal logged since. Present only when ship_id was given; absent and listed in not_known as loadout when the loadout is not known."`
 	ShipInStorage    *bool                `json:"ship_in_storage,omitempty" jsonschema:"Present, and true, only when the plan is for a ship in storage, named by ship_id."`
 	Entries          []planEntryOutput    `json:"entries,omitempty" jsonschema:"One for each entry of the plan, in order. Absent when the plan could not be worked out; not_known then says why."`
@@ -93,6 +94,17 @@ type engineeringPlanOutput struct {
 	EarlyMoveNote    string               `json:"early_move_note,omitempty" jsonschema:"Present when a grade of the plan takes four or five rolls: the game may then let the player move up one roll early, which rolls_total does not count on."`
 	RankRiseNote     string               `json:"rank_rise_note,omitempty" jsonschema:"Present exactly when estimate is true: how the rank with an engineer is counted, and what can make the plan take fewer rolls and materials, or other rolls first."`
 	envelope
+}
+
+// planShipOutput is the ship a plan is for. Its fields are shipOutput's, and
+// its texts are its own: type_code, name and ident are given only with
+// ship_id, since a name and an ident are personal values.
+type planShipOutput struct {
+	Type     string  `json:"type" jsonschema:"The ship's type, by the name the journal gives it, or by its code when the journal gives none."`
+	TypeCode string  `json:"type_code,omitempty" jsonschema:"The game's code of the ship's type. Given only with ship_id."`
+	Name     *string `json:"name,omitempty" jsonschema:"The ship's name, as the player named it. Given only with ship_id. With ship_id, absent when the player has not named the ship, and then not listed in not_known; absent and listed in not_known when the journal has not given it."`
+	Ident    *string `json:"ident,omitempty" jsonschema:"The ship's ident: the player's own, or the one the game gave the ship. Given only with ship_id. With ship_id, absent and listed in not_known when the journal has not given it."`
+	ID       *uint64 `json:"id,omitempty" jsonschema:"The game's id of the ship among the player's ships, which ship_loadout and engineering_plan take in ship_id. Absent and listed in not_known when the journal has not given it."`
 }
 
 // planEntryOutput is one entry of the plan.
@@ -257,8 +269,15 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 	var out engineeringPlanOutput
 	var missing []notKnown
 	loadoutListed := false
-	if in.ShipID != nil {
+	switch {
+	case in.ShipID != nil:
 		missing, loadoutListed = planShipOut(&out, v)
+	case namesFittedModule(in.Entries):
+		ship, gaps := shortShipFlown(v.Ship)
+		if ship != nil {
+			out.Ship = &planShipOutput{Type: ship.Type, ID: ship.ID}
+		}
+		missing = gaps
 	}
 
 	entries, err := resolvePlanEntries(in.Entries, v.Loadout)
@@ -322,15 +341,15 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 }
 
 // planShipOut fills the parts of the answer that only a plan asked with
-// ship_id gives: the ship, when its loadout was written, and whether it is in
-// storage. It lists the loadout as not known when it is, whether or not an
+// ship_id gives: the ship with its name and ident, when its loadout was
+// written, and whether it is in storage. It lists the loadout as not known when it is, whether or not an
 // entry names a fitted module, and the parts of the ship not known.
 // loadoutListed says whether it listed the loadout, so that its caller lists
 // it at most once.
 func planShipOut(out *engineeringPlanOutput, v commander.EngineeringInputsView) (missing []notKnown, loadoutListed bool) {
 	if sh := v.Ship; sh.Known == commander.KnownYes {
 		ship, gaps := shipOutOf("ship", sh, v.Whose)
-		out.Ship = &ship
+		out.Ship = ptr(planShipOutput(ship))
 		missing = append(missing, gaps...)
 	} else {
 		missing = append(missing, shipPart.missing(sh.Known))

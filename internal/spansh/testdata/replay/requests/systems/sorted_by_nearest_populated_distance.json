@@ -1,0 +1,23 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 20
+    }
+  },
+  "sort": [
+    {
+      "nearest_populated_distance": {
+        "direction": "asc"
+      }
+    },
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

@@ -242,14 +242,32 @@ func (in findCommodityMarketsInput) check() error {
 // each, and whether a call gave it. refusedWithRareGoods reads it, and a
 // test holds the sentence of rareGoodsSentences that lists them to its
 // words, so the description cannot name another list than the tool refuses.
-var rareGoodsRefusals = []struct {
-	words string
-	given func(findCommodityMarketsInput) bool
-}{
+// Its orders are those that need a commodity (marketSortRefusals).
+var rareGoodsRefusals = append([]rareGoodsRefusal{
 	{"intent sell", func(in findCommodityMarketsInput) bool { return in.Intent == search.SideSell }},
 	{"min_price_cr", func(in findCommodityMarketsInput) bool { return in.MinPriceCR != nil }},
-	{"sort_by price", func(in findCommodityMarketsInput) bool { return in.SortBy == search.SortPrice }},
-	{"sort_by quantity", func(in findCommodityMarketsInput) bool { return in.SortBy == search.SortQuantity }},
+}, marketSortRefusals()...)
+
+// rareGoodsRefusal is one argument a rare goods search does not take.
+type rareGoodsRefusal struct {
+	words string
+	given func(findCommodityMarketsInput) bool
+}
+
+// marketSortRefusals returns a refusal for each order that needs a commodity,
+// by the domain's one rule of which do (search.StationSort.NeedsMarket): a rare
+// goods search has no market part to sort by.
+func marketSortRefusals() []rareGoodsRefusal {
+	var refusals []rareGoodsRefusal
+	for _, by := range search.AllStationSorts() {
+		if by.NeedsMarket() {
+			refusals = append(refusals, rareGoodsRefusal{
+				sortByArg + " " + string(by),
+				func(in findCommodityMarketsInput) bool { return in.SortBy == by },
+			})
+		}
+	}
+	return refusals
 }
 
 // refusedWithRareGoods returns the arguments of the call that a rare goods

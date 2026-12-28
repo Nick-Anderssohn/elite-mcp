@@ -12,7 +12,8 @@ import (
 // properties that say what an answer is of and what it left out: which ship,
 // what a plan rules out, what a death took out of the exobiology log, what a
 // filter could not judge, where the jumps are counted from, and what offers
-// was read as.
+// was read as. Two such texts of engineering_plan, its input ship_id and its
+// output ship, are held word for word by TestTextsOfAnotherShip.
 func TestTextsOfWhatAnswersLeftOut(t *testing.T) {
 	cs, _ := connect(t, &fakeTracker{})
 	const (
@@ -28,9 +29,6 @@ func TestTextsOfWhatAnswersLeftOut(t *testing.T) {
 		path   string
 		want   string
 	}{
-		{engineeringPlan, output, "ship", "The ship the plan is for: the ship of ship_id, or else the ship the player flies. " +
-			"Given when ship_id was given or an entry names a fitted_module; a plan of module_kind entries alone uses no ship. " +
-			"Without ship_id it holds type and id alone. Absent and listed in not_known when the ship is not known."},
 		{engineeringPlan, output, "ship.type", shipType},
 		{engineeringPlan, output, "ship.type_code", "The game's code of the ship's type. Given only with ship_id."},
 		{engineeringPlan, output, "ship.name", "The ship's name, as the player named it. Given only with ship_id. " +
@@ -39,12 +37,6 @@ func TestTextsOfWhatAnswersLeftOut(t *testing.T) {
 		{engineeringPlan, output, "ship.ident", "The ship's ident: the player's own, or the one the game gave the ship. Given only with ship_id. " +
 			"With ship_id, absent and listed in not_known when the journal has not given it."},
 		{engineeringPlan, output, "ship.id", shipID},
-		{engineeringPlan, input, "ship_id", "The id of one of the player's ships, as stored_ships gives it in id and in flying.id, to plan for that ship in place of the ship the player flies: " +
-			"every fitted_module of the plan is then a module of that ship, as the game last wrote its loadout, with every change the journal logged while it was flown since. " +
-			"The ship of the answer then has its name and ident too, and the answer gives loadout_as_of, when that loadout is known, and ship_in_storage for a ship in storage. " +
-			"The materials and the ranks with the engineers are the player's, whatever the ship. " +
-			"An id that is not one of the player's ships, such as that of a ship that was sold, is refused, " +
-			"and so is an id the server cannot place for want of the game's list of stored ships. Leave it out for the ship flown: 0 is a ship's id."},
 		{materialTrade, output, "ship", "The ship whose fitted modules the plan names, by type and id: the ship the player flies. " +
 			"Given only when an entry of plan names a fitted_module; absent and listed in not_known when the ship is not known."},
 		{materialTrade, output, "ship.type", shipType},

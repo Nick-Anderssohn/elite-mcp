@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -916,5 +917,43 @@ func TestRecordedColonyStationsAreMadeUp(t *testing.T) {
 	}
 	if seen == 0 {
 		t.Error("no station of a colonised system seen in any recorded answer")
+	}
+}
+
+// TestSelectionOfAnOrderWithNoField checks that a query whose order has no field
+// gives an error, the caller's bug and not Spansh's, and no selection: rows read
+// without what they were sorted by would look like rows Spansh has no value for.
+func TestSelectionOfAnOrderWithNoField(t *testing.T) {
+	for name, q := range map[string]search.StationQuery{
+		"no_order":                {},
+		"an_unknown_order":        {Sort: stationOrderBy("x", search.SortAscending)},
+		"price_with_no_market":    {Sort: stationOrderBy(search.SortPrice, search.SortAscending)},
+		"quantity_with_no_market": {Sort: stationOrderBy(search.SortQuantity, search.SortAscending), Ships: []string{"Anaconda"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sel, err := selectionOf(q)
+			if err == nil || isContract(err) {
+				t.Errorf("error = %v, want one that is no contract error", err)
+			}
+			if !reflect.DeepEqual(sel, selection{}) {
+				t.Errorf("selection %+v beside the error", sel)
+			}
+		})
+	}
+}
+
+// TestEntryOfAnotherShapeAfterTheOneRead checks how far each reading of a list
+// goes: an order by one entry stops at the first of its name, so an entry of
+// another shape after it is no error, while entryNumbers reads every entry.
+func TestEntryOfAnotherShapeAfterTheOneRead(t *testing.T) {
+	list := []byte(`[{"name":"Colony","share":9},{"name":"Refinery","share":7},{"name":5,"share":1}]`)
+	if v, err := readEntry("name", "share", "Refinery")(list, search.SortAscending); err != nil || v != search.SortNumber(7) {
+		t.Errorf("readEntry = %s, %v; want 7", v, err)
+	}
+	if v, err := readEntry("name", "share", "Tourism")(list, search.SortAscending); err == nil {
+		t.Errorf("readEntry of a name the list lacks = %s and no error, want the last entry's", v)
+	}
+	if numbers, err := entryNumbers(list, "share", "Refinery"); err == nil || numbers != nil {
+		t.Errorf("entryNumbers = %v, %v; want an error alone", numbers, err)
 	}
 }

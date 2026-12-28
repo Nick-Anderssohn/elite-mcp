@@ -85,13 +85,12 @@ func sortValueOf(v search.SortValue) sortValueOut {
 // small number would show as 0.
 const sortValueDigits = 12
 
-// significant rounds v to sortValueDigits significant digits.
+// significant rounds v to sortValueDigits significant digits. The error of
+// reading the digits back can be ignored: FormatFloat writes nothing ParseFloat
+// cannot read, and no number overflows, since the largest float64 rounds down
+// at that many digits.
 func significant(v float64) float64 {
-	rounded, err := strconv.ParseFloat(strconv.FormatFloat(v, 'g', sortValueDigits, 64), 64)
-	if err != nil {
-		// Rounding up the largest of numbers alone overflows.
-		return v
-	}
+	rounded, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'g', sortValueDigits, 64), 64)
 	return rounded
 }
 

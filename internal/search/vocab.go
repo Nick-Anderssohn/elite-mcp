@@ -691,7 +691,7 @@ func (o BodyOrder) NameVocabulary() OpenVocabulary {
 }
 
 // isShare reports whether o is by a share, which a source may order by a
-// rounded value (see shareAllowance).
+// rounded value (see ShareAllowance).
 func (o BodyOrder) isShare() bool {
 	return o == BodyOrderMaterialPercent || o == BodyOrderAtmospherePercent || o == BodyOrderSolidPercent
 }

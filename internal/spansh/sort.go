@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"slices"
 	"time"
 
@@ -310,20 +311,9 @@ func readListEnd(raw json.RawMessage, d search.SortDirection) (search.SortValue,
 // value.
 func readEntry(entryName, value, entry string) func(json.RawMessage, search.SortDirection) (search.SortValue, error) {
 	return func(raw json.RawMessage, d search.SortDirection) (search.SortValue, error) {
-		var list []map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &list); err != nil {
-			return search.SortValue{}, err
-		}
-		for _, e := range list {
-			var name string
-			if isNull(e[entryName]) {
-				continue
-			}
-			if err := json.Unmarshal(e[entryName], &name); err != nil {
+		for e, err := range entriesNamed(raw, entryName, entry) {
+			if err != nil {
 				return search.SortValue{}, err
-			}
-			if name != entry {
-				continue
 			}
 			if isNull(e[value]) {
 				return search.SortValue{}, nil
@@ -331,5 +321,33 @@ func readEntry(entryName, value, entry string) func(json.RawMessage, search.Sort
 			return readNumber(e[value], d)
 		}
 		return search.SortValue{}, nil
+	}
+}
+
+// entriesNamed yields, from raw, a list of entries, each whose key entryName
+// holds entry, in the list's order. An entry without that key is skipped. What
+// does not decode is yielded as an error, and ends it. Entries are read only as
+// far as the caller goes, so one of another shape after the last it takes is no
+// error.
+func entriesNamed(raw json.RawMessage, entryName, entry string) iter.Seq2[map[string]json.RawMessage, error] {
+	return func(yield func(map[string]json.RawMessage, error) bool) {
+		var list []map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &list); err != nil {
+			yield(nil, err)
+			return
+		}
+		for _, e := range list {
+			if isNull(e[entryName]) {
+				continue
+			}
+			var name string
+			if err := json.Unmarshal(e[entryName], &name); err != nil {
+				yield(nil, err)
+				return
+			}
+			if name == entry && !yield(e, nil) {
+				return
+			}
+		}
 	}
 }

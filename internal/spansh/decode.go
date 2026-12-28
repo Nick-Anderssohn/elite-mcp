@@ -169,14 +169,22 @@ type selection struct {
 // is the query's switch (search.StationQuery.WholeMarket), and whether the
 // prohibited goods are read is search's one rule of which queries read them
 // (search.StationQuery.ReadsProhibitedCommodities), which VerifyStations
-// reads too. The visit figures are those its limits name.
-func selectionOf(q search.StationQuery) selection {
+// reads too. The visit figures are those its limits name. A query whose order
+// has no field is an error (see stationOrderOf), so that no row is read without
+// what it was sorted by.
+func selectionOf(q search.StationQuery) (selection, error) {
+	order, err := stationOrderOf(q)
+	if err != nil {
+		return selection{}, err
+	}
 	s := selection{
 		homeRareGoods: q.HomeRareGoods,
 		wholeMarket:   q.WholeMarket(),
 		prohibited:    q.ReadsProhibitedCommodities(),
 		ships:         q.Ships,
 		modules:       q.Modules,
+		sorted:        order.value,
+		direction:     q.Sort.Direction,
 	}
 	if q.Market != nil {
 		s.commodity = q.Market.Commodity
@@ -184,11 +192,7 @@ func selectionOf(q search.StationQuery) selection {
 	for _, l := range q.Visits {
 		s.visits = append(s.visits, l.Figure)
 	}
-	// stationSearch has refused an order with no field.
-	if order, err := stationOrderOf(q); err == nil {
-		s.sorted, s.direction = order.value, q.Sort.Direction
-	}
-	return s
+	return s, nil
 }
 
 // decodeStations decodes a station search's answer into a page holding the

@@ -121,7 +121,7 @@ func bodyOrderRules() orderRules[BodyOrder] {
 		names:     BodyOrder.NameVocabulary,
 		allowance: func(o BodyOrder) float64 {
 			if o.isShare() {
-				return shareAllowance
+				return ShareAllowance
 			}
 			return 0
 		},
@@ -254,10 +254,10 @@ func (v SortValue) compare(w SortValue) int {
 	return strings.Compare(v.word, w.word)
 }
 
-// shareAllowance is the allowance of an order by a share, in percentage points.
+// ShareAllowance is the allowance of an order by a share, in percentage points.
 // Spansh orders a share rounded to four decimals, and then by distance, while a
 // row shows up to six, so two shares that round to one can stand either way.
-const shareAllowance = 0.0001
+const ShareAllowance = 0.0001
 
 // allowanceSlack keeps the error of subtracting two shares from refusing two
 // that differ by exactly the allowance.

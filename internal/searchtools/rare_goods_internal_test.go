@@ -39,10 +39,19 @@ func TestRareGoodsSentenceListsWhatIsRefused(t *testing.T) {
 	// Each row is given by its own argument alone, and by nothing a rare
 	// goods search may hold.
 	giving := map[string]findCommodityMarketsInput{
-		"intent sell":      {Intent: search.SideSell},
-		"min_price_cr":     {MinPriceCR: new(5)},
-		"sort_by price":    {marketSortArgs: marketSortArgs{SortBy: search.SortPrice}},
-		"sort_by quantity": {marketSortArgs: marketSortArgs{SortBy: search.SortQuantity}},
+		"intent sell":  {Intent: search.SideSell},
+		"min_price_cr": {MinPriceCR: new(5)},
+	}
+	// Every order that needs a commodity is refused, by the domain's rule.
+	for _, by := range search.AllStationSorts() {
+		if !by.NeedsMarket() {
+			continue
+		}
+		words := "sort_by " + string(by)
+		giving[words] = findCommodityMarketsInput{marketSortArgs: marketSortArgs{SortBy: by}}
+		if !slices.Contains(refused, words) {
+			t.Errorf("the order %s needs a commodity, and the tool refuses only %q", by, refused)
+		}
 	}
 	for _, r := range rareGoodsRefusals {
 		in, ok := giving[r.words]
@@ -63,8 +72,7 @@ func TestRareGoodsSentenceListsWhatIsRefused(t *testing.T) {
 	if got := allowed.refusedWithRareGoods(); len(got) != 0 {
 		t.Errorf("a rare goods search to buy one good, by distance, is refused for %q", got)
 	}
-	// Every other order is allowed too: the two that need a commodity are the
-	// two the list holds.
+	// Every order that needs no commodity is allowed too.
 	for _, by := range search.StationSortsFor(false) {
 		in := findCommodityMarketsInput{RareGoods: true, marketSortArgs: marketSortArgs{SortBy: by}}
 		if got := in.refusedWithRareGoods(); len(got) != 0 {

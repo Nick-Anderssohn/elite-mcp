@@ -406,6 +406,17 @@ func servicedWholeMarket(t testing.TB, q search.StationMarketQuery) search.Stati
 	return *src.got
 }
 
+// selected returns the selection of q, a query as search.Service hands it to a
+// source.
+func selected(t testing.TB, q search.StationQuery) selection {
+	t.Helper()
+	sel, err := selectionOf(q)
+	if err != nil {
+		t.Fatalf("selectionOf: %v", err)
+	}
+	return sel
+}
+
 // servicedBody returns q as search.Service hands it to a source: normalised,
 // with its open names in Spansh's spelling.
 func servicedBody(t testing.TB, q search.BodyQuery) search.BodyQuery {

@@ -3,6 +3,7 @@ package spansh
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"path"
 	"reflect"
@@ -46,6 +47,23 @@ func seeds(t testing.TB, set, kind string) []seed {
 	return out
 }
 
+// orderSeeds returns the numbers that pick each of a search's orders in each
+// direction, for a fuzz target that takes the order from the remainder of the
+// number by orders, how many there are, and the direction from the quotient. It
+// fails when they are more than a uint8 holds.
+func orderSeeds(t testing.TB, orders int) []uint8 {
+	t.Helper()
+	n := orders * len(search.AllSortDirections())
+	if n > math.MaxUint8+1 {
+		t.Fatalf("%d orders in every direction are %d seeds, more than a uint8 holds", orders, n)
+	}
+	out := make([]uint8, n)
+	for i := range out {
+		out[i] = uint8(i)
+	}
+	return out
+}
+
 // FuzzDecodeStations checks that no input makes the station decoder panic,
 // that a failure is always a contract error, and that a decoded row only
 // ever holds values of the domain's closed sets, its government, allegiance,
@@ -73,8 +91,8 @@ func FuzzDecodeStations(f *testing.F) {
 		for _, sel := range seedSelections {
 			f.Add(s.data, sel.commodity, sel.homeRareGoods, sel.wholeMarket, sel.prohibited, sel.ship, sel.module, sel.class, sel.rating, uint8(0), uint8(0))
 		}
-		for i := range search.AllStationSorts() {
-			f.Add(s.data, "Tritium", false, false, false, "", "", -1, "", uint8(i), uint8(i))
+		for _, n := range orderSeeds(f, len(search.AllStationSorts())) {
+			f.Add(s.data, "Tritium", false, false, false, "", "", -1, "", n, n)
 		}
 	}
 	f.Fuzz(func(t *testing.T, data []byte, commodity string, homeRareGoods, wholeMarket, prohibited bool, ship, module string, class int, rating string, sort, visit uint8) {
@@ -297,8 +315,8 @@ var writtenStationAnswers = []string{
 // fuzzedBodySort): one value for each row.
 func FuzzDecodeBodies(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindBodies) {
-		for i := range search.AllBodyOrders() {
-			f.Add(s.data, uint8(i))
+		for _, n := range orderSeeds(f, len(search.AllBodyOrders())) {
+			f.Add(s.data, n)
 		}
 	}
 	// The recorded answers with genera hold neither a repeated nor an
@@ -435,8 +453,8 @@ var writtenBodyAnswers = []string{
 func FuzzDecodeSystems(f *testing.F) {
 	orders, directions := search.AllSystemOrders()[1:], search.AllSortDirections()
 	for _, s := range seeds(f, replayDir, kindSystemSearch) {
-		for i := range orders {
-			f.Add(s.data, uint8(i))
+		for _, n := range orderSeeds(f, len(orders)) {
+			f.Add(s.data, n)
 		}
 	}
 	f.Fuzz(func(t *testing.T, data []byte, which uint8) {
@@ -554,8 +572,8 @@ func FuzzDecodeSystems(f *testing.F) {
 // FuzzDecodeBodies does.
 func FuzzDecodeStars(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindBodies) {
-		for i := range search.AllBodyOrders() {
-			f.Add(s.data, uint8(i))
+		for _, n := range orderSeeds(f, len(search.AllBodyOrders())) {
+			f.Add(s.data, n)
 		}
 	}
 	f.Fuzz(func(t *testing.T, data []byte, which uint8) {

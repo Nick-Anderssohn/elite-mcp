@@ -269,22 +269,6 @@ const (
 	oneRingHotspotsText = "ring_hotspots is the count of the mineral's hotspots in one ring: " +
 		"ascending goes by the ring with the fewest and descending by the ring with the most, "
 
-	bodiesSortByText = bodySortStart +
-		"material_percent, atmosphere_percent, solid_percent, signals_of_kind and ring_hotspots need sort_name too. " +
-		"A sort adds no material and no ring to a row: sort_value holds what the row was sorted by. " +
-		bodySortRows +
-		"The three shares, material_percent, atmosphere_percent and solid_percent, are ordered by a rounded value, " +
-		"so two that differ by less than 0.0001 can stand either way. " +
-		"A few of Spansh's records give a part of the solid body a share above 100, which is impossible, " +
-		"and a descending sort by solid_percent puts those first. " +
-		"signals_of_kind is the count of one kind of surface signal, " +
-		"and signal_count that of every surface signal of the body, kinds a row does not list among them. " +
-		"A body with several rings or belts is placed by its lowest value when ascending and by its highest when descending. " +
-		oneRingHotspotsText + "whichever rings the search asked about, and a ring for which Spansh lists none of the mineral does not count. " +
-		synchronicityText + creditsText + bodySortWords +
-		"so reserve_level, spectral_class and luminosity_class go by the word and not by rank or heat, " +
-		"and the hottest stars are asked for with surface_temperature_k, descending. " +
-		"The system_ orders are of the body's system, and system is its name. " + bodySortEnd
 	starsSortByText = bodySortStart +
 		"ring_hotspots needs sort_name too. " +
 		"A sort adds no ring and no belt to a row: sort_value holds what the row was sorted by. " +
@@ -308,6 +292,25 @@ const (
 		"That order needs it, and no other order takes it. " +
 		"It is matched against Spansh's list of ring hotspot minerals, " + bodySortNameRead
 )
+
+// bodiesSortByText is the text of find_bodies' sort_by, with the allowance of the
+// orders by a share as the domain has it.
+var bodiesSortByText = bodySortStart +
+	"material_percent, atmosphere_percent, solid_percent, signals_of_kind and ring_hotspots need sort_name too. " +
+	"A sort adds no material and no ring to a row: sort_value holds what the row was sorted by. " +
+	bodySortRows +
+	"The three shares, material_percent, atmosphere_percent and solid_percent, are ordered by a rounded value, " +
+	fmt.Sprintf("so two that differ by less than %v can stand either way. ", search.ShareAllowance) +
+	"A few of Spansh's records give a part of the solid body a share above 100, which is impossible, " +
+	"and a descending sort by solid_percent puts those first. " +
+	"signals_of_kind is the count of one kind of surface signal, " +
+	"and signal_count that of every surface signal of the body, kinds a row does not list among them. " +
+	"A body with several rings or belts is placed by its lowest value when ascending and by its highest when descending. " +
+	oneRingHotspotsText + "whichever rings the search asked about, and a ring for which Spansh lists none of the mineral does not count. " +
+	synchronicityText + creditsText + bodySortWords +
+	"so reserve_level, spectral_class and luminosity_class go by the word and not by rank or heat, " +
+	"and the hottest stars are asked for with surface_temperature_k, descending. " +
+	"The system_ orders are of the body's system, and system is its name. " + bodySortEnd
 
 // TestBodySortTexts holds every text of the order word for word in both tools;
 // that each text of sort_by and sort_name names every order that takes a name;

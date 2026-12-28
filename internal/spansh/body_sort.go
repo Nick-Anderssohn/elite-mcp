@@ -227,20 +227,12 @@ func readRadius(key string) func(string) valueReader {
 // number under the key value of every entry named entry. An entry without that
 // number does not count.
 func entryNumbers(raw json.RawMessage, value, entry string) ([]float64, error) {
-	var list []map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &list); err != nil {
-		return nil, err
-	}
 	var numbers []float64
-	for _, e := range list {
-		var name string
-		if isNull(e["name"]) {
-			continue
-		}
-		if err := json.Unmarshal(e["name"], &name); err != nil {
+	for e, err := range entriesNamed(raw, "name", entry) {
+		if err != nil {
 			return nil, err
 		}
-		if name != entry || isNull(e[value]) {
+		if isNull(e[value]) {
 			continue
 		}
 		var v float64

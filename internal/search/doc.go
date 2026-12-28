@@ -320,7 +320,7 @@
 // `material_percent`, `atmosphere_percent` and `solid_percent`. The source orders
 // a share rounded to four decimals and then by distance, while a row shows up to
 // six, so a row may stand before one whose share is better by up to
-// `shareAllowance`, 0.0001 of a percentage point, and rows of equal share in any
+// `ShareAllowance`, 0.0001 of a percentage point, and rows of equal share in any
 // order of distance. Each row is held against the furthest of those before it,
 // not the last alone, so that rows cannot drift the wrong way within the
 // allowance. Rows with no value stand last here too. The tolerance of a filter's

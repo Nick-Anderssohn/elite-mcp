@@ -329,11 +329,15 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 	if err != nil {
 		return search.StationPage{}, err
 	}
+	sel, err := selectionOf(q)
+	if err != nil {
+		return search.StationPage{}, err
+	}
 	var raw json.RawMessage
 	if err := c.http.PostJSON(ctx, c.base+stationSearchPath, body, &raw); err != nil {
 		return search.StationPage{}, failure("the station search", err)
 	}
-	page, err := decodeStations(raw, selectionOf(q))
+	page, err := decodeStations(raw, sel)
 	if err != nil {
 		return search.StationPage{}, err
 	}

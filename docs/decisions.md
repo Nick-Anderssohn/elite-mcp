@@ -243,7 +243,7 @@ The order of work is in `CLAUDE.md`, "When the game updates". The decisions behi
 - **The owner is very familiar with Go, but will not read the code. They review plans and designs instead.** The owner normally develops on macOS, not Windows; this project is built on the Windows gaming PC.
 - **Engineering standards the owner holds plans to:** separation of concerns; low coupling, high cohesion; single source of truth; DRY, but never at the expense of low coupling / high cohesion; thorough testing and validation. Because the owner reviews plans rather than code, plans and designs must be explicit about module boundaries, data ownership and the test strategy.
 - **GitHub repo:** the private repo `Nick-Anderssohn/elite-mcp`; the owner makes it public when ready to open source. *Decided on 2026-12-23: "The open-source release", point 1.*
-- **How runs reach `main`:** all cycles merge into one feature branch `feat/<run-slug>` (every run so far used `feat/searches`); a standing `feat/<run-slug>-main` → `main` PR is merged by the owner with a **merge commit** (never squash). Agents never merge to main.
+- **How runs reach `main`:** all cycles merge into one feature branch `feat/<run-slug>` (every run up to cycle 55 used `feat/searches`, deleted on 2026-12-28; a new run makes its own); a standing `feat/<run-slug>-main` → `main` PR is merged by the owner with a **merge commit** (never squash). Agents never merge to main.
 - Plan files and the run's state directory must live outside every worktree.
 
 ### 2026-12-02 — Interview, round 3: workflow setup and MCP SDK
@@ -285,7 +285,7 @@ Kept: the points that still bind (point 1, the order of the set, is built; point
 2. **Every plan can reach `main` alone, and none needs a later one.** All are launched once they are ready and reviewed. A run still needs the owner's word.
 3. **Privacy.** *Replaced on 2026-12-26: "Anything may go to Spansh, unless it can identify the player".*
 4. **Sources.** Spansh stays the only source of the searches; EDSM stays out. A new table is copied only from EDDI, EliteDangerousCore or EDEngineer, as `NOTICE` says. A rule of the game that no source settles is not built: the tool says what is not known.
-5. **Research, decisions and probe records are committed to `feat/searches` as the planning goes.** Nothing goes to `main`.
+5. **Research, decisions and probe records are committed to the feature branch as the planning goes.** Nothing goes to `main`.
 
 **Not planned, with why:** EDSM as a second source (the owner's decision of milestone 1, and the faults found in its faction data); a ring filter on `find_systems` (a system record holds no rings, and the systems search ignores a ring filter); the signals of other systems, a system's merit modifiers and a table of the activities a Powerplay role allows (no source holds them; Frontier states the activities only inside the game and has changed them in at least eight updates); a threshold of a system's Powerplay state (every number is the community's, and two are disputed); an estimate of the rolls that raise an engineer's rank (no source has a figure; *measured on the journals and decided on 2026-12-25, "The plan set from cycle 45", point 7*); a page token (it changes every paging tool's arguments); notoriety (the journal of the game's build 4.5.0.0 gives it nowhere); an allocation limit for a rare good (no source has one).
 

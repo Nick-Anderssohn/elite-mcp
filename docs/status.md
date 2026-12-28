@@ -39,9 +39,9 @@ On 2026-12-17 `record_cleaner` was mapped to Spansh's new name for the service, 
 
 **Branches:**
 
-- `main` is at `0664d9a`, the merge of PR #85, and `v0.4.1` is built from it.
-- `feat/searches` was fast-forwarded to `0664d9a`. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
-- No standing PR of a run is open; the next run's first stable point opens one from `feat/searches-main`, which the owner merges with a merge commit. The cycle branches of every run are still on GitHub.
+- `main` is the only branch that lasts. `v0.4.1` is built from `0664d9a` on it.
+- `feat/searches`, which every run up to cycle 55 merged its cycles into, was deleted on 2026-12-28, with `feat/searches-main` and the branches of all 55 cycles. All of their work is in `main`, and each cycle's own commits can still be read in its pull request (`docs/plans/README.md`).
+- The next run makes a branch of its own from `main`, named for what it builds, `feat/<run-slug>`. Its first stable point opens a standing pull request from `feat/<run-slug>-main`, which the owner merges with a merge commit.
 
 ## Next steps, in order
 

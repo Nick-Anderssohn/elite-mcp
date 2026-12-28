@@ -6,7 +6,7 @@ This folder holds the per-cycle plan files of the newest finished set of cycles,
 
 A plan is a record of what a cycle was asked to build. It is not updated when a later cycle changes what it built. For what is true now, read the package doc comments (`doc.go` in each package) and the code.
 
-| Cycle | Plan | Run | Pull request | Merged into `feat/searches` as |
+| Cycle | Plan | Run | Pull request | Merged as |
 |---|---|---|---|---|
 | 1 | `01-server-skeleton.md` | `searches` | #3 | `e0a3fb6` |
 | 2 | `02-search-domain-and-spansh.md` | `searches` | #5 | `d5f64d7` |

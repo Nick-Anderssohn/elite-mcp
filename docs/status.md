@@ -4,7 +4,7 @@ Read this first when picking the project back up. The owner's decisions are in `
 
 Slimmed on 2026-12-13: the history of runs, rebuilds and reviews was dropped. Git keeps it: `git show 2ee39ee:docs/status.md`.
 
-**Last updated:** 2026-12-26.
+**Last updated:** 2026-12-27.
 
 ## Current state
 
@@ -13,9 +13,9 @@ Slimmed on 2026-12-13: the history of runs, rebuilds and reviews was dropped. Gi
 - Searches, from Spansh (10): `find_stations`, `find_commodity_markets`, `station_market`, `find_ships_and_modules`, `find_bodies`, `find_systems`, `system_factions`, `find_stars`, `system_distance`, `plan_route`.
 - Player state, from the journal files on this PC (23): `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `current_market`, `engineers`, `engineering_plan`, `material_trade`, `synthesis`, `missions`, `commander_ranks`, `career_statistics`, `faction_reputation`, `unclaimed_vouchers`, `fines_and_bounties`, `trade_log`, `exobiology_log`, `stored_ships`, `stored_modules`, `powerplay_status`, `current_system_politics`, `current_system_signals`.
 
-Its tables and rule texts were last checked against the game's version 4.5.0.0 (`gamedata.CheckedGameVersion`). Its instructions are an overview by area, not a list of tools: 2,656 characters, of the 4,089 they may have (`maxInstructionsChars` 4,090). The answer budget is 70,000 characters.
+Its tables and rule texts were last checked against the game's version 4.5.0.0 (`gamedata.CheckedGameVersion`). Its instructions are an overview by area, not a list of tools: 2,949 characters, of the 4,089 they may have (`maxInstructionsChars` 4,090). The answer budget is 70,000 characters.
 
-**Built so far:** cycles 1 to 51, all in `main`. The latest run was `requests-50-51`, finished on 2026-12-26 without a stop: the jump figures of a ship (`internal/jumprange`, with the drive and booster tables of `gamedata`), and `plan_route`, a route through Spansh's exact plotter with or without neutron star boosts. GitHub shows its second pull request, #78, as closed and not merged: the merge landed, as `e037158`, and GitHub's answer to it was an error. What was built differently from its plans is in `docs/plans/README.md`.
+**Built so far:** cycles 1 to 55, all in `main`. The latest run was `requests-52-55`, finished on 2026-12-27 without a stop: every sort order Spansh supports in the six `find_` searches, each row with the value it was sorted by; filters on the visits to a station; and the nine places where an answer did not show what the request was matched on, found by a review of all 33 tools. What was built differently from its plans is in `docs/plans/README.md`.
 
 On 2026-12-14 `commander_status` gained a warning, made in the session without a cycle: once the game has closed, `Status.json` holds no balance, and the credits are the last login's, with no journal line since applied to them. The answer now says they may be out of date (`commander.WarnCreditsFromLogin`). Adding the lines up is not built (`docs/features.md`).
 
@@ -33,13 +33,15 @@ On 2026-12-17 `record_cleaner` was mapped to Spansh's new name for the service, 
 - Two jumps of a route, the second after a refuel stop, used the fuel the answer said, to the hundredth of a tonne.
 - Not tried in the game: a route asked for right after an engineering roll, before the game writes a new loadout. The journal check `TestLiveJumpFigures` covers the figures on past rolls.
 
+**The v0.4 release** is out: `v0.4.0`, on `main` at `3f0c309`, was tagged and published on 2026-12-27 (https://github.com/Nick-Anderssohn/elite-mcp/releases/tag/v0.4.0) and holds cycles 52 to 55. Of the four live tests of the built program, three passed on that commit before it was tagged. `TestLiveScenarios` failed on two of its questions, M4 and M9, both on the rare goods around Lave: the stations there listed none of their own rare goods that day, on fresh market data, and why is not known. Neither the server nor the search was at fault: without a distance limit it found 88 stations with rare goods of their own, and the owner had the tag pushed on that. Two hours later M4 found one station near Lave with a rare good of its own, on market data from about the time of the failed test. Since then, and not in the release, an empty answer to the two questions counts as right, and a rare goods search that finds nothing says that a home station is not found while its market does not list the good.
+
 **Branches:**
 
-- `main` is at `5bade35`, the merge of PR #77, and `v0.3.0` is built from it.
-- `feat/searches` was fast-forwarded to `5bade35`. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
+- `main` is at `3f0c309`, the merge of PR #81, and `v0.4.0` is built from it.
+- `feat/searches` was fast-forwarded to `3f0c309`, and the record of the run stands on it. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
 - No standing PR of a run is open; the next run's first stable point opens one from `feat/searches-main`, which the owner merges with a merge commit. The cycle branches of every run are still on GitHub.
 
 ## Next steps, in order
 
-1. Minor points the run's reviews left open: the largest `exobiology_log` answer is 68,901 characters of the 70,000 budget, and the 100-character cap on a body name does not bound it once JSON-encoded; the server instructions do not mention `find_bodies`' genus filter; `do_first` of `engineering_plan` cannot tell two entries apart that were given the same label; and the list "When the game updates" in `CLAUDE.md` does not name the schema text that states the engineer rank rule's figure.
+1. Minor points the run's reviews left open: the largest `exobiology_log` answer is 69,349 characters of the 70,000 budget, and the 100-character cap on a body name does not bound it once JSON-encoded; the server instructions do not mention `find_bodies`' genus filter; `do_first` of `engineering_plan` cannot tell two entries apart that were given the same label; and the list "When the game updates" in `CLAUDE.md` does not name the schema text that states the engineer rank rule's figure.
 2. Choose what to build next. `docs/features.md` holds candidates, such as the data of the game's files that no tool reads yet.

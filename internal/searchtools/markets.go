@@ -69,6 +69,13 @@ var findCommodityMarketsDescription = "Finds Elite Dangerous station markets nea
 const noMarketQuestion = "The call names no commodity and does not set rare_goods, so there is nothing to search for. " +
 	"Name a commodity and an intent, or set rare_goods to true for the stations that rare goods come from, and call again."
 
+// homeStationNotListedHint is the sentence of the hint of a rare goods search
+// that found nothing at all. Spansh's rare good and home station marks stand on
+// the entries of a station's market, so a home station whose market does not
+// list its good now is not found, however wide the search.
+const homeStationNotListedHint = "Spansh marks a rare good's home station on that station's market data, " +
+	"so a home station whose market does not list the good now is not found."
+
 // findCommodityMarketsInput is the tool's arguments: the shared station
 // arguments, the settlements switch, the shared station filters, the order, and
 // the market question: one commodity to buy or sell, or the stations rare goods
@@ -88,7 +95,7 @@ type findCommodityMarketsInput struct {
 	MaxPriceCR  *int             `json:"max_price_cr,omitempty" jsonschema:"Buying: the most to pay for one unit, in credits. With rare_goods it is the most to pay for the rare good, and a good listed at price 0 is not found by it. Refused with intent sell, where min_price_cr is the limit. No limit when absent."`
 	MinPriceCR  *int             `json:"min_price_cr,omitempty" jsonschema:"Selling: the least to be paid for one unit, in credits. Refused with intent buy and with rare_goods, where max_price_cr is the limit. No limit when absent."`
 	MaxAgeDays  int              `json:"max_age_days,omitempty" jsonschema:"How old the market data may be, in days. Older data is never shown. Left out, it is 3, and 30 with rare_goods."`
-	RareGoods   bool             `json:"rare_goods,omitempty" jsonschema:"True: find the stations that rare goods come from, nearest first by default, each row with the rare goods that come from it and meet commodity, min_quantity and max_price_cr, when given. Spansh marks which goods are rare and where each comes from; the server holds no list of them."`
+	RareGoods   bool             `json:"rare_goods,omitempty" jsonschema:"True: find the stations that rare goods come from, nearest first by default, each row with the rare goods that come from it and meet commodity, min_quantity and max_price_cr, when given. Spansh marks which goods are rare and where each comes from; the server holds no list of them. A station is found only while the market data Spansh has for it lists the good, so a rare good's home station can be missing from an answer."`
 }
 
 // findCommodityMarketsOutput is the tool's answer.
@@ -373,6 +380,11 @@ func rareGoodsOutput(in findCommodityMarketsInput, p search.StationPage, warning
 		unmappedWarnings: warnings,
 		ageLimitOut:      ageLimitOf(in.MaxAgeDays, p),
 		pageInfo:         pageInfoOf(p, widenMarkets(in), in.marketSortArgs.order()),
+	}
+	// Not for a page past the end, nor for one whose fleet carriers were left
+	// out: both have a total.
+	if p.Total == 0 {
+		out.Hint = addHint(out.Hint, homeStationNotListedHint)
 	}
 	for i, st := range p.Stations {
 		if len(st.RareGoods) == 0 {

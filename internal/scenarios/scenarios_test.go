@@ -2461,7 +2461,7 @@ func TestChecks(t *testing.T) {
 
 		{"M9", "right", brandyFrom(m9), true},
 		{"M9", "in_stock", brandyFrom(row(m9, map[string]any{"home_rare_goods": []any{row(brandy, map[string]any{"price_cr": 3500.0, "supply": 24.0})}})), true},
-		{"M9", "empty", brandyFrom(), false},
+		{"M9", "empty", brandyFrom(), true},
 		{"M9", "two_stations", brandyFrom(m9, m9), false},
 		{"M9", "another_good_beside_it", brandyFrom(row(m9, map[string]any{"home_rare_goods": []any{brandy, rareGood}})), false},
 		{"M9", "another_good", brandyFrom(row(m9, map[string]any{"home_rare_goods": []any{rareGood}})), false},

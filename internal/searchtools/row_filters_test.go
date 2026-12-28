@@ -192,9 +192,12 @@ var rowFilterSearches = []rowFilterSearch{
 			rowFilterHint{"one_rare_good", map[string]any{"rare_goods": true, "commodity": "Tritium", "min_quantity": 1, "max_price_cr": 4000}, []string{
 				"leave commodity out, as it may be no rare good: a search for it without rare_goods, with intent buy, finds where it is sold",
 				"lower min_quantity or leave it out", "raise max_price_cr or leave it out",
+				"Spansh marks a rare good's home station on that station's market data, so a home station whose market does not list the good now is not found.",
 			}, nil},
-			rowFilterHint{"every_rare_good", map[string]any{"rare_goods": true, "commodity": " "}, nil, []string{"commodity", "min_quantity", "price_cr"}},
-			rowFilterHint{"a_named_commodity", nil, nil, []string{"rare good", "price_cr"}},
+			rowFilterHint{"every_rare_good", map[string]any{"rare_goods": true, "commodity": " "}, []string{
+				"Spansh marks a rare good's home station on that station's market data, so a home station whose market does not list the good now is not found.",
+			}, []string{"commodity", "min_quantity", "price_cr"}},
+			rowFilterHint{"a_named_commodity", nil, nil, []string{"rare good", "home station", "price_cr"}},
 		),
 		texts: map[string]string{
 			"station_name": stationNameText, "allegiance": stationAllegianceText, "body_name": stationBodyText,

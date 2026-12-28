@@ -101,7 +101,7 @@ No plan covers these today. That can change with what users need, but for Inara 
 - **Technology broker recipes.** Blueprint, experimental and synthesis recipes are built; these are not.
 - **Ship builds.** No build planner, no damage figures, no import from or export to Coriolis or EDSY. The server reports the current ship's jump range and power as the game states them. Of a different build, `plan_route` works out the jump range that given figures give, and nothing else.
 - **Odyssey on-foot shopping.** No search for suits, hand weapons or their upgrades for sale, and no search for on-foot materials.
-- **Live events.** No community goals, no GalNet news, no Thargoid war state.
+- **Live events.** No community goals, no GalNet news, no Thargoid war state. Nor who is in a system now, which would need the live feed of the players' upload tools, listened to in the background; the visit figures of the station searches answer the most asked part of it.
 - **Price history.** Results are never stored, so there are no trends.
 - **Other data sources.** Spansh is the only search source. The design allows a second one, such as EDSM or Ardent, to be added later.
 - **Inara.** Out of scope: nothing is read from it or sent to it.

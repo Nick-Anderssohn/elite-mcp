@@ -473,6 +473,16 @@
 // not count, and with none left there is no value. Spansh orders a share rounded
 // to four decimals; the value is the one it shows, and `search` allows for it.
 //
+// A field counts as one Spansh can sort by only when a live search by it, in
+// each direction, gave rows that stood in order: that Spansh lists it, or that
+// the search gave no error, shows nothing. The orders were chosen so on
+// 2026-12-27, and a field Spansh adds is tried so before it gets one. What was
+// seen then of the values: an economy's share is no percentage, since Spansh's
+// own list gives shares up to 999; a few records hold what cannot be, a share of
+// ice, metal or rock above 100 and a station's record dated 2198, and a row
+// gives what the record holds; and gravity, temperature and arrival distance are
+// sorted as finely as they are shown.
+//
 // The recorded lists are `responses/sortable_fields/systems.json`,
 // `stations.json` and `bodies.json`, and `sortedSystemCases`,
 // `sortedStationCases`, `sortedBodyCases` and `painiteStars` are the recorded
@@ -512,6 +522,11 @@
 // never read as 0; `search` checks and trims them. No other search reads them,
 // so a figure Spansh writes otherwise one day fails only a search that limits
 // or sorts by it, and never a plain one or that of one station's market.
+//
+// Seen on 2026-12-27, and documented by Spansh nowhere: only stations with 20 or
+// more visits in 24 hours had a `trending_24h`, 71 of 1,577; and the system
+// search was refreshed about once an hour, over the one interval watched. The
+// station search was not watched.
 //
 // # Route plots
 //
